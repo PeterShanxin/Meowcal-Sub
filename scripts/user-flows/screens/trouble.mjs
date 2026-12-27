@@ -921,6 +921,27 @@ export const screens = {
   "send-unconfirmed": postFails({ code: "FEEDBACK_PENDING", retryAfter: NO_RETRY }),
   "send-limited": postFails("FEEDBACK_RATE_LIMITED"),
   "send-expired": postFails("FEEDBACK_DRAFT_EXPIRED", attachPublic),
+  "background-post": async (c) => {
+    const app = await posting(c, {
+      feedback_send: () => PENDING,
+      feedback_history_list: () => history(c),
+    });
+    await app.press("Post in background");
+    await form(app).waitFor({ state: "hidden" });
+    await app.page.locator(".feedback-entry").click();
+    await formReady(app);
+    return historyList(app);
+  },
+  "background-resumed": async (c) => {
+    const app = await atHome(c, {
+      answers: {
+        feedback_pending: () => [{ requestId: "report", title: text(c, ...REPORT.title) }],
+        feedback_resume: fail("FEEDBACK_OFFLINE"),
+      },
+    });
+    await app.page.locator(".toast").waitFor();
+    return app.picture();
+  },
   "background-failed": inBackground(fail({ code: "FEEDBACK_OFFLINE", retryAfter: NO_RETRY })),
 
   // After sending

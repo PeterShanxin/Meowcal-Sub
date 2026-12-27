@@ -29,6 +29,7 @@
     "src/ui/automatic-profile.ts",
     "src/ui/engine-status-controller.ts",
     "src/ui/error-copy.ts",
+    "src/ui/feedback-background.ts",
     "src/ui/feedback-delivery.ts",
     "src/ui/feedback-errors.ts",
     "src/ui/feedback-posting.ts",

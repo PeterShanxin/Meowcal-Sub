@@ -150,6 +150,7 @@ windows = { version = "0.61", features = [
     "Win32_Security",           # SECURITY_ATTRIBUTES, required by CreateJobObjectW
     # Credential Manager: the user's own key for optional cloud name detection.
     "Win32_Security_Credentials",
+    "Win32_Security_Cryptography", # Reports that wait to be posted are protected for the Windows account
 ] }
 windows-version = "0.1"
 # Enable the std-backed IntoFuture adapter for StoreContext's WinRT call.

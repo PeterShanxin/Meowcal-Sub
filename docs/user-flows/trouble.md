@@ -81,6 +81,7 @@ flowchart TB
     feedback_posting["Posting"]
     send_unconfirmed["No confirmation"]
     background_post["Posting in the background"]
+    background_resumed["After the app starts again"]
     background_failed["Not posted in the background"]
     send_limited["The service says no"]
     send_expired["An earlier upload is too old"]
@@ -217,8 +218,11 @@ flowchart TB
   feedback_posting -.->|"The service refuses the report"| send_limited
   feedback_posting -.->|"The server deleted an earlier upload"| send_expired
   feedback_posting -->|"Clicks Post in background or presses Esc"| background_post
+  background_post -->|"Quits the app before the report is posted, and starts it later"| background_resumed
   background_post -.->|"The last try failed"| background_failed
   background_post -->|"The service answers with a number"| background_sent
+  background_resumed -->|"The last try failed"| background_failed
+  background_resumed -->|"The service answers with a number"| background_sent
   background_failed -->|"Clicks View, then Try again"| feedback_posting
   background_sent -->|"Clicks View"| sent
   send_unconfirmed -->|"Clicks Try again"| feedback_posting
@@ -305,7 +309,8 @@ flowchart TB
 | `feedback-confirm` | One last check | 发布前确认 | app | It repeats what becomes public, and how many items are encrypted. Ctrl+Enter also posts. |
 | `feedback-posting` | Posting | 正在发布 | app | The app encrypts the items and uploads everything. If the connection fails, it tries again by itself for about 18 minutes. Post in background closes the form at once. |
 | `send-unconfirmed` | No confirmation | 没收到回执 | app | The last try had no clear answer, so the report may be on GitHub already. Try again sends the same report and does not make a second issue. After any change in the form, it can. |
-| `background-post` | Posting in the background | 在后台发布 | none | The form closes, and the report goes on, also while the window is in the tray. Nothing is saved on the PC: quitting the app ends the tries and clears the report. |
+| `background-post` | Posting in the background | 在后台发布 | app | The form closes, and the report goes on, also while the window is in the tray. My feedback lists it until it is posted and can cancel it. |
+| `background-resumed` | After the app starts again | 重启应用之后 | app | A confirmed report that was not posted goes on by itself. This message appears only when the first try fails. Until it is posted, an encrypted copy stays on the PC for up to seven days. |
 | `background-failed` | Not posted in the background | 后台没能发布 | app | View opens the form as it was, with the reason and Try again. Dismissing the message clears the report. |
 | `send-limited` | The service says no | 服务器拒收 | app | More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be posted. |
 | `send-expired` | An earlier upload is too old | 之前上传的已过期 | app | Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Try again works right away. |

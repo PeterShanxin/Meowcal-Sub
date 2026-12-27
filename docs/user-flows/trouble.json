@@ -964,10 +964,25 @@
         "zh": "在后台发布"
       },
       "note": {
-        "en": "The form closes, and the report goes on, also while the window is in the tray. Nothing is saved on the PC: quitting the app ends the tries and clears the report.",
-        "zh": "窗口关掉，反馈继续发，主窗口收进托盘也一样。内容不存在电脑上，退出应用就不再重试，内容也清空。"
+        "en": "The form closes, and the report goes on, also while the window is in the tray. My feedback lists it until it is posted and can cancel it.",
+        "zh": "窗口关掉，反馈继续发，主窗口收进托盘也一样。发布成功前，「我的反馈」里会列出这一条，也可以在那里取消。"
       },
-      "code": ["src/ui/feedback-dialog.ts", "src/ui/feedback-delivery.ts"]
+      "code": ["src/ui/feedback-background.ts", "src/ui/feedback-delivery.ts"],
+      "shot": "app"
+    },
+    {
+      "id": "background-resumed",
+      "stage": "feedback",
+      "title": {
+        "en": "After the app starts again",
+        "zh": "重启应用之后"
+      },
+      "note": {
+        "en": "A confirmed report that was not posted goes on by itself. This message appears only when the first try fails. Until it is posted, an encrypted copy stays on the PC for up to seven days.",
+        "zh": "确认过但还没发出去的反馈会自动接着发。第一次没连上才会出现这条提示。发布成功前，电脑上会留一份加密的副本，最多 7 天。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-background.ts", "src-tauri/src/feedback/outbox.rs"]
     },
     {
       "id": "background-failed",
@@ -981,7 +996,7 @@
         "zh": "点「查看」会打开原来的窗口，写着原因，可以重试。关掉这条提示，内容就清空。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-form.ts", "src/ui/feedback-dialog.ts"]
+      "code": ["src/ui/feedback-message.ts", "src/ui/feedback-dialog.ts"]
     },
     {
       "id": "send-limited",
@@ -1037,7 +1052,7 @@
         "zh": "提示会一直留着，直到用户关掉。点「查看」能看到工单链接。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-form.ts"]
+      "code": ["src/ui/feedback-message.ts"]
     },
     {
       "id": "issue-page",
@@ -2214,6 +2229,15 @@
     },
     {
       "from": "background-post",
+      "to": "background-resumed",
+      "kind": "option",
+      "when": {
+        "en": "Quits the app before the report is posted, and starts it later",
+        "zh": "没发完就退出应用，之后再打开"
+      }
+    },
+    {
+      "from": "background-post",
       "to": "background-failed",
       "kind": "problem",
       "when": {
@@ -2225,6 +2249,24 @@
       "from": "background-post",
       "to": "background-sent",
       "kind": "option",
+      "when": {
+        "en": "The service answers with a number",
+        "zh": "服务器返回编号"
+      }
+    },
+    {
+      "from": "background-resumed",
+      "to": "background-failed",
+      "kind": "link",
+      "when": {
+        "en": "The last try failed",
+        "zh": "最后一次也没成功"
+      }
+    },
+    {
+      "from": "background-resumed",
+      "to": "background-sent",
+      "kind": "link",
       "when": {
         "en": "The service answers with a number",
         "zh": "服务器返回编号"
