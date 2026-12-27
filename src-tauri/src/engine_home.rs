@@ -194,6 +194,26 @@ fn tried_saved_folder(found: &Found, old: &std::path::Path) -> bool {
         .any(|(base, _)| base.as_deref() == Some(old))
 }
 
+async fn scan_slice(
+    recovery: &Recovery,
+    mut work: Pending,
+    cancel: &mut oneshot::Receiver<()>,
+) -> Result<Found, String> {
+    let result = tokio::select! {
+        biased;
+        _ = cancel => Err("ENGINE_REPAIR_CANCELLED".into()),
+        result = work.advance() => match result {
+            Ok(done) => return done,
+            Err(_) => Ok(lock_or_recover(&work.partial).clone()),
+        },
+    };
+    // Cancelling a button press must not discard Home's unfinished search.
+    if recovery.active() {
+        *lock_or_recover(&recovery.pending) = Some(work);
+    }
+    result
+}
+
 async fn check(
     app: &AppHandle,
     state: &AppState,
@@ -229,20 +249,8 @@ async fn check(
             return Ok(());
         }
     }
-    let mut work = pending.unwrap_or_else(|| Pending::new(app.clone(), old, mask));
-    let result = tokio::select! {
-        biased;
-        _ = &mut *cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-        result = work.advance() => result,
-    };
-    let mut found = match result {
-        Ok(result) => result?,
-        Err(_) => {
-            let partial = lock_or_recover(&work.partial).clone();
-            *lock_or_recover(&recovery.pending) = Some(work);
-            partial
-        }
-    };
+    let work = pending.unwrap_or_else(|| Pending::new(app.clone(), old, mask));
+    let mut found = scan_slice(recovery, work, cancel).await?;
     if !found.complete.is_empty() {
         let _maintenance = state
             .session_lifecycle

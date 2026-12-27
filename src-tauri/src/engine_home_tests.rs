@@ -105,3 +105,20 @@ async fn no_quote_until_the_destination_is_known() {
     let view = review(&Found::default()).await.unwrap();
     assert!(view.repair_bytes.is_none());
 }
+
+#[tokio::test]
+async fn cancelling_repair_does_not_abandon_an_unfinished_search() {
+    let recovery = Recovery::default();
+    *lock_or_recover(&recovery.view) = Some(View::default());
+    let work = Pending {
+        scan: Box::pin(std::future::pending()),
+        partial: Default::default(),
+        resume: tokio::time::Instant::now(),
+        delay: std::time::Duration::from_secs(5),
+    };
+    let (send, mut cancel) = oneshot::channel();
+    send.send(()).unwrap();
+    let result = scan_slice(&recovery, work, &mut cancel).await;
+    assert_eq!(result.err().as_deref(), Some("ENGINE_REPAIR_CANCELLED"));
+    assert!(lock_or_recover(&recovery.pending).is_some());
+}
