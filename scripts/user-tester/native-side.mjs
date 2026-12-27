@@ -203,11 +203,21 @@ export class NativeSide {
   }
   on_usage_status({ prompt }) {
     const ask = prompt && !this.asked;
-    this.asked ||= prompt;
-    return { available: true, enabled: this.usage === true, ask };
+    return {
+      available: true,
+      enabled: this.usage === true,
+      ask,
+      installation_consent: this.usage === true,
+    };
+  }
+  on_usage_notice_shown() {
+    if (!this.asked && this.usage !== false) this.usage = true;
+    this.asked = true;
+    return this.usage === true;
   }
   on_usage_choose({ enabled }) {
     this.usage = enabled;
+    this.asked = true;
   }
   status() {
     if (!this.installed) return { phase: "notInstalled" };

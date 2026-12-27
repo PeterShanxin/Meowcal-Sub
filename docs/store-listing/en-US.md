@@ -32,7 +32,7 @@ Only completed translation sessions started after your latest opt-in count. With
 
 At most once every 24 hours, the app sends session counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. It counts sessions affected by capture failures, display changes, recognition failures, translation failures or timeouts and failed overlay updates. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.
 
-Each summary includes a format version and a random ID. The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps the ID for eight days to avoid counting retries twice and daily totals for 13 months.
+Each summary includes a format version and a random ID. The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps the ID for eight days to avoid counting retries twice and existing daily totals for 13 months. The proposed schema 3 scope uses a random monthly installation code to count active reporting installations and affected installations without hardware or account IDs. It deletes counting records after each day or month and retains aggregate totals long term. This new scope must not be enabled until the matching disclosure has been published and reviewed.
 
 MADE FOR YOUR SCREEN
 • Use the built-in PP-OCRv6 reader, add a subtitle pack or choose Windows OCR for supported languages.

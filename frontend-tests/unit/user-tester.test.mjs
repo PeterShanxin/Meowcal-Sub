@@ -617,7 +617,7 @@ describe("the native stand-in", () => {
     expect((await ask("get_display_context")).lastAreas).toBe(false);
     // The app asks about usage statistics once, whatever the answer was.
     expect((await ask("usage_status", { prompt: true })).ask).toBe(true);
-    await ask("usage_choose", { enabled: true });
+    await ask("usage_notice_shown");
     expect(await ask("usage_status", { prompt: true })).toMatchObject({
       ask: false,
       enabled: true,

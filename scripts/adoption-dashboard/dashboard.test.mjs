@@ -152,7 +152,7 @@ test("Partner Center CSV handles BOM, quotes, CRLF and UTF-16", () => {
 
 test("the export parser rejects other shapes", () => {
   assert.throws(() => parseUsageExport("nope"), /JSON/);
-  assert.throws(() => parseUsageExport('{"schema":3,"days":[]}'), /Unsupported/);
+  assert.throws(() => parseUsageExport('{"schema":4,"days":[]}'), /Unsupported/);
   assert.throws(
     () =>
       parseUsageExport(
@@ -250,7 +250,7 @@ test("fetching needs HTTPS, a valid month and an environment token", async () =>
     };
     await main(["--out", out, "--usage-month", "2030-01"], { env, fetchImpl });
     assert.deepEqual(seen, [
-      ["https://example.test/v2/usage/export/2030-01", "Bearer fictional-token"],
+      ["https://example.test/v3/usage/export/2030-01", "Bearer fictional-token"],
     ]);
     assert.ok(!(await readFile(out, "utf8")).includes("fictional-token"));
     await assert.rejects(
@@ -437,4 +437,48 @@ test("error coverage has its own five-session threshold per group across days", 
   const html = renderDashboard({ usage, generatedAt: "test" });
   assert.match(html, /50\.0%/);
   assert.doesNotMatch(html, /rare-a|rare-b/);
+});
+
+test("v3 reports distinct installation counts per period and suppresses tiny error cohorts", () => {
+  const codes = [
+    "CAPTURE_FAILED",
+    "DISPLAY_CHANGED",
+    "OCR_FAILED",
+    "OVERLAY_SEND_FAILED",
+    "TRANSLATION_FAILED",
+    "TRANSLATION_TIMEOUT",
+  ];
+  const counts = (active, affected) => ({
+    activeInstallations: active,
+    affectedInstallations: Object.fromEntries(
+      codes.map((code) => [code, code === "OCR_FAILED" ? affected : 0]),
+    ),
+  });
+  const data = parseUsageExport(
+    JSON.stringify({
+      schema: 3,
+      month: "2030-01",
+      installations: counts(32, 6),
+      days: [
+        { day: "2030-01-01", summaries: 4, sessions: [], installations: counts(12, 1) },
+        { day: "2030-01-02", summaries: 9, sessions: [], installations: counts(18, 6) },
+      ],
+    }),
+  );
+  const views = buildUsageViews(data);
+  assert.deepEqual(
+    views.activeDaily.map((row) => row.activeInstallations),
+    [12, 18],
+  );
+  assert.deepEqual(views.activeMonthly, [{ month: "2030-01", activeInstallations: 32 }]);
+  assert.deepEqual(views.deviceErrors, [
+    { month: "2030-01", code: "OCR_FAILED", affected: 6, measured: 32 },
+  ]);
+  assert.throws(
+    () =>
+      parseUsageExport(
+        JSON.stringify({ schema: 3, month: "2030-01", installations: counts(2, 3), days: [] }),
+      ),
+    /Invalid installation/,
+  );
 });

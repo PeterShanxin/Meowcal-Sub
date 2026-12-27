@@ -38,6 +38,32 @@ function usageSections(usage) {
           : ".") +
         " A summary is one upload from an opted-in app, not a person or an installation.</p>",
     ),
+    section(
+      "Active reporting installations",
+      "UTC periods; new schema only. Monthly counts are not sums of daily counts.",
+      table(
+        ["Day", "Installations"],
+        (usage.activeDaily ?? []).map((row) => [row.day, number(row.activeInstallations)]),
+      ) +
+        table(
+          ["Month", "Installations"],
+          (usage.activeMonthly ?? []).map((row) => [row.month, number(row.activeInstallations)]),
+        ),
+    ),
+    section(
+      "Installations affected by errors",
+      "Each reporting installation contributes once per month per error code. Small groups are omitted.",
+      table(
+        ["Month", "Error", "Affected", "Active", "Share"],
+        (usage.deviceErrors ?? []).map((row) => [
+          row.month,
+          row.code,
+          number(row.affected),
+          number(row.measured),
+          ((row.affected / row.measured) * 100).toFixed(1) + "%",
+        ]),
+      ),
+    ),
     countView("Profile mix", ["Profile"], usage.profileMix),
     countView("Automatic vs explicit choices", ["Origin of choice", "Profile"], usage.choices),
     countView(

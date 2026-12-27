@@ -575,12 +575,12 @@
       "id": "usage-question",
       "stage": "after",
       "title": {
-        "en": "A one-time question",
-        "zh": "只问一次的问题"
+        "en": "A one-time notice",
+        "zh": "一次性通知"
       },
       "note": {
-        "en": "Only for users from a version before 0.16.1, who have never been asked. Ignoring it means no. The Store version does not ask.",
-        "zh": "从 0.16.1 以前的版本更新上来、还没被问过的人才会看到。不理它就算不同意。商店版不问。"
+        "en": "Default-on notice for previously unchosen profiles and existing enabled participants. Prior off choices stay off; gated builds do not show a notice.",
+        "zh": "尚未作出选择的用户和原本开启的参与者才会看到默认开启通知。旧有关闭状态保留；未开通统计的版本不提示。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
@@ -1397,8 +1397,8 @@
       "to": "usage-question",
       "kind": "option",
       "when": {
-        "en": "The old version was older than 0.16.1",
-        "zh": "旧版早于 0.16.1"
+        "en": "Usage notice not yet shown",
+        "zh": "尚未显示过统计通知"
       }
     },
     {
@@ -1460,8 +1460,8 @@
       "to": "new-home",
       "kind": "link",
       "when": {
-        "en": "Clicks Agree or No thanks",
-        "zh": "点「同意」或「暂不」"
+        "en": "Clicks Got it",
+        "zh": "点「知道了」"
       }
     },
     {

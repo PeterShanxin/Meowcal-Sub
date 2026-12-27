@@ -1,4 +1,4 @@
-# Usage summary schema, versions 1 and 2
+# Usage summary schema, versions 1, 2 and 3
 
 The receiver owns this schema. A new field needs a named product decision and a new `schema`
 number. Update the schema 2 allowlists before adding readers, fallback reasons or language tags.
@@ -96,3 +96,24 @@ the original shape, omitting both additional fields. Example output follows.
 
 `day` is the UTC day of acceptance. `summaries` counts accepted summaries, and `sessions` rows
 carry the summed counts. Neither measures active users.
+
+## Schema 3 (unreleased): installation counts
+
+`POST /v3/usage` accepts the schema 2 session fields plus exactly one additional
+top-level object `installation: { "month": "YYYY-MM", "id": "<random v4 UUID>" }`.
+Its month is the UTC calendar month. The client may only create the random identifier after the visible notice or explicit Settings enablement. The client replaces the random identifier at
+the next month, not based on any physical hardware, account or fingerprint.
+No earlier schema gains a measurement for this field.
+
+The receiver adds the same session totals as schema 2. If the acceptance month
+matches the token month, it also counts one active reporting installation per
+UTC acceptance day and calendar month, and one affected installation per error
+code in each period. A duplicate summary changes neither total. For mismatch
+or legacy summaries the installation cohort is unmeasured, not zero.
+
+`GET /v3/usage/export/{YYYY-MM}` extends schema 2 with an `installations` object
+at month and day level, containing `activeInstallations` and
+`affectedInstallations` (six integer counters), or null when unmeasured.
+It never includes identifiers. Period-scoped membership hashes and error bits
+are pruned when their day or month ends; the installation totals and new schema 3 session aggregates are kept long term. Schema 1/2 submissions retain their original 13-month window. Exports older than that window include only schema 3 aggregates, not the expired legacy contribution. Do not add daily active counts to estimate monthly reach, or
+combine them with legacy, Microsoft Store or GitHub user counts.

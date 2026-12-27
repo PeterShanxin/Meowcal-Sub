@@ -26,12 +26,32 @@ not update Partner Center.
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
   performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records, memory-only counts while logging is Off,
-  eight-day summary deduplication, and 13-month daily totals. Document that the
+  eight-day summary deduplication, the existing 13-month policy for older summaries, and the proposed long-term schema 3 aggregate retention with daily/monthly counting-key deletion. Document that the
   receiver discards the payload and stores no IP address. Verify the disclosure
   is live and record the confirmation with the release evidence.
 - [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that skipping
   the one-time question leaves sharing off, the preview matches the actual
   request, and turning sharing off cancels pending sends.
+
+### Default-on candidate gate (unreleased)
+
+Before enabling the proposed default-on scope, review the actual schema 3
+ingestion data flow independently of the aggregate dashboard and compact UI.
+Verify what the payload contains, whether reports can be linked within a month,
+the production receiver and network/request logs (including IP handling),
+retention, parties and access permissions. Establish that the proposed
+audience-measurement basis and Microsoft Store policy permit notice-based
+default-on in the intended distribution scope. Microsoft Store §10.5.2 requires
+express in-product opt-in when customer personal information is disclosed to
+an outside service or third party. A dismissal button is not consent. If the
+basis or applicability remains uncertain, keep the current opt-in release
+behavior and use a compact affirmative control; do not enable production
+uploads for this candidate. Match the app, site and Store privacy disclosures
+to the final behavior and record the reviewed exact release SHA.
+
+Verify no pre-notice send, no re-enabling previously disabled profiles, no
+queued flush after disable, the legacy unset/on distinction, and the reporting
+installation denominators with isolated synthetic fixtures and mock transport.
 
 Only after confirmation, compile the approved Store release with
 `MEOWCAL_USAGE_ENABLED=1`, `MEOWCAL_STORE_USAGE_DISCLOSED=1`,

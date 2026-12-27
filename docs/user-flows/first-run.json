@@ -433,8 +433,8 @@
         "zh": "安装完成"
       },
       "note": {
-        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics.",
-        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并询问是否分享使用统计。"
+        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice.",
+        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并显示一句默认开启使用统计的提示。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]

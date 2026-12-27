@@ -1,5 +1,6 @@
 //! Optional daily counts (ADR-0013). Only the native worker owns the network
 //! path. The webview can change consent or inspect an exact, local preview.
+mod installation;
 mod queue;
 mod summary;
 #[cfg(test)]
@@ -74,6 +75,7 @@ pub struct UsageStatus {
     available: bool,
     enabled: bool,
     ask: bool,
+    installation_consent: bool,
 }
 
 fn destination(
@@ -154,18 +156,18 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
             available,
             enabled: false,
             ask: false,
+            installation_consent: false,
         });
     }
     files.update(|ledger| {
-        // Both surfaces claim the same one-time prompt. Ignoring it is a no.
-        let ask = prompt && ledger.choice.is_none();
-        if ask {
-            ledger.choose(false);
-        }
+        // Both surfaces claim the same one-time notice. A recorded off choice is never changed.
+        let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
+        let ask = prompt && (ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen));
         Ok(UsageStatus {
             available,
             enabled: ledger.choice == Some(true),
             ask,
+            installation_consent: ledger.installation_consent,
         })
     })
 }
@@ -174,6 +176,28 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
 pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageStatus, String> {
     let (files, available) = context(&window)?;
     blocking(move || status(&files, available, prompt)).await
+}
+
+// The frontend calls this only after the default-on notice is rendered. A
+// prior or concurrent explicit off choice always wins; merely reading status
+// or opening a preview cannot enable sharing.
+fn notice_shown(files: &Files) -> io::Result<bool> {
+    files.update(|ledger| {
+        let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
+        if ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen) {
+            ledger.choose(true);
+        }
+        Ok(ledger.choice == Some(true) && ledger.installation_consent)
+    })
+}
+
+#[tauri::command]
+pub async fn usage_notice_shown(window: WebviewWindow) -> Result<bool, String> {
+    let (files, available) = context(&window)?;
+    if !available {
+        return Err(ERROR.into());
+    }
+    blocking(move || notice_shown(&files)).await
 }
 
 fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Result<()> {
@@ -213,7 +237,12 @@ enum Outcome {
     Retry,
 }
 
-fn request(client: &Client, endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
+fn request(client: &Client, mut endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
+    if serde_json::from_str::<serde_json::Value>(&body)
+        .is_ok_and(|value| value["schema"] == 3)
+    {
+        endpoint.set_path("/v3/usage");
+    }
     client
         .post(endpoint)
         .header("Content-Type", "application/json")

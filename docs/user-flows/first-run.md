@@ -227,7 +227,7 @@ flowchart TB
 | `engine-check` | Trying the engine | 试运行引擎 | app | Core loads the model for the first time. |
 | `engine-measure` | Testing the speed | 测速 | app | Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most. |
 | `all-done` | The last checks | 最后的检查 | app | Every row says Done while the app starts the engine and runs a sample translation. The bar is not full yet and says what is being done. |
-| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics. |
+| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice. |
 | `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The line above the bar says that it is waiting, and the bar stays where it is. |
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |

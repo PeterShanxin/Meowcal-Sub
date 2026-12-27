@@ -16,7 +16,7 @@ const DIMENSIONS = [
   "backend",
   "fallback",
 ];
-const SUPPORTED_SCHEMAS = [1, 2];
+const SUPPORTED_SCHEMAS = [1, 2, 3];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -33,7 +33,7 @@ function parseRow(row, day, schema) {
     throw new Error(`Usage export day ${day} has a bad latency array.`);
   }
   const parsed = { ...Object.fromEntries(DIMENSIONS.map((key) => [key, row[key]])), latency };
-  if (schema === 2) {
+  if (schema >= 2) {
     const { measuredSessions, errorCounts } = row;
     if (
       !isCount(measuredSessions) ||
@@ -57,6 +57,27 @@ function parseRow(row, day, schema) {
  * Returns rows with `day`, the nine dimensions and `latency`, plus the accepted-summary
  * count per day. A row's session count is the sum of its latency entries.
  */
+function parseInstallations(value) {
+  if (value === null) return null;
+  if (
+    !value ||
+    !isCount(value.activeInstallations) ||
+    value.activeInstallations === 0 ||
+    !value.affectedInstallations ||
+    Object.keys(value.affectedInstallations).length !== ERROR_CODES.length ||
+    !ERROR_CODES.every(
+      (code) =>
+        isCount(value.affectedInstallations[code]) &&
+        value.affectedInstallations[code] <= value.activeInstallations,
+    )
+  )
+    throw new Error("Invalid installation counters.");
+  return {
+    activeInstallations: value.activeInstallations,
+    affectedInstallations: value.affectedInstallations,
+  };
+}
+
 export function parseUsageExport(text) {
   let body;
   try {
@@ -65,19 +86,38 @@ export function parseUsageExport(text) {
     throw new Error("The usage export is not valid JSON.");
   }
   if (!SUPPORTED_SCHEMAS.includes(body?.schema) || !Array.isArray(body.days)) {
-    throw new Error(`Unsupported usage export; expected schema 1 or 2.`);
+    throw new Error(`Unsupported usage export; expected schema 1, 2 or 3.`);
   }
   const rows = [];
   const summaries = [];
+  const dailyInstallations = [];
+  const monthlyInstallations = [];
+  if (body.schema === 3) {
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(body.month))
+      throw new Error("Invalid usage export month.");
+    const month = body.month;
+    const total = parseInstallations(body.installations);
+    if (total) monthlyInstallations.push({ month, ...total });
+  }
   for (const entry of body.days) {
     if (!DAY.test(entry?.day) || !isCount(entry.summaries) || !Array.isArray(entry.sessions)) {
       throw new Error("The usage export has a malformed day.");
     }
     summaries.push({ day: entry.day, summaries: entry.summaries });
+    if (body.schema === 3) {
+      if (!entry.day.startsWith(body.month + "-"))
+        throw new Error("Invalid usage export day scope.");
+      const total = parseInstallations(entry.installations);
+      if (total) dailyInstallations.push({ day: entry.day, ...total });
+    }
     for (const row of entry.sessions)
       rows.push({ day: entry.day, ...parseRow(row, entry.day, body.schema) });
   }
-  return { rows, summaries };
+  return {
+    rows,
+    summaries,
+    ...(body.schema === 3 ? { dailyInstallations, monthlyInstallations } : {}),
+  };
 }
 
 export const sessionsOf = (row) => row.latency.reduce((sum, count) => sum + count, 0);
@@ -86,5 +126,7 @@ export function mergeUsage(parts) {
   return {
     rows: parts.flatMap((part) => part.rows),
     summaries: parts.flatMap((part) => part.summaries),
+    dailyInstallations: parts.flatMap((part) => part.dailyInstallations ?? []),
+    monthlyInstallations: parts.flatMap((part) => part.monthlyInstallations ?? []),
   };
 }
