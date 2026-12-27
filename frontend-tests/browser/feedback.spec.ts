@@ -92,6 +92,7 @@ declare global {
     feedbackCopied: string[];
     feedbackRemoved: number[];
     feedbackReleased: string[];
+    feedbackWithdrawn: string[];
     feedbackAnswer?: () => void;
   }
 }
@@ -128,6 +129,7 @@ async function start(
       window.feedbackCopied = [];
       window.feedbackRemoved = [];
       window.feedbackReleased = [];
+      window.feedbackWithdrawn = [];
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: {
@@ -166,6 +168,10 @@ async function start(
           window.feedbackRemoved.push(issueNumber);
           records = records.filter((row) => row.issueNumber !== issueNumber);
           return records as T;
+        }
+        if (command === "feedback_withdraw") {
+          window.feedbackWithdrawn.push(...(args as { requestIds: string[] }).requestIds);
+          return undefined as T;
         }
         if (command === "feedback_release") {
           window.feedbackReleased.push(...(args as { requestIds: string[] }).requestIds);
@@ -1000,14 +1006,46 @@ test("a dismissed failure clears its report", async ({ page }) => {
   const released = () => page.evaluate(() => window.feedbackReleased);
   // The report can still be sent again until its message is dismissed.
   expect(await released()).toEqual([]);
+  const withdrawn = () => page.evaluate(() => window.feedbackWithdrawn);
+  expect(await withdrawn()).toEqual([]);
   await outcome(page).getByRole("button", { name: "Dismiss" }).click();
   const [sent] = await page.evaluate(() => window.feedbackRequests);
   expect(await released()).toEqual([sent.header.requestId]);
+  expect(await withdrawn()).toEqual([sent.header.requestId]);
   await expect(outcome(page)).toHaveCount(0);
   await openFeedback(page);
   await expect(dialog(page).getByLabel("Issue title")).toHaveValue("");
   await page.clock.runFor(1_200_000);
   expect(await sentCount(page)).toBe(2);
+});
+
+test("a report is withdrawn when its reporter goes back to the form", async ({ page }) => {
+  await start(page, ["FEEDBACK_RATE_LIMITED"]);
+  await compose(page);
+  await postButton(page).click();
+  const c = confirm(page);
+  await c.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(c.getByRole("alert")).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackWithdrawn)).toEqual([]);
+  await c.getByRole("button", { name: "Back" }).click();
+  const [sent] = await page.evaluate(() => window.feedbackRequests);
+  expect(await page.evaluate(() => window.feedbackWithdrawn)).toEqual([sent.header.requestId]);
+});
+
+test("My feedback can cancel a report whose form was closed", async ({ page }) => {
+  await page.clock.install();
+  await start(page, offline(allTries));
+  await compose(page);
+  await postInBackground(page);
+  await openFeedback(page);
+  await historyButton(page).click();
+  await expect(historyPanel(page)).toContainText("Moonrise at the observatory");
+  await historyPanel(page).getByRole("button", { name: "Cancel posting" }).click();
+  await expect(historyPanel(page)).toContainText("No feedback saved yet.");
+  const sent = await sentCount(page);
+  await page.clock.runFor(1_200_000);
+  expect(await sentCount(page)).toBe(sent);
+  await expect(outcome(page)).toHaveCount(0);
 });
 
 test("adding the same file again keeps the same report", async ({ page }) => {

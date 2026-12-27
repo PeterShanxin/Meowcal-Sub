@@ -114,6 +114,8 @@ function defaultAnswers(frontend, locale, settings) {
     set_overlay_click_through: () => null,
     feedback_overlay_received: () => null,
     feedback_release: () => null,
+    feedback_withdraw: () => null,
+    feedback_pending: () => [],
   };
 }
 

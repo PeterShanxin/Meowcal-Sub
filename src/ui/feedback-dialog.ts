@@ -5,7 +5,9 @@ import { LocaleController } from "../i18n/lit-controller";
 import { feedbackIssueUrl, type PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
-import { FeedbackForm, renderOutcome } from "./feedback-form";
+import { BackgroundReports, type BackgroundReport } from "./feedback-background";
+import { FeedbackForm } from "./feedback-form";
+import { renderFeedbackMessage } from "./feedback-message";
 import { removeImageReference } from "./feedback-references";
 import { invalidField, renderEditor, reportInvalid } from "./feedback-editor";
 import { renderAttachments } from "./feedback-attachments";
@@ -25,8 +27,10 @@ export class FeedbackDialog extends LitElement {
   @state() private copied = false;
   @state() private message = "";
   @state() private pane = "write";
-  /** Closed forms whose reports have ended, until the reporter has seen how. */
-  private outcomes: FeedbackForm[] = [];
+  private background = new BackgroundReports(() => {
+    this.requestUpdate();
+    this.dispatchEvent(new Event("feedback-message"));
+  });
   private pending = 0;
   private fileQueue = Promise.resolve();
 
@@ -37,6 +41,9 @@ export class FeedbackDialog extends LitElement {
   protected createRenderRoot() {
     return this;
   }
+  protected firstUpdated() {
+    void this.background.resume();
+  }
   protected willUpdate() {
     // Closing returns the focus, which removing an open dialog does not.
     if (!this.posting.confirming) this.confirmDialog?.close();
@@ -46,7 +53,7 @@ export class FeedbackDialog extends LitElement {
       code,
       new FeedbackPosting(this, (target) => {
         // A closed form must not take the focus.
-        if (form !== this.form || form.away) return;
+        if (form !== this.form || this.background.holds(form.posting)) return;
         const buttons = this.confirmDialog?.querySelectorAll<HTMLElement>("footer button") ?? [];
         if (target === "receipt") this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
         else [...buttons].at(target === "leave" ? 0 : -1)?.focus();
@@ -97,46 +104,32 @@ export class FeedbackDialog extends LitElement {
     if (!this.dialog.open) showModalFrom(this.dialog, origin);
     return true;
   }
-  /** How a report ended after its form was closed. The app shows it with its other messages. */
-  renderOutcome() {
-    const [form] = this.outcomes;
-    if (!form) return nothing;
-    const settle = (type: string) => {
-      this.outcomes.shift();
-      this.dispatchEvent(new Event(type));
-    };
-    const view = () => {
-      settle("feedback-resumed");
-      void this.resume(form);
-    };
-    const dismiss = () => {
-      settle("feedback-outcome");
-      form.draft.dispose();
-    };
-    return renderOutcome(form, view, dismiss);
+  /** The app shows this with its other messages. */
+  renderMessage() {
+    return renderFeedbackMessage(this.background, (url) => void this.openUrl(url));
   }
   /** Open the form as it was, with its receipt or the reason why it was not posted. */
   private async resume(form: FeedbackForm) {
     this.loading = false;
+    this.dispatchEvent(new Event("feedback-resumed"));
     if ((await this.show(form)) && this.posting.confirming)
       showModalFrom(this.confirmDialog!, null);
   }
-  private async post() {
-    const { form } = this;
-    await form.posting.post();
-    if (!form.away) return;
-    form.away = false;
-    this.outcomes.push(form);
-    this.dispatchEvent(new Event("feedback-outcome"));
-  }
   /** Leave the confirmation. A report on its way goes on in the background without the form. */
   private leaveConfirm() {
-    if (!this.dialog.open) return;
+    if (!this.dialog.open || !this.posting.confirming) return;
     if (!this.posting.sending) {
       this.posting.cancel();
+      this.draft.withdraw();
       return;
     }
-    this.form.away = true;
+    const { form, posting, draft } = this;
+    this.background.add({
+      title: draft.title.trim(),
+      posting,
+      view: () => void this.resume(form),
+      drop: () => draft.dispose(),
+    });
     this.confirmDialog?.close();
     this.dialog.close();
   }
@@ -155,7 +148,7 @@ export class FeedbackDialog extends LitElement {
   }
   /** Content that is not on its way is gone once its form closes. */
   private release() {
-    if (!this.form.away && !this.outcomes.includes(this.form)) this.form.draft.dispose();
+    if (!this.background.holds(this.posting)) this.draft.dispose();
   }
   private edited() {
     this.message = "";
@@ -248,7 +241,7 @@ export class FeedbackDialog extends LitElement {
   private keydown(e: KeyboardEvent) {
     if (e.key === "Enter" && e.ctrlKey) {
       e.preventDefault();
-      if (this.posting.confirming) void this.post();
+      if (this.posting.confirming) void this.posting.post();
       else void this.review();
     }
   }
@@ -278,7 +271,11 @@ export class FeedbackDialog extends LitElement {
       <header class="feedback-header">
         <span class="feedback-header-icon">${icon("feedback")}</span>
         <h2 id="feedback-heading">${t("Feedback")}</h2>
-        <meowcal-feedback-history></meowcal-feedback-history>
+        <meowcal-feedback-history
+          .waiting=${this.background.waiting}
+          .posted=${this.background.posted}
+          .cancel=${(report: BackgroundReport) => void this.background.cancel(report)}
+        ></meowcal-feedback-history>
         <button
           type="button"
           class="toast-dismiss"
@@ -391,7 +388,7 @@ export class FeedbackDialog extends LitElement {
               state: this.posting.state,
               message: this.posting.message,
               leave: () => this.leaveConfirm(),
-              post: () => void this.post(),
+              post: () => void this.posting.post(),
             })
           : nothing
       }
