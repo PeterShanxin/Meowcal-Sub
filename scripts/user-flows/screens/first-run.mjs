@@ -329,6 +329,8 @@ export const screens = {
     return app.picture();
   },
   "reader-missing": homeScreen({ settings: { sourceLanguage: "ru" } }),
+  "engine-checking": recovery({ phase: "busy", searching: true, repairBytes: undefined }),
+  "engine-folder-failed": recovery({ recoveryError: "ENGINE_FOLDER_SAVE", repairBytes: undefined }),
   "engine-drive": recovery({ missingDrive: "D" }),
   "engine-folder": recovery(),
   "engine-repairing": recovery({ repairPercent: 42 }),

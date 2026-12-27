@@ -185,24 +185,30 @@ children, the default Core and app caches, and the same path or folder
 name on other fixed local drives. Guessed paths exclude network drives
 and junctions. The saved folder and **Choose folder** remain explicit choices.
 
-Discovery reads files without creating probes. It checks sizes, SHA-256
-hashes and the runtime tree, and keeps verified results in order. After
-25 seconds it pauses and resumes after a delay that grows from five seconds
-to one minute. A blocking disk read already in progress may finish meanwhile.
-Core discovers partitions of the destination itself. Imports from other
-Core bases hold a shared lease. If offline startup fails at one location,
-the worker tries the next. Home checks for a returning drive every five seconds.
+One background worker handles search, folder selection and repair in order.
+It checks one file at a time without writing probes, verifies sizes, SHA-256
+hashes and the runtime tree, then tries verified locations in order. It waits
+for maintenance before switching Core. Core finds partitions of the destination
+itself. The app removes temporary import sources before releasing their shared
+locks. A successful connection starts the usual idle timer and refreshes the
+subtitle languages, Windows languages and readers.
+
+Home shows **Checking files…** until the search and download estimate finish.
+Every five seconds it checks drive letters and the saved folder’s file sizes
+and modification times. A change starts a new search. If saving the location
+or calculating the size fails, Home waits for **Try again**.
 
 **Repair** uses the saved location when writable, otherwise the channel
-default. Home rechecks the quote before installing. Zero-byte repairs use
-Core's offline check. For mixed downloads the app stops Core on the first
-progress message for an unapproved component and refreshes the quote.
-Core does not wait for permission after sending that message.
+default. It checks the destination and download list again before installing.
+A change requires a new press. Zero-byte repairs use Core’s offline check.
+For mixed downloads the app stops Core on the first progress message for an
+unapproved component. Core does not wait for permission after that message.
 
-Maintenance reserves translation start while Home reads and settings edits
-remain available. Recovery, Setup and Settings repair save the four engine
-fields against the latest settings and clear recovery together. Failure or
-cancellation restores the previous Core storage selection.
+Reader changes, CPU mode, recognition profiles and Settings repair wait for
+the same worker. Other preferences remain editable. Recovery, Setup and
+Settings repair save the four engine fields against the latest settings and
+clear recovery together. Failure or cancellation restores the previous Core
+storage selection.
 
 Core's optional PP-OCRv5 recognizers use the same partition boundary. The
 version carries forward previously installed, still-pinned packs before reclaim,
