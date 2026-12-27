@@ -177,13 +177,16 @@ application installation available for rollback. `core/src/storage_reclaim.rs`
 removes a client's stale versions and links identical models. Neither
 application's update changes the other's pin.
 
-When a saved engine disappears, `engine_recovery.rs` keeps Core on the saved
-base. Home rechecks `folderMissing` every five seconds so a reconnected drive
-works again. `engine_folder.rs` checks only known layouts at the user's chosen
-folder. It uses Core's model and runtime verifiers before asking the Core
-process to start offline with `ready`. Only a successful start and settings
-save replace the registration. If only the model verifies, Setup can pass
-its location to Core as an import source for this session.
+When the saved drive is missing, `engine_recovery.rs` checks the available
+Core partitions and legacy caches for a verified archive and model that Core
+can import offline. Otherwise Core stays on the saved base. Home retries
+`folderMissing` every five seconds and reloads subtitle readers on reconnection.
+
+`engine_folder.rs` checks the chosen layout first, then compatible partitions
+from Core's sibling discovery. Home pauses status checks until offline startup
+and the settings save finish. A failed adoption or install restores the previous
+base and import sources. Setup rechecks a model from an incomplete folder at
+download review and again before installation.
 
 Core's optional PP-OCRv5 recognizers use the same partition boundary. The
 version carries forward previously installed, still-pinned packs before reclaim,
