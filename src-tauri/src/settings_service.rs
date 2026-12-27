@@ -198,9 +198,8 @@ pub async fn save(
     })?;
 
     crate::logging_settings::apply(updated.logging.level);
-    if change_cpu {
-        crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)?;
-    }
+    // An overlapping save may have changed the mode since the check above. Unchanged is free.
+    crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)?;
     written.map_err(|err| {
         warn!("Failed to save settings, which stay in use for this run: {err}");
         format!("{NOT_SAVED}: {err}")
