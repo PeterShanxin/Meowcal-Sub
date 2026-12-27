@@ -76,6 +76,38 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps checking for a drive after a long unsuccessful search", async () => {
+    vi.useFakeTimers();
+    let polls = 0;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return { phase: "busy", searching: true };
+      if (command !== "refresh_engine_status") return;
+      if (++polls < 120) return { phase: "busy", searching: true };
+      return polls === 120 ? { phase: "folderMissing" } : { phase: "ready" };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(124_999);
+    expect(controller.current().engine?.phase).toBe("folderMissing");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(controller.current().engine?.phase).toBe("ready");
+    controller.dispose();
+  });
+
+  it("cancels before the repair progress listener is ready", async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command.endsWith("engine_status")) return { phase: "folderMissing", repairBytes: 123 };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    const run = repairEngineFolder(controller);
+    await repairEngineFolder(controller);
+    await run;
+    expect(invoke.mock.calls.map(([name]) => name)).not.toContain("repair_engine_folder");
+    expect(controller.current().busy).toBe("idle");
+    controller.dispose();
+  });
+
   it("keeps polling while discovery hands off to a long offline engine start", async () => {
     vi.useFakeTimers();
     let polls = 0;

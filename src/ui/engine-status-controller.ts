@@ -49,10 +49,12 @@ export async function locateEngineFolder(controller: AppController): Promise<voi
 export async function repairEngineFolder(controller: AppController): Promise<void> {
   const { engine, busy } = controller.current();
   if (engine?.repairPercent != null) {
+    controller.engines.repairCancelled = true;
     await window.TauriBridge.invoke("cancel_engine_repair");
     return;
   }
   if (busy !== "idle" || engine?.repairBytes == null) return;
+  controller.engines.repairCancelled = false;
   controller.engines.setLocating(true);
   const progress = (repairPercent: number) =>
     controller.publish({ engine: { ...engine, repairPercent } });
@@ -70,6 +72,7 @@ export async function repairEngineFolder(controller: AppController): Promise<voi
         progress(overall.percent);
       }
     });
+    if (controller.engines.repairCancelled) return;
     await window.TauriBridge.invoke("repair_engine_folder", { expectedBytes: engine.repairBytes });
   } catch (error) {
     const reason = errorMessage(error);
@@ -95,6 +98,7 @@ export class EngineStatusController {
   private timer: number | null = null;
   private checking = false;
   private attempts = 0;
+  repairCancelled = false;
   private locating = false;
   private missing = false;
 
@@ -169,7 +173,7 @@ export class EngineStatusController {
       this.locating ||
       this.timer !== null ||
       this.checking ||
-      (this.attempts >= MAX_RECHECKS && !this.current?.searching)
+      (this.attempts >= MAX_RECHECKS && !this.missing)
     )
       return;
     this.timer = window.setTimeout(
