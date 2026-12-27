@@ -330,26 +330,11 @@ pub async fn wizard_install_engine(
     if model_included.unwrap_or(false) && model_source.is_none() {
         return Err("ENGINE_MODEL_SOURCE_CHANGED".into());
     }
-    hy_mt_installer::install(&app, engine, model_source, |paths| {
-        let runtime = paths.managed_config(&manifest);
-        tokio::task::block_in_place(|| {
-            crate::config_save::update_live(
-                &state.config,
-                |config| {
-                    config.translation.enable_local_engine = true;
-                    config.translation.allow_mock_fallback = false;
-                    let engine = &mut config.translation.local_engine;
-                    engine.model = Some(manifest.model.id.clone());
-                    engine.endpoint_url = Some(hy_mt_runtime::endpoint_url(&runtime));
-                    engine.managed_runtime = Some(runtime);
-                    engine.engine_cache_root = crate::engine_recovery::cache_root_of(&paths);
-                },
-                |config| save_config(&app, config),
-            )
-        })?;
-        *lock_or_recover(&state.setup_model_source) = None;
-        state.recovery.finish_choice(true);
-        Ok(())
+    hy_mt_installer::install(&app, engine.clone(), model_source, async |status| {
+        crate::engine_recovery::folder::save_status(&state, engine, status, true, |config| {
+            save_config(&app, config)
+        })
+        .await
     })
     .await
     .inspect_err(|error| warn!("Local Translation Engine install failed: {error}"))

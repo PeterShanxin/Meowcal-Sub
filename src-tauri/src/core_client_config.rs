@@ -355,7 +355,7 @@ mod tests {
         let result = tokio_test::block_on(crate::hy_mt_installer::install_at(
             (None, vec![old.join("cache")]),
             Arc::new(|_| {}),
-            |_| panic!("unexpected save"),
+            async |_| panic!("unexpected save"),
         ));
         assert!(result.is_err());
         let current = slot.lock().unwrap().clone().unwrap();

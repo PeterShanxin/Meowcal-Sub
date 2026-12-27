@@ -55,12 +55,6 @@ fn volume_exists(root: &Path) -> bool {
     }
 }
 
-pub fn cache_root_of(paths: &HyMtInstallPaths) -> Option<String> {
-    crate::engine_config::core_storage_base(&paths.root)
-        .or_else(|| paths.root.parent())
-        .map(|root| root.to_string_lossy().to_string())
-}
-
 pub fn startup_config(app: &tauri::AppHandle) -> Result<crate::config::AppConfig, String> {
     // Preserve the legacy install paths until the verified Core can import them.
     let core = crate::core_client::register(app);
@@ -165,14 +159,35 @@ pub(crate) async fn with_storage(
     roots: StorageRoots,
     operation: impl std::future::Future<Output = Result<(), String>>,
 ) -> Result<(), String> {
+    with_storage_if(roots, |_| true, operation).await
+}
+
+pub(crate) async fn with_storage_if<T>(
+    mut roots: StorageRoots,
+    keep: impl FnOnce(&T) -> bool,
+    operation: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
     async fn select((base, sources): StorageRoots) -> Result<StorageRoots, String> {
         tokio::task::spawn_blocking(move || crate::core_client::select_storage_root(base, sources))
             .await
             .map_err(|error| error.to_string())?
     }
+    let mut leases = Vec::new();
+    roots.1.retain(|root| {
+        crate::engine_config::core_storage_base(root)
+            .is_none_or(|base| Some(base) != roots.0.as_deref())
+    });
+    for source in &roots.1 {
+        if crate::engine_config::core_storage_base(source).is_some() {
+            leases.push(
+                meowcal_core::storage::Lease::acquire(source, false, std::time::Duration::ZERO)
+                    .await?,
+            );
+        }
+    }
     let previous = select(roots).await?;
     let result = operation.await;
-    if result.is_err() {
+    if !result.as_ref().is_ok_and(keep) {
         select(previous).await?;
     }
     result

@@ -1,4 +1,4 @@
-use crate::hy_mt_runtime::HyMtInstallPaths;
+use crate::core_client::CoreStatus;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
@@ -8,7 +8,7 @@ pub async fn install<R: Runtime>(
     app: &AppHandle<R>,
     engine: crate::config::LocalEngineConfig,
     model_source: Option<std::path::PathBuf>,
-    save: impl FnOnce(HyMtInstallPaths) -> Result<(), String>,
+    save: impl AsyncFnOnce(CoreStatus) -> Result<(), String>,
 ) -> Result<(), String> {
     let default = app
         .path()
@@ -31,24 +31,14 @@ pub async fn install<R: Runtime>(
 pub(crate) async fn install_at(
     roots: crate::engine_recovery::StorageRoots,
     progress: crate::core_client::Progress,
-    save: impl FnOnce(HyMtInstallPaths) -> Result<(), String>,
+    save: impl AsyncFnOnce(CoreStatus) -> Result<(), String>,
 ) -> Result<(), String> {
     crate::engine_recovery::with_storage(roots, async {
         let status = crate::core_client::install(progress).await?;
         if !status.installed {
             return Err("ENGINE_INSTALL_INCOMPLETE".to_string());
         }
-        let paths = status
-            .install_paths
-            .ok_or_else(|| "CORE_INSTALL_PATHS_MISSING".to_string())?;
-        save(HyMtInstallPaths {
-            root: paths.root,
-            runtime_dir: paths.runtime_dir,
-            runtime_archive: paths.runtime_archive,
-            executable: paths.executable,
-            model_dir: paths.model_dir,
-            model: paths.model,
-        })
+        save(status).await
     })
     .await
 }

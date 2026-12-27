@@ -17,7 +17,6 @@ pub async fn locate_engine_folder(
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;
-    let _save = state.settings_save.lock().await;
     let config = state.loaded_config().await?;
     let result = locate(
         &state,
@@ -27,7 +26,9 @@ pub async fn locate_engine_folder(
         move |next| config_save::save_config(&app, next),
     )
     .await;
-    state.recovery.finish_choice(result.is_ok());
+    if result.is_err() {
+        state.recovery.retry();
+    }
     result
 }
 
@@ -126,6 +127,7 @@ async fn verified_candidate(
 
 pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
     let root = lock_or_recover(&state.setup_model_source).clone()?;
+    let _lease = super::search::source_lock(root.clone()).await?;
     let paths = HyMtInstallPaths::from_cache_root(
         &root,
         manifest,
@@ -147,6 +149,7 @@ pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> 
 
 pub(super) async fn chosen_archive(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
     let root = lock_or_recover(&state.recovery.chosen_archive).clone()?;
+    let _lease = super::search::source_lock(root.clone()).await?;
     let runtime = manifest.runtime_for_current_arch().ok()?;
     let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
     let archive = &runtime.archive;
@@ -189,7 +192,7 @@ async fn verify(
     Ok(())
 }
 
-pub(super) async fn writable(paths: &HyMtInstallPaths) -> Result<(), String> {
+async fn writable(paths: &HyMtInstallPaths) -> Result<(), String> {
     let probe = paths.root.join(format!(".write-{}", uuid::Uuid::new_v4()));
     let file = tokio::fs::File::create_new(&probe)
         .await
@@ -228,42 +231,67 @@ async fn locate(
         .then_some(candidate.paths.root)
         .into_iter()
         .collect();
-    adopt(state, saved, (Some(candidate.base), legacy), persist).await
+    let (_send, mut cancel) = tokio::sync::oneshot::channel();
+    adopt(
+        state,
+        saved,
+        (Some(candidate.base), legacy),
+        &mut cancel,
+        persist,
+    )
+    .await
 }
 
 pub(super) async fn adopt(
     state: &AppState,
     saved: LocalEngineConfig,
     roots: super::StorageRoots,
+    cancel: &mut tokio::sync::oneshot::Receiver<()>,
     persist: impl FnOnce(&AppConfig) -> Result<(), String> + Send + 'static,
 ) -> Result<(), String> {
     super::with_storage(roots, async {
-        let status = core_client::ready(core_client::READY_TIMEOUT, None).await?;
-        if !status.ready {
-            return Err("ENGINE_NOT_READY".to_string());
+        tokio::select! {
+            biased;
+            _ = cancel => Err("ENGINE_REPAIR_CANCELLED".into()),
+            result = async {
+                let status = core_client::ready(core_client::READY_TIMEOUT, None).await?;
+                if !status.ready { return Err("ENGINE_NOT_READY".into()); }
+                save_status(state, saved, status, false, persist).await
+            } => result,
         }
-        save_status(state, saved, status, persist)
     })
     .await
 }
 
-pub(super) fn save_status(
+/// A concurrent settings edit owns everything except the four registration fields.
+pub(crate) async fn save_status(
     state: &AppState,
-    mut saved: LocalEngineConfig,
+    saved: LocalEngineConfig,
     status: core_client::CoreStatus,
+    setup: bool,
     persist: impl FnOnce(&AppConfig) -> Result<(), String>,
 ) -> Result<(), String> {
-    apply_status(&mut saved, status)?;
+    let _save = state.settings_save.lock().await;
     tokio::task::block_in_place(|| {
-        config_save::update_live(
-            &state.config,
-            |config| config.translation.local_engine = saved,
-            persist,
-        )
+        let mut current = lock_or_recover(&state.config);
+        let engine = &current.translation.local_engine;
+        if engine.managed_runtime != saved.managed_runtime
+            || engine.engine_cache_root != saved.engine_cache_root
+        {
+            return Err("ENGINE_FOLDER_CHANGED".to_string());
+        }
+        let mut next = current.clone();
+        apply_status(&mut next.translation.local_engine, status)?;
+        if setup {
+            next.translation.enable_local_engine = true;
+            next.translation.allow_mock_fallback = false;
+        }
+        persist(&next).map_err(|_| "ENGINE_FOLDER_SAVE".to_string())?;
+        *current = next;
+        *lock_or_recover(&state.setup_model_source) = None;
+        state.recovery.complete();
+        Ok(())
     })
-    .map_err(|_| "ENGINE_FOLDER_SAVE".to_string())?;
-    *lock_or_recover(&state.setup_model_source) = None;
-    Ok(())
 }
 
 #[cfg(test)]
