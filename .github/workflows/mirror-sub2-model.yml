@@ -1,0 +1,72 @@
+name: Mirror Sub 2 Matching Model
+
+# Copies the subtitle matching model that Meowcal Sub 2 pins to the bucket behind
+# dl.shanxin.dev, where Sub 2 looks when Hugging Face cannot be reached. The
+# bucket's credentials live here, for mirror-release.yml. This job writes the one
+# object below, lists and deletes nothing, and runs only by hand from main.
+#
+# The pin must match src/meocosub2/engine/manifest.json in Meowcal-Sub-2.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-sub2-model
+  cancel-in-progress: false
+
+env:
+  FILE: bge-small-zh-v1.5-q8_0.gguf
+  SOURCE: https://huggingface.co/CompendiumLabs/bge-small-zh-v1.5-gguf/resolve/main/bge-small-zh-v1.5-q8_0.gguf
+  SHA256: 5a88d266870fbd27c6f329df60de80e2d4cf3bbd5e6f080bd5c1b2e5abb12039
+  KEY: meowcal-sub-2/engine/bge-small-zh-v1.5-q8_0.gguf
+
+jobs:
+  mirror:
+    name: Mirror the matching model
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.ref == 'refs/heads/main' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow') &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Require a trusted actor
+        run: |
+          case "$GITHUB_ACTOR" in
+            PeterShanxin|ianmeowmeow) ;;
+            *) echo "Privileged job refused actor '$GITHUB_ACTOR'." >&2; exit 1 ;;
+          esac
+
+      - name: Download and verify the model
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --output "$FILE" "$SOURCE"
+          echo "$SHA256  $FILE" | sha256sum --check --strict
+
+      - name: Upload the model
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_MIRROR_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_MIRROR_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 rejects the optional checksums that newer AWS CLI versions add.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ vars.RELEASE_MIRROR_R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.RELEASE_MIRROR_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "$FILE" "s3://$R2_BUCKET/$KEY" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" \
+            --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+
+      - name: Check the public copy
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-all-errors \
+            --output public.gguf "https://dl.shanxin.dev/$KEY"
+          echo "$SHA256  public.gguf" | sha256sum --check --strict
