@@ -317,7 +317,7 @@ pub fn close_engine_wizard(
 #[tauri::command]
 pub async fn wizard_install_engine(
     app: AppHandle,
-    model_included: bool,
+    model_included: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let manifest =
@@ -327,7 +327,7 @@ pub async fn wizard_install_engine(
         .try_lock_for_maintenance(|| state.is_translation_running())?;
     let engine = state.loaded_config().await?.translation.local_engine;
     let model_source = crate::engine_recovery::folder::setup_model(&state, &manifest).await;
-    if model_included && model_source.is_none() {
+    if model_included.unwrap_or(false) && model_source.is_none() {
         return Err("ENGINE_MODEL_SOURCE_CHANGED".into());
     }
     hy_mt_installer::install(&app, engine, model_source, |paths| {
