@@ -113,6 +113,9 @@ still verifies assets when starting the engine. After the model terms are
 accepted, Core can reuse eligible local assets. Cancelling initial setup exits
 the app. Setup changes only your language pair; other settings are kept.
 
+**Unreleased.** When you reopen Setup from Home, it loads your saved languages
+before you can continue. If loading fails, select **Try again**.
+
 1. Complete the setup wizard, or choose **Set up translation** on Home. Let
    setup download and test the local engine.
 2. On Home, check **Original subtitles** and **Translate into**.

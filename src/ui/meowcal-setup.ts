@@ -19,7 +19,6 @@ import {
   applyLine,
   applyPackLine,
   failRows,
-  SETUP_DONE_KEY,
   engineItems,
   readerItems,
   installItems,
@@ -83,6 +82,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
   /** The plan the install step runs, fixed when it starts. */
   @state() private items: SetupItem[] = [];
   private engineInstalled = false;
+  private settingsRead = 0;
   private details: string[] = [];
   private unlisten: Array<() => void> = [];
 
@@ -111,18 +111,18 @@ export class MeowcalSetup extends LitElement implements SetupView {
   }
 
   private async initialize(): Promise<void> {
-    this.loading = true;
+    const initialRead = this.settingsRead;
     try {
       await listenForSetup(this.unlisten, {
         reset: (existing) => this.reset(existing),
         line: (line) => this.applyCoreLine(line),
         packLine: (id, line) => this.applyReaderLine(`reader:${id}`, line),
       });
-      if (!window.TauriBridge.isBrowserMode()) {
-        this.reset(await window.TauriBridge.invoke<boolean>("wizard_existing_engine"));
-      }
+      const existing =
+        !window.TauriBridge.isBrowserMode() &&
+        (await window.TauriBridge.invoke<boolean>("wizard_existing_engine"));
       await Promise.all([
-        this.loadSettings(),
+        initialRead === this.settingsRead && this.reset(existing),
         loadDownloads().then((downloads) => (this.downloads = downloads)),
         loadReaders().then((readers) => (this.installedReaders = readers)),
       ]);
@@ -134,22 +134,24 @@ export class MeowcalSetup extends LitElement implements SetupView {
   }
 
   private async loadSettings(): Promise<void> {
-    if (!this.loading && this.settings) return;
+    const read = ++this.settingsRead;
+    this.settings = null;
     this.loading = true;
     this.error = null;
     this.supportCode = "";
     try {
       if (this.coreMissing) await this.repairCore();
-      // Someone who finished Setup before already chose a pair; keep it on a repair run.
-      const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
-      this.settings = await loadSettings(firstRun);
+      const settings = await loadSettings(this.existingEngine);
+      if (read === this.settingsRead) this.settings = settings;
     } catch (error) {
+      if (read !== this.settingsRead) return;
       console.warn("[Meowcal] setup settings unavailable", error);
       const message = await setupMessage(error);
+      if (read !== this.settingsRead) return;
       this.coreMissing ||= needsProgram(message);
       Object.assign(this, loadFailure(message, this.coreMissing));
     } finally {
-      this.loading = false;
+      if (read === this.settingsRead) this.loading = false;
     }
   }
 
@@ -303,13 +305,11 @@ export class MeowcalSetup extends LitElement implements SetupView {
     this.details.push(error);
   }
 
-  private reset(existing = false): void {
+  private reset(existing: boolean): Promise<void> {
     this.modelTermsAccepted = false;
     this.existingEngine = existing;
     this.step = stepsFor(existing)[0];
     this.working = false;
-    this.error = null;
-    this.supportCode = "";
     this.stage = "";
     this.sample = null;
     this.sampleSource = "";
@@ -320,6 +320,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
     this.rows = {};
     this.items = [];
     this.overall = notStarted;
+    return this.loadSettings();
   }
 
   private async copyDetails(): Promise<void> {

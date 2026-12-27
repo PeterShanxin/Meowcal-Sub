@@ -98,7 +98,8 @@ finished downloads.
 
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
-translation (`preferDisplayLanguage`). Setup saves the pair when the install
+translation (`preferDisplayLanguage`). On each reopen, Setup reads the saved
+pair again. Only the latest read can enable Continue. Setup saves the pair when the install
 starts, so an empty language never reaches the saved settings. While a step
 misses an answer, its main button stays focusable with `aria-disabled`, names what
 is missing, and moves the focus there when pressed.
