@@ -17,7 +17,7 @@ import {
   tourPage,
   translated,
 } from "../app-states.mjs";
-import { defaultShortcuts, fail, PENDING, repositoryRoot, shortcutStatus } from "../native-app.mjs";
+import { fail, PENDING, repositoryRoot } from "../native-app.mjs";
 import { UPDATE } from "../sketches/updates.mjs";
 
 export { sketches } from "../sketches/updates.mjs";
@@ -390,21 +390,9 @@ export const screens = {
     await app.sees("Couldn’t open the download page");
     return app.picture();
   },
-  "portable-two-copies": async (c) => {
-    const app = await checkedToday(c, {
-      version: NEW,
-      identifier: PORTABLE,
-      answers: {
-        get_translation_shortcuts: () =>
-          shortcutStatus(defaultShortcuts, {
-            selectError: "SELECT_SHORTCUT_IN_USE",
-            savedError: "SAVED_SHORTCUT_IN_USE",
-          }),
-      },
-    });
-    await openSection(app, "Shortcuts");
-    await app.page.getByRole("alert").last().scrollIntoViewIfNeeded();
-    return app.picture();
+  "portable-old-window": async (c) => {
+    const answers = { check_portable_update: () => NEW };
+    return (await updateFound(c, { identifier: PORTABLE, answers })).picture();
   },
 
   // The Microsoft Store version
