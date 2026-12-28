@@ -58,8 +58,9 @@ lists all eight pages.
   answer about the Windows warning, which the line at the installer buttons
   links to. [`sketch.mjs`](../scripts/site/sketch.mjs) draws its picture of
   Windows' two steps in HTML and labels it as a sketch. Related products use
-  open text columns. The mobile header keeps one row: the source link moves to the
-  footer and the language switch shortens.
+  open text columns. The mobile header keeps one row when the links fit.
+  On narrower screens the product and language links move below the brand.
+  The source link moves to the footer and the language switch shortens.
   The footer contains repository and support links. Sub 1 downloads link to
   the separately downloaded translation model terms.
 - Sub 1 screenshots are the Store screenshots in

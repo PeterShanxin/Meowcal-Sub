@@ -331,7 +331,7 @@ h1 {
   flex: 1 1 auto;
 }
 
-.note {
+.noted > .note {
   position: absolute;
   inset: auto auto calc(100% + 0.5rem) 0;
   z-index: 2;
@@ -1091,17 +1091,14 @@ main:not(.guide) .steps p,
 }
 
 @media (max-width: 40rem) {
-  /* One row: the brand, the sibling product and a short language switch.
-     The footer carries the source links. */
+  /* Keep the links on one row when they fit. The footer carries the source links. */
   .site-header .wrap {
-    flex-wrap: nowrap;
-    gap: 0.75rem;
+    gap: 0.5rem 0.75rem;
     padding: 0.625rem 0.75rem;
   }
 
   .brand {
     gap: 0.5rem;
-    min-width: 0;
     white-space: nowrap;
   }
 

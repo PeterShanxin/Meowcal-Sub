@@ -66,6 +66,7 @@ jobs:
       - run: node scripts/site/build.mjs --out _site
       - run: npm exec -- playwright install --with-deps chromium
       - run: node scripts/site/check-browser.mjs
+      - run: node --test scripts/site/layout.test.mjs
       - uses: actions/upload-artifact@v6
         if: always()
         with:
