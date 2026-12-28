@@ -36,7 +36,8 @@ function readBullets(content: string, allowPlainText = false): UpdateHighlight[]
   }
   return bullets.flatMap((bullet) => {
     const text = bullet
-      .replace(/\s*\[#\d+\]\([^)]*\)/g, "")
+      .replace(/\s*\[#\d+\]\([^)]*\)(?:\s*[,，、]\s*\[#\d+\]\([^)]*\))*/g, "")
+      .replace(/([.!?。！？])\s*[,，、]+\s*$/u, "$1")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
       .replace(/\s*\(#\d+(?:,?\s*#\d+)*\)/g, "")
       .replace(/^[^\p{L}\p{N}*`<]+/u, "")

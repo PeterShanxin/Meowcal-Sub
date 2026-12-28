@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { formatUpdateFeedNotes } from "../../src/ui/update-notes.ts";
+import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 
 const bridgePath = fileURLToPath(new URL("../../src/scripts/tauri-bridge.js", import.meta.url));
 const updateSourcesPath = fileURLToPath(
@@ -526,4 +527,87 @@ test("About tells an MSI installation that its first update asks Windows twice",
   await expect(note).toContainText("Later updates don't ask");
   await publish({ installedFromMsi: false });
   await expect(note).toHaveCount(0);
+});
+
+test("each Settings section starts at the top without resetting during a refresh", async ({
+  page,
+}, testInfo) => {
+  await page.route("**/api/settings", (route) => route.fulfill({ json: defaultSettings }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  const about = nav.getByRole("button", { name: /^About/ });
+  const translation = nav.getByRole("button", { name: "Translation", exact: true });
+  const screen = page.locator(".screen");
+  await about.click();
+  const raw = readFileSync(new URL("../../docs/releases/v0.19.0.md", import.meta.url), "utf8");
+  await page.evaluate((notes) => {
+    document.querySelector("meowcal-app").controller.publish({
+      update: { kind: "available", version: "0.19.0", notes },
+    });
+  }, formatUpdateFeedNotes(raw));
+  await page.getByText("More about this update").click();
+
+  await screen.evaluate((element) => (element.scrollTop = 350));
+  const initial = await screen.evaluate((element) => element.scrollTop);
+  expect(initial).toBeGreaterThan(0);
+  await page.evaluate(async () => {
+    const app = document.querySelector("meowcal-app");
+    app.requestUpdate();
+    await app.updateComplete;
+  });
+  expect(await screen.evaluate((element) => element.scrollTop)).toBe(initial);
+
+  await translation.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(translation).toHaveAttribute("aria-current", "page");
+  await expect(translation).toBeFocused();
+  await expect.poll(() => screen.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath("settings-section-top.png") });
+
+  const translateAnyText = page.getByRole("switch", { name: /^Translate any text/ });
+  await translateAnyText.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  expect(await screen.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/settings") && response.request().method() === "POST",
+  );
+  await translateAnyText.click();
+  await saved;
+  await expect(translateAnyText).toBeChecked();
+  expect(await screen.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await about.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(about).toHaveAttribute("aria-current", "page");
+  await expect(about).toBeFocused();
+  await expect.poll(() => screen.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".settings-pane").getByRole("link", { name: /GitHub/ })).toBeFocused();
+});
+
+test("release-note emphasis stays inline in the actual v0.19.0 notes", async ({
+  page,
+}, testInfo) => {
+  await page.route("**/api/settings", (route) => route.fulfill({ json: defaultSettings }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  const raw = readFileSync(new URL("../../docs/releases/v0.19.0.md", import.meta.url), "utf8");
+  await page.evaluate((notes) => {
+    document.querySelector("meowcal-app").controller.publish({
+      update: { kind: "available", version: "0.19.0", notes },
+    });
+  }, formatUpdateFeedNotes(raw));
+  const card = page.getByRole("region", { name: "New in 0.19.0" });
+  await card.getByText("More about this update").click();
+  const detail = card.locator(".update-notes-more li").filter({ hasText: "Use this place" });
+  const emphasis = detail.locator("strong").filter({ hasText: /^Use this place$/ });
+  await expect(emphasis).toHaveCSS("display", "inline");
+  expect(await emphasis.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
+    await detail.evaluate((element) => getComputedStyle(element).fontSize),
+  );
+  await expect(detail.locator(".update-note-title")).toHaveCSS("display", "block");
+  await expect(detail).toContainText("Moved subtitle alerts");
+  await detail.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: testInfo.outputPath("update-notes-inline.png") });
 });

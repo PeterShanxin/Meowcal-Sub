@@ -227,11 +227,16 @@ fieldset.list {
 }
 
 .update-notes strong {
+  display: inline;
   color: var(--text-1);
+  font-size: inherit;
+  line-height: inherit;
 }
 
-.update-note-title {
+.update-notes .update-note-title {
   display: block;
+  font-size: var(--type-body);
+  line-height: 20px;
 }
 
 .update-notes-more {
