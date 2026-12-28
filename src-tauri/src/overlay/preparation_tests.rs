@@ -145,10 +145,7 @@ async fn stop_during_warming_retires_the_prepared_start() {
         .await
         .unwrap();
     drop(lifecycle.lock_for_stop().await);
-    let mut pending = lifecycle
-        .lock_for_start(Some("A"), &StartupGate::default())
-        .await
-        .unwrap();
+    let mut pending = lifecycle.control.lock().await;
     assert_eq!(
         pending.consume("A", Some(selection()), |_| Ok(()), &overlay),
         Err(cancelled())
@@ -170,10 +167,7 @@ async fn cancel_then_start_folds_once_and_returns_the_typed_code() {
         assert!(!pending.cancel("stale", overlay.fold()).await.unwrap());
         assert!(pending.cancel("A", overlay.fold()).await.unwrap());
     }
-    let mut pending = lifecycle
-        .lock_for_start(Some("A"), &StartupGate::default())
-        .await
-        .unwrap();
+    let mut pending = lifecycle.control.lock().await;
     let error = pending
         .consume("A", Some(selection()), |_| Ok(()), &overlay)
         .unwrap_err();
@@ -184,6 +178,9 @@ async fn cancel_then_start_folds_once_and_returns_the_typed_code() {
     assert!(!pending.publish_failure(&overlay, "A", "late model error"));
     assert_eq!(*overlay.events.borrow(), ["show A", "fold"]);
 }
+
+#[path = "preparation/cancel_tests.rs"]
+mod cancel;
 
 #[tokio::test]
 async fn start_then_cancel_keeps_the_announced_session() {
@@ -208,7 +205,7 @@ async fn start_then_cancel_keeps_the_announced_session() {
             .started(&overlay, &clock, session(id, Some("B")))
             .unwrap();
     }
-    let mut pending = lifecycle.control.lock().await;
+    let mut pending = lifecycle.lock_for_cancel("B").await;
     assert!(!pending.cancel("B", overlay.fold()).await.unwrap());
     assert_eq!(
         pending.face(None).unwrap(),

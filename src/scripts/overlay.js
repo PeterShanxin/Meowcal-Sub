@@ -297,7 +297,7 @@ async function initOverlay() {
         scheduleFade: scheduleFadeOut,
         renderPlate: () => plates.render(),
         setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
-        clearPlate: () => plates.clear(),
+        clearPlate: () => { plates.clear(); announcer.keep([]); },
         subtitleStyle,
         areas: { draw: id => frames.draw(id), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), propose: (region, id) => frames.propose(region, id), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
     });

@@ -7,6 +7,7 @@ import { describeInstall, forSettings, packLabel } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { engineNeedsWindows } from "./store-repair";
 import { packageManaged } from "./setup-failure";
+import { noticeText } from "./setup-progress";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -87,7 +88,8 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       statusLabel: t("Starting"),
       title: t("Starting translation"),
       description:
-        snapshot.startStep ?? t("The first start takes a little longer while the engine warms up."),
+        noticeText(snapshot.startStep) ||
+        t("The first start takes a little longer while the engine warms up."),
       action: "none",
       actionLabel: t("Starting…"),
       actionIcon: "spinner",
@@ -258,13 +260,13 @@ export function operationReason(snapshot: UiSnapshot): string {
       return t("Loading settings…");
     case "starting":
     case "warming":
-      return snapshot.startStep || t("Starting translation");
+      return noticeText(snapshot.startStep) || t("Starting translation");
     case "stopping":
       return t("Stopping…");
     case "selecting":
       return t("Confirm in the selector…");
     case "saving":
-      return snapshot.notice ? t(snapshot.notice, snapshot.noticeParameters) : "";
+      return noticeText(snapshot);
     default:
       return "";
   }

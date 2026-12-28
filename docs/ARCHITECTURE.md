@@ -98,7 +98,8 @@ finished downloads.
 
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
-translation (`preferDisplayLanguage`). Setup saves the pair when the install
+translation (`preferDisplayLanguage`). On each reopen, Setup reads the saved
+pair again. Only the latest read can enable Continue. Setup saves the pair when the install
 starts, so an empty language never reaches the saved settings. While a step
 misses an answer, its main button stays focusable with `aria-disabled`, names what
 is missing, and moves the focus there when pressed.
@@ -235,8 +236,9 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    saved areas, else what the main button sends. The controller saves settings and
    waits for engine readiness, and the backend validates the display (and, for
    `last`, the saved monitor) before starting capture.
-2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
-   engine in Core's OCR process, starts the translation workers, then repeats:
+   `session_languages.rs` opens the reader in Core's OCR process before announcing
+   the session and launching capture.
+2. **Capture loop.** `capture_loop.rs` starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
    schedule. A found area appears with its first line.
@@ -770,9 +772,10 @@ Shared contracts have one owner before parallel decomposition begins:
   minutes following Stop, Check & Repair, manual calibration, or accelerator
   download. The interval starts when the last consumer finishes. Start cancels
   the deadline. Prewarming alone does not enable idle release.
-  Focus refresh preserves the stopped state during owned preparation so Start
-  stays available. A speculative preparation failure reports its error while
-  retaining the stopped state for retry. An engine already reporting `preparing`
+  Start waits for pending native status reads before checking readiness.
+  When Home regains focus, it skips the engine poll during selector prewarm
+  and while Start waits, checks readiness or warms up. If prewarm fails, Home
+  shows the error and keeps Start available. An engine already reporting `preparing`
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
@@ -848,9 +851,11 @@ Shared contracts have one owner before parallel decomposition begins:
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core
   outside the lock. When ready, it calls `start_translation(requestId)` directly.
-  Start revalidates the display, consumes the reservation, then publishes
+  Start checks that the request still owns the reservation before opening the reader.
+  It revalidates the display, consumes the reservation, then publishes
   `overlay-session-started` with the session ID and actual languages before capture.
-  The island calls `cancel_translation_preparation(requestId)` directly. If Cancel
+  The island calls `cancel_translation_preparation(requestId)` directly. Cancel
+  interrupts only the matching wait for the reader or graphics device. If Cancel
   takes the reservation first, Rust folds the overlay and publishes
   `translation-preparation-cancelled` for Home. Core can finish warming.
   A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.

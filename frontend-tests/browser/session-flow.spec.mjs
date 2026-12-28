@@ -446,8 +446,12 @@ test("Start names the Automatic trial while the engine is measured", async ({ pa
   await expect(page.locator(".home-description")).toHaveText(
     "Testing translation performance · option 2 of 3",
   );
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("combobox", { name: "App language" }).selectOption("zh-CN");
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await expect(page.locator(".home-description")).toHaveText("正在比较翻译速度 · 方案 2/3");
   await page.evaluate(() => window.sessionTest.finishWarm(true));
-  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止翻译", exact: true })).toBeEnabled();
 });
 
 test("saving an area exits without starting translation", async ({ page }) => {

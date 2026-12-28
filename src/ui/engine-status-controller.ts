@@ -16,9 +16,10 @@ export class EngineStatusController {
   private revision = 0;
   private disposed = false;
   private current: EngineStatus | undefined;
-  private readers = 0;
+  private readonly readers = new Set<Promise<EngineStatus>>();
   private overlap?: { revision: number; busy: boolean; cleared: boolean };
   private preparation: Promise<EngineStatus> | null = null;
+  private startActive?: () => boolean;
   private timer: number | null = null;
   private checking = false;
   private attempts = 0;
@@ -26,30 +27,36 @@ export class EngineStatusController {
   constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
 
   async read(command: string, fallback: EngineStatus): Promise<EngineStatus> {
-    // Focus returns as the selector closes. Keep Start available while our warmup owns Core.
-    if (
-      this.preparation &&
-      (this.current?.phase === "notRunning" || this.current?.phase === "notrunning")
-    )
-      return this.current;
+    // A focus poll must not invalidate Start's status read or compete with selector prewarm.
+    const prewarming =
+      this.preparation && ["notRunning", "notrunning"].includes(this.current?.phase ?? "");
+    if (command === "refresh_engine_status" && (this.startActive?.() || prewarming))
+      return this.current ?? fallback;
     const revision = ++this.revision;
-    if ((this.readers > 0 || this.checking) && !window.TauriBridge.isBrowserMode()) {
+    if ((this.readers.size || this.checking) && !window.TauriBridge.isBrowserMode()) {
       this.overlap = { revision, busy: false, cleared: false };
     }
-    this.readers++;
     let result: EngineStatus | undefined;
     try {
-      result = await window.TauriBridge.invoke<EngineStatus>(command);
+      result = await this.poll(command);
     } catch (error) {
       console.warn(`[Meowcal] ${command} unavailable`, error);
       result = programStatus(error);
-    } finally {
-      this.readers--;
     }
     const engine = result ?? fallback;
     if (!this.disposed && revision === this.revision) this.accept(engine);
     this.finishPoll(revision, result);
     return engine;
+  }
+
+  private async poll(command: string): Promise<EngineStatus> {
+    const read = window.TauriBridge.invoke<EngineStatus>(command);
+    this.readers.add(read);
+    try {
+      return await read;
+    } finally {
+      this.readers.delete(read);
+    }
   }
 
   // A native poll can report busy while another poll owns the transport.
@@ -60,7 +67,7 @@ export class EngineStatusController {
     if (!overlap || overlap.revision !== this.revision || this.disposed) return;
     if (revision === overlap.revision) overlap.busy = result?.phase === "busy";
     else if (result?.phase && result.phase !== "busy") overlap.cleared = true;
-    if (this.readers || this.checking) return;
+    if (this.readers.size || this.checking || this.startActive?.()) return;
     this.overlap = undefined;
     if (overlap.busy && overlap.cleared && this.timer !== null) {
       this.cancelTimer();
@@ -86,13 +93,14 @@ export class EngineStatusController {
   }
 
   private async recheck(): Promise<void> {
+    if (this.startActive?.()) return;
     const revision = this.revision;
     this.checking = true;
     this.overlap = undefined;
     this.attempts++;
     let engine: EngineStatus | undefined;
     try {
-      engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
+      engine = await this.poll("refresh_engine_status");
       if (!this.disposed && revision === this.revision) this.accept(engine);
     } catch (error) {
       if (!this.disposed && revision === this.revision) {
@@ -143,25 +151,34 @@ export class EngineStatusController {
 
   async ready(active: () => boolean = () => true): Promise<EngineStatus> {
     let revision = this.revision;
+    const ownsStart = () => !this.disposed && revision === this.revision && active();
     const check = () => {
-      if (this.disposed || revision !== this.revision || !active())
-        throw new Error("Engine status changed. Try again.");
+      if (!ownsStart()) throw new Error("Engine status changed. Try again.");
     };
-    // Home still owns the result of a shared warmup if this Start is cancelled.
-    // A status read during preparation can report busy. Wait before refreshing.
-    if (this.preparation) await this.preparation;
-    check();
-    revision = ++this.revision;
-    let engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
-    // Stop can arrive while the bridge is returning a cold status.
-    check();
-    if (["notRunning", "notrunning", "preparing"].includes(engine.phase ?? "")) {
-      engine = await this.prepare();
+    this.startActive = ownsStart;
+    try {
+      if (this.readers.size && !window.TauriBridge.isBrowserMode())
+        await Promise.allSettled(this.readers);
+      // Home still owns the result of a shared warmup if this Start is cancelled.
+      if (this.preparation) await this.preparation;
       check();
+      revision = ++this.revision;
+      let engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
+      check();
+      if (["notRunning", "notrunning", "preparing"].includes(engine.phase ?? "")) {
+        engine = await this.prepare();
+        check();
+      }
+      this.accept(engine);
+      if (engine.phase !== "ready")
+        throw new Error("The local translation engine is not ready yet.");
+      return engine;
+    } finally {
+      if (this.startActive === ownsStart) {
+        this.startActive = undefined;
+        if (this.current?.phase === "busy") this.scheduleRecheck();
+      }
     }
-    this.accept(engine);
-    if (engine.phase !== "ready") throw new Error("The local translation engine is not ready yet.");
-    return engine;
   }
 
   private cancelTimer(): void {
