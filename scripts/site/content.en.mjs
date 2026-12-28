@@ -211,7 +211,7 @@ export default {
             ],
           },
         ],
-        body: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
+        body: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain operational details such as timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
       },
       {
         type: "columns",
