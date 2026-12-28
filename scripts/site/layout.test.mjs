@@ -47,7 +47,7 @@ test("the Chinese product links do not overlap on a 320px phone", async (t) => {
   await page.goto("https://site.test/sub1/zh-CN/");
   const overlap = await page.locator(".site-header").evaluate((header) => {
     // The brand can shrink while its text continues outside the link box.
-    const text = document.createRange();
+    const text = header.ownerDocument.createRange();
     text.selectNodeContents(header.querySelector(".brand"));
     const brand = text.getBoundingClientRect();
     const sibling = header.querySelector("nav a").getBoundingClientRect();
