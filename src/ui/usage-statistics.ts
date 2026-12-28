@@ -7,15 +7,14 @@ import { icon } from "./icons";
 import { showModalFrom } from "./motion";
 import "../styles/usage.css";
 
-const expressions = ["(•ᴗ•)", "(˶ᵔ ᵕ ᵔ˶)", "(｡•́‿•̀｡)", "(づ ◕‿◕)づ", "(≧▽≦)", "(✧ω✧)"];
-
 interface Status {
   available: boolean;
   enabled: boolean;
   ask: boolean;
+  installation_consent: boolean;
 }
 
-function fields() {
+function fields(deviceCounts: boolean) {
   return [
     [
       "schema, summary",
@@ -23,6 +22,16 @@ function fields() {
         "Format version and a random code for this summary. A retry reuses the code so each session counts once.",
       ),
     ],
+    ...(deviceCounts
+      ? [
+          [
+            "installation",
+            t(
+              "Random monthly installation code. Used only to count active installations and those affected by errors.",
+            ),
+          ],
+        ]
+      : []),
     ["sessions", t("Each row counts sessions with the same settings and results.")],
     ["version, arch", t("App version and processor type (x64 or ARM64).")],
     ["source, target", t("Subtitle language and translation language.")],
@@ -76,10 +85,22 @@ export class UsageStatistics extends LitElement {
     this.failed = false;
     try {
       this.status = window.TauriBridge.isBrowserMode()
-        ? { available: false, enabled: false, ask: false }
+        ? { available: false, enabled: false, ask: false, installation_consent: false }
         : await window.TauriBridge.invoke<Status>("usage_status", {
             prompt: this.surface !== "settings",
           });
+      if (this.surface !== "settings" && this.status.available && this.status.ask) {
+        await this.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (!this.isConnected || document.visibilityState !== "visible") return;
+        const enabled = await window.TauriBridge.invoke<boolean>("usage_notice_shown");
+        this.status = {
+          ...this.status,
+          enabled,
+          installation_consent: enabled,
+          ask: enabled && this.status.ask,
+        };
+      }
     } catch {
       this.failed = true;
     }
@@ -91,7 +112,12 @@ export class UsageStatistics extends LitElement {
     this.failed = false;
     try {
       await window.TauriBridge.invoke("usage_choose", { enabled });
-      this.status = { ...this.status, enabled, ask: this.surface === "setup" };
+      this.status = {
+        ...this.status,
+        enabled,
+        installation_consent: enabled,
+        ask: this.surface === "setup",
+      };
     } catch {
       this.failed = true;
     } finally {
@@ -104,6 +130,10 @@ export class UsageStatistics extends LitElement {
     this.preview = undefined;
     this.previewFailed = false;
     const dialog = this.querySelector("dialog")!;
+    const raw = dialog.querySelector<HTMLDetailsElement>(".usage-raw");
+    if (raw) raw.open = false;
+    const content = dialog.querySelector(".usage-details");
+    if (content) content.scrollTop = 0;
     showModalFrom(dialog, event.currentTarget as HTMLElement);
     try {
       const body = window.TauriBridge.isBrowserMode()
@@ -115,51 +145,82 @@ export class UsageStatistics extends LitElement {
     }
   }
 
-  private invitation() {
-    return html`<span class="usage-invite">
-      <span>${t("Pretty please?")}</span>
-      <span class="usage-faces" aria-hidden="true">
-        ${expressions.map((face) => html`<span>${face}</span>`)}
-      </span>
-    </span>`;
-  }
-
   private dialog() {
+    const deviceCounts = this.status?.installation_consent || !this.status?.enabled;
     return html`<dialog class="usage-dialog" aria-labelledby="usage-heading">
       <header>
-        <h2 id="usage-heading">${t("Usage summary")}</h2>
+        <h2 id="usage-heading">${t("Usage details")}</h2>
         <form method="dialog"><button class="quiet-button">${t("Close")}</button></form>
       </header>
       <div class="usage-details">
-        <p>
-          ${t("We group errors and delays by language and reader.")}
-          ${t("For example, frequent recognition errors in Japanese tell us which reader to test first.")}
-        </p>
-        <p>
-          ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
-          ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
-          ${t("Turn this off anytime in Settings → Privacy.")}
-        </p>
-        <strong
-          >${this.status?.enabled && this.status.available ? t("Your next summary") : t("Local preview only")}</strong
-        >
-        ${
-          this.preview
-            ? html`<pre dir="ltr">${this.preview}</pre>`
-            : html`<p role="status">
-                ${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No new sessions to share.")}
-              </p>`
-        }
-        <dl>
-          ${fields().map(
-            ([name, detail]) =>
-              html`<dt><code>${name}</code></dt>
-                <dd>${detail}</dd>`,
-          )}
-        </dl>
-        <p>
-          ${t("Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps daily totals for 13 months.")}
-        </p>
+        <div class="usage-privacy-note">
+          ${icon("shield")}
+          <div>
+            <strong>${t("Only usage statistics are shared")}</strong>
+            <p>
+              ${t("No subtitles, translations, screenshots, account details or hardware identifiers.")}
+            </p>
+          </div>
+        </div>
+        <section class="usage-category" aria-labelledby="usage-category-heading">
+          <h3 id="usage-category-heading">${t("What we count")}</h3>
+          <dl class="usage-category-list">
+            <dt>${t("App usage")}</dt>
+            <dd>
+              ${t("Language pairs, app version, processor type and recognition and translation methods.")}
+            </dd>
+            <dt>${t("Performance and errors")}</dt>
+            <dd>${t("Translation time ranges and counts of six types of errors.")}</dd>
+            ${
+              deviceCounts
+                ? html`<dt>${t("Active installations")}</dt>
+                    <dd>
+                      ${t("A random code changes monthly. Each installation counts once per day and per month. After each day or month, only the counting records are removed; totals stay.")}
+                    </dd>`
+                : nothing
+            }
+          </dl>
+        </section>
+        <section class="usage-retention" aria-labelledby="usage-retention-heading">
+          <h3 id="usage-retention-heading">${t("When statistics are sent")}</h3>
+          <p>
+            ${t("Only new sessions while sharing is enabled count. We send a summary at most once a day.")}
+          </p>
+          <p>
+            ${t("Turn this off anytime in Settings → Privacy.")}
+            ${
+              deviceCounts
+                ? t(
+                    "Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps aggregate totals long term.",
+                  )
+                : t(
+                    "Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps daily totals for 13 months.",
+                  )
+            }
+          </p>
+        </section>
+        <details class="usage-raw disclosure">
+          <summary>${icon("chevron-right")}${t("View raw summary and fields")}</summary>
+          <div class="usage-raw-content">
+            <strong
+              >${this.status?.enabled && this.status.available ? t("Your next summary") : t("Local preview only")}</strong
+            >
+            ${
+              this.preview
+                ? html`<pre dir="ltr" tabindex="0">${this.preview}</pre>`
+                : html`<p role="status">
+                    ${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No new sessions to share.")}
+                  </p>`
+            }
+            <dl class="usage-field-list">
+              ${fields(deviceCounts).map(
+                ([name, detail]) =>
+                  html`<dt><code>${name}</code></dt>
+                    <dd>${detail}</dd>`,
+              )}
+            </dl>
+          </div>
+        </details>
       </div>
     </dialog>`;
   }
@@ -173,68 +234,70 @@ export class UsageStatistics extends LitElement {
           </p>`
         : nothing;
     }
-    const { available, enabled, ask } = this.status;
+    const { available, enabled, ask, installation_consent } = this.status;
     if ((!ask || !available) && this.surface !== "settings") return nothing;
-    const home = this.surface === "home";
+    if (this.failed && this.surface !== "settings") return nothing;
+    if (this.surface === "home") {
+      return html`<div class="usage-notice" role="status">
+        <p>
+          ${t("Usage statistics are on by default. No subtitles, translations, screenshots, account details or hardware identifiers. Turn off in Settings → Privacy.")}
+        </p>
+        <button
+          class="link-button usage-dismiss"
+          type="button"
+          @click=${() => {
+            this.status = { ...this.status!, ask: false };
+          }}
+        >
+          ${t("Got it")}
+        </button>
+      </div>`;
+    }
+    if (this.surface === "setup") {
+      return html`<div class="usage-setup-notice">
+          <p>
+            ${t("Usage statistics are on by default. No subtitles, translations, screenshots, account details or hardware identifiers. Turn off in Settings → Privacy.")}
+          </p>
+          <button class="link-button" type="button" @click=${this.showPreview}>
+            ${t("Usage details")}${icon("chevron-right")}
+          </button>
+        </div>
+        ${this.dialog()}`;
+    }
     return html`<div class="usage-panel">
-      ${
-        home
-          ? html`<div class="usage-heading">
-              <strong>${t("Help improve Meowcal Sub?")}</strong>${this.invitation()}
-            </div>`
-          : html`<div class="usage-heading">
-              <label for="usage-switch"><strong>${t("Help improve Meowcal Sub?")}</strong></label>
-              <input
-                id="usage-switch"
-                aria-describedby="usage-disclosure"
-                type="checkbox"
-                role="switch"
-                class="switch"
-                .checked=${live(enabled)}
-                ?disabled=${this.saving || !available}
-                @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
-              />
-            </div>`
-      }
-      ${
-        available
-          ? html`<p id="usage-disclosure">
-              ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
-            </p>`
-          : html`<p id="usage-disclosure">
-              ${t("Sharing is unavailable in this build. No usage statistics are sent.")}
-            </p>`
-      }
-      <div class="usage-actions">
-        <div class="usage-options">
+      <div class="usage-heading">
+        <label for="usage-switch"><strong>${t("Help improve Meowcal Sub")}</strong></label>
+        <input
+          id="usage-switch"
+          aria-describedby=${available ? "usage-disclosure usage-exclusions" : "usage-disclosure"}
+          type="checkbox"
+          role="switch"
+          class="switch"
+          .checked=${live(enabled)}
+          ?disabled=${this.saving || !available}
+          @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
+        />
+      </div>
+      <div class="usage-disclosure">
+        <p id="usage-disclosure">
+          ${
+            available
+              ? enabled && !installation_consent
+                ? t("Share language and timing stats.")
+                : t("Share language, performance and activity stats.")
+              : t("Sharing is unavailable in this build. No usage statistics are sent.")
+          }
+        </p>
+        <div class="usage-disclosure-footer">
+          ${
+            available
+              ? html`<p id="usage-exclusions">${t("No text, images, account or hardware IDs.")}</p>`
+              : nothing
+          }
           <button type="button" class="link-button" @click=${this.showPreview}>
             ${t("Usage details")}${icon("chevron-right")}
           </button>
-          ${this.surface === "settings" ? nothing : html`<span class="usage-reassurance">${t("Turn off anytime in Settings.")}</span>`}
         </div>
-        ${this.surface === "setup" && !enabled ? this.invitation() : nothing}
-        ${
-          home
-            ? html`
-                <button
-                  type="button"
-                  class="secondary-button"
-                  ?disabled=${this.saving}
-                  @click=${() => this.choose(false)}
-                >
-                  ${t("No thanks")}
-                </button>
-                <button
-                  type="button"
-                  class="secondary-button usage-agree"
-                  ?disabled=${this.saving}
-                  @click=${() => this.choose(true)}
-                >
-                  ${t("Agree")}
-                </button>
-              `
-            : nothing
-        }
       </div>
       ${this.failed ? html`<p role="alert">${t("Couldn’t save your choice. Try again.")}</p>` : nothing}
       ${this.dialog()}

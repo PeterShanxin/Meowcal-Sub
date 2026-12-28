@@ -92,6 +92,7 @@ declare global {
     feedbackCopied: string[];
     feedbackRemoved: number[];
     feedbackReleased: string[];
+    feedbackWithdrawn: string[];
     feedbackAnswer?: () => void;
   }
 }
@@ -128,6 +129,7 @@ async function start(
       window.feedbackCopied = [];
       window.feedbackRemoved = [];
       window.feedbackReleased = [];
+      window.feedbackWithdrawn = [];
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: {
@@ -166,6 +168,10 @@ async function start(
           window.feedbackRemoved.push(issueNumber);
           records = records.filter((row) => row.issueNumber !== issueNumber);
           return records as T;
+        }
+        if (command === "feedback_withdraw") {
+          window.feedbackWithdrawn.push(...(args as { requestIds: string[] }).requestIds);
+          return undefined as T;
         }
         if (command === "feedback_release") {
           window.feedbackReleased.push(...(args as { requestIds: string[] }).requestIds);
@@ -308,6 +314,63 @@ async function postInBackground(page: Page) {
   await expect(dialog(page)).toBeHidden();
 }
 const postButton = (page: Page) => dialog(page).getByRole("button", { name: "Post to GitHub" });
+
+for (const uiLanguage of ["en", "zh-CN"]) {
+  test(`held Ctrl+Enter needs a fresh confirmation in ${uiLanguage}`, async ({ page }, info) => {
+    await start(page, [], {}, { uiLanguage });
+    if (uiLanguage === "en") await compose(page);
+    else {
+      await page.getByRole("button", { name: "反馈", exact: true }).click();
+      const form = page.getByRole("dialog", { name: "反馈", exact: true });
+      await form.getByLabel("反馈类型").selectOption("subtitles");
+      await form.getByLabel("问题标题").fill("字幕重复");
+      await form.getByLabel("正文", { exact: true }).fill("月出时，最后一句字幕出现了两次。");
+    }
+    await page.locator(".feedback-send").focus();
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Enter");
+    const sheet = page.locator("dialog.feedback-confirm:modal");
+    await expect(sheet).toBeVisible();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.keyboard.up("Control");
+    await page.screenshot({ path: info.outputPath(`${uiLanguage}.png`), animations: "disabled" });
+    expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator(".feedback-receipt")).toBeVisible();
+    expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(1);
+  });
+}
+
+test("repeated review actions and edits need a fresh confirmation", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await postButton(page).dblclick();
+  const sheet = confirm(page);
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await dialog(page).getByLabel("Issue title").fill("A different scene");
+  await expect(postButton(page)).toBeEnabled();
+  await postButton(page).focus();
+  await expect(postButton(page)).toBeFocused();
+  await page.keyboard.down("Enter");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  await compose(page);
+  await page.keyboard.press("Control+Enter");
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+});
 const historyButton = (page: Page) => dialog(page).getByRole("button", { name: "My feedback" });
 const historyPanel = (page: Page) => dialog(page).getByRole("region", { name: "My feedback" });
 
@@ -1000,14 +1063,46 @@ test("a dismissed failure clears its report", async ({ page }) => {
   const released = () => page.evaluate(() => window.feedbackReleased);
   // The report can still be sent again until its message is dismissed.
   expect(await released()).toEqual([]);
+  const withdrawn = () => page.evaluate(() => window.feedbackWithdrawn);
+  expect(await withdrawn()).toEqual([]);
   await outcome(page).getByRole("button", { name: "Dismiss" }).click();
   const [sent] = await page.evaluate(() => window.feedbackRequests);
   expect(await released()).toEqual([sent.header.requestId]);
+  expect(await withdrawn()).toEqual([sent.header.requestId]);
   await expect(outcome(page)).toHaveCount(0);
   await openFeedback(page);
   await expect(dialog(page).getByLabel("Issue title")).toHaveValue("");
   await page.clock.runFor(1_200_000);
   expect(await sentCount(page)).toBe(2);
+});
+
+test("a report is withdrawn when its reporter goes back to the form", async ({ page }) => {
+  await start(page, ["FEEDBACK_RATE_LIMITED"]);
+  await compose(page);
+  await postButton(page).click();
+  const c = confirm(page);
+  await c.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(c.getByRole("alert")).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackWithdrawn)).toEqual([]);
+  await c.getByRole("button", { name: "Back" }).click();
+  const [sent] = await page.evaluate(() => window.feedbackRequests);
+  expect(await page.evaluate(() => window.feedbackWithdrawn)).toEqual([sent.header.requestId]);
+});
+
+test("My feedback can cancel a report whose form was closed", async ({ page }) => {
+  await page.clock.install();
+  await start(page, offline(allTries));
+  await compose(page);
+  await postInBackground(page);
+  await openFeedback(page);
+  await historyButton(page).click();
+  await expect(historyPanel(page)).toContainText("Moonrise at the observatory");
+  await historyPanel(page).getByRole("button", { name: "Cancel posting" }).click();
+  await expect(historyPanel(page)).toContainText("No feedback saved yet.");
+  const sent = await sentCount(page);
+  await page.clock.runFor(1_200_000);
+  expect(await sentCount(page)).toBe(sent);
+  await expect(outcome(page)).toHaveCount(0);
 });
 
 test("adding the same file again keeps the same report", async ({ page }) => {

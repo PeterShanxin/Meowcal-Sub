@@ -113,6 +113,9 @@ still verifies assets when starting the engine. After the model terms are
 accepted, Core can reuse eligible local assets. Cancelling initial setup exits
 the app. Setup changes only your language pair; other settings are kept.
 
+**Unreleased.** When you reopen Setup from Home, it loads your saved languages
+before you can continue. If loading fails, select **Try again**.
+
 1. Complete the setup wizard, or choose **Set up translation** on Home. Let
    setup download and test the local engine.
 2. On Home, check **Original subtitles** and **Translate into**.
@@ -564,7 +567,8 @@ Select the subtitle area to start again.** If recognition fails three times in a
 **Unreleased — translation island.** Starting from Home or a global shortcut brings the
 capture frame and island onto the selected screen while the model loads. After three
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
-dismiss the pending start while the engine finishes warming. Reloading Home during
+dismiss the pending start while the engine finishes warming. **Unreleased.** Cancel
+also works while the subtitle reader opens. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
 island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**.
 If the island cannot fit outside the subtitle areas, it moves inside, starting
@@ -638,10 +642,10 @@ island shows **Translation engine is recovering…** until the engine recovers o
   names in the credits, can be translated. Remove an area that picks up other text
   with **×**, or narrow it.
 - **Unreleased · watermark beside the subtitles.** A watermark, sign or speaker
-  name that stays put for about 20 seconds while at least four different lines
-  come and go beside it is left out from then on. Until then it is translated with
-  them, so that no line is lost. A line that names a channel is translated like
-  any other.
+  name can appear in translations until it stays put for about 20 seconds
+  while at least four different lines come and go beside it. After that,
+  Meowcal Sub leaves it out even if it fades out and returns on the other
+  side within 15 seconds. A channel name in the dialogue is translated as usual.
 
 ## When something does not look right
 
@@ -719,6 +723,8 @@ Sharing is off by default. From v0.16.1, the installer and portable versions
 offer it; the Microsoft Store version does not share statistics yet. Where
 available, Setup asks once on the last step. If you already have Meowcal Sub,
 you can dismiss the one-time Home card with **No thanks**. Skipping the question keeps sharing off.
+
+In the proposed upcoming release, usage statistics are enabled by default after a short notice in Setup or Home, subject to privacy review before release. Existing off choices stay off. Home uses **Got it** to dismiss the notice. The switch remains in Settings → Privacy.
 Use **Settings → Privacy → Help improve Meowcal Sub?** to change your choice.
 A disabled switch means this build cannot send statistics.
 
@@ -726,7 +732,7 @@ Choose **Usage details** on Home, in Setup or in Privacy to preview the data
 without changing your choice. The faces appear only on the initial invitation
 and stay still when Reduce motion is on.
 
-The preview explains each field and shows your next summary when one is waiting.
+The preview explains each field and shows your next summary when one is waiting. In the upcoming release, the decorative invitation is removed and details remain in Setup and Privacy.
 Sharing helps us decide which languages and readers to improve. At most once
 every 24 hours, the app sends counts of completed translation sessions started
 after you opted in. We exclude internal tests and sessions that started before
@@ -755,10 +761,12 @@ The summary has a format version and a random number
 to prevent a retry from being counted twice. It has no installation identifier,
 personal information, subtitles, translations, screenshots or log files.
 
+The proposed device-counting scope adds a randomly generated installation code that changes each UTC month after the default-on notice has been displayed; no earlier sessions are included. This counts each reporting installation once per day/month and per error type; the service keeps only aggregate totals after the corresponding period. No hardware or account identifier is included. Existing off choices and older session-only reports remain unchanged.
+
 Turning sharing off cancels pending sends. It leaves local records available
 for feedback until they expire after seven days. The service discards the
 request body, saves no IP address, keeps the retry number for eight days and
-keeps daily counts for 13 months. Turning sharing off cannot recall counts
+keeps daily counts from older versions for 13 months. New schema 3 aggregate counts are kept long term; temporary installation counting records are deleted after the day or month ends. Turning sharing off cannot recall counts
 the service already received.
 
 ## Logs and diagnostics
@@ -866,7 +874,9 @@ Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on.
 
 **Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. The app checks the 65,536-character limit after expanding public links and adding the attachment list and footer. If the issue is too long, shorten the body or remove public files. If the app reports that an earlier upload expired or does not match, choose **Try again**. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
-**Unreleased · background posting.** After you choose **Post**, the app keeps trying for about 18 minutes if the connection drops or the service is busy. Choose **Post in background** to close the form and go on using the app. A message tells you when the issue is posted, or that it could not be posted: choose **View** to see the issue link or to try again. Trying again never posts the same report twice; if you change the report first, the app posts it as a new issue. Your feedback is not saved on this computer. If you close the form before you choose **Post**, or quit the app before the report is posted, the text and files are cleared.
+**Unreleased · background posting.** After you choose **Post**, the app keeps trying for about 18 minutes if the connection drops or the service is busy. Choose **Post in background** to close the form and go on using the app. A message tells you when the issue is posted, or that it could not be posted: choose **View** to see the issue link or to try again. Trying again never posts the same report twice; if you change the report first, the app posts it as a new issue. If you close the form before you choose **Post**, the text and files are cleared.
+
+If you quit the app before a report is posted, the app goes on with it the next time it starts. Until then, it keeps that report on this computer, protected for your Windows account, for up to seven days. It deletes the copy once the report is posted. To stop, open **My feedback** and choose **Cancel posting**.
 
 **Unreleased · runtime record.** Under **Suggested diagnostics**, **Runtime
 diagnostics** lists the record of your latest translation session in plain words

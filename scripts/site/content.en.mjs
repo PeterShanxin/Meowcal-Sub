@@ -160,8 +160,8 @@ export default {
             body: "For setup downloads, updates, feedback you send, usage statistics you opt in to on eligible versions, or cloud AI name recognition you enable.",
           },
           {
-            title: "Usage statistics are off by default",
-            body: "From v0.16.1 in the installer and portable versions. A summary is sent only after you agree, without subtitle text, translations, or screenshots.",
+            title: "Optional usage statistics",
+            body: "Current eligible versions require opt-in. A planned update uses a short default-on notice, subject to release privacy review; existing off choices remain off. No subtitle text, translations or screenshots are sent.",
           },
         ],
         foldLabel: "Full details",
@@ -200,11 +200,12 @@ export default {
                 ],
               },
               {
-                summary: "Usage statistics, off by default",
+                summary: "Usage statistics",
                 details: [
                   "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
                   `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
-                  "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and daily totals for 13 months.",
+                  "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and legacy daily totals for 13 months.",
+                  "The proposed update adds a random monthly installation code to count active reporting installations and installations affected by errors. No account or hardware identifiers are sent; counting keys expire after each day or month. New aggregate totals are kept long term. The app will show a short default-on notice only in releases approved for this scope, and keep prior off choices unchanged.",
                 ],
               },
             ],
@@ -381,6 +382,16 @@ export default {
               "Translates the current dialogue first and prepares the remaining lines while you watch. Once the translation is complete, the strip follows it from your current position.",
           },
           {
+            term: "Go straight to the next episode",
+            detail:
+              "The start screen lists what you watched last. **Next episode** opens the next one, also across seasons. Choose the title itself to prepare the same episode with the same subtitle files. The list stays on your PC.",
+          },
+          {
+            term: "Translate into 36 languages",
+            detail:
+              "Your PC translates when there is no suitable translated file. Search either language menu by name or code.",
+          },
+          {
             term: "Fix a subtitle file",
             detail:
               "Edits SRT and WebVTT text and timing before sync, previews drift corrections, and uses the corrected copies in the prepared session.",
@@ -388,7 +399,12 @@ export default {
           {
             term: "Adjust while watching",
             detail:
-              "Adjusts subtitle timing during playback. The capture region and subtitle appearance are set in the app.",
+              "Move the pointer over the subtitles to change the timing, style, language or region, or to stop. Drag the subtitles to where you want to read them.",
+          },
+          {
+            term: "Fix problems in one place",
+            detail:
+              "**Settings → Check & Repair** checks translation, recognition and subtitle matching. It uses files already on your PC before it offers a download.",
           },
         ],
       },
@@ -407,7 +423,7 @@ export default {
           },
           {
             title: "Sync and watch",
-            body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip with a live dock. Stop the session from the dock when you are done.",
+            body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip. When you are done, move the pointer over the subtitles and choose **Stop sync**.",
           },
         ],
       },
@@ -419,10 +435,10 @@ export default {
           {
             title: "What you need",
             items: [
-              "Windows on x64 or ARM64, with Microsoft WebView2.",
-              "For Windows OCR: the language pack for the language on screen. PP-OCRv6 supports English, Chinese, Japanese, Spanish, French and German without Windows OCR language packs.",
+              "Windows 11 or Windows 10 22H2 on x64 or ARM64, with Microsoft WebView2.",
+              "For Windows OCR: the language pack for the language on screen. PP-OCRv6 needs no language pack and reads English, Chinese, Japanese, Spanish, French, German, Italian, Portuguese, Polish and more. Russian, Ukrainian, Thai and some others need a small recognizer pack from **Settings → Check & Repair**.",
               "At least one subtitle provider credential for search.",
-              "For local translation, download the model (about 1.1 GB) and runtime in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
+              "For local translation, download the model (about 1.1 GB) in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
             ],
           },
           {
@@ -445,7 +461,7 @@ export default {
             items: [
               "Text recognition (OCR)",
               "Translation inference",
-              "Configuration, subtitle files, and logs stored locally",
+              "Configuration, subtitle files, recently watched titles, and logs stored locally",
             ],
           },
           {

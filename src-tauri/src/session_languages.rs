@@ -90,26 +90,23 @@ pub(crate) async fn start(
     areas: Option<crate::capture_target::StartAreas>,
 ) -> Result<(), crate::overlay::preparation::StartError> {
     let id = request_id.as_deref();
-    let mut stop = state.session_lifecycle.stop_requests();
+    let stop = state.session_lifecycle.stop_requests();
     let mut preparation = state
         .session_lifecycle
         .lock_for_start(id, &state.startup_gate)
         .await?;
     let config = crate::sync_utils::lock_or_recover(&state.config).clone();
-    // Both waits hold the transition lock, which Stop also needs. Revalidate
-    // the display after the waits, before opening the capture session.
-    let opened = tokio::select! {
-        biased;
-        _ = stop.changed() => return Err(crate::overlay::preparation::cancelled()),
-        opened = async {
+    let opened = state
+        .session_lifecycle
+        .wait_for_start(id, stop, async {
             let reader = reader_for_start(&config).await?.open().await?;
             let ready = match take_warmup(&mut preparation, id) {
                 Some(job) => job.finish().await,
                 None => None,
             };
             Ok::<_, String>((reader, ready))
-        } => opened,
-    };
+        })
+        .await?;
     let (ocr, device) = opened.inspect_err(|code| {
         if let Some(id) = id {
             preparation.publish_failure(&app, id, code);

@@ -77,8 +77,12 @@ fn main() {
             meowcal_sub::feedback::feedback_preview,
             meowcal_sub::feedback::feedback_overlay_received,
             meowcal_sub::feedback::snapshots::feedback_release,
+            meowcal_sub::feedback::outbox::feedback_pending,
+            meowcal_sub::feedback::outbox::feedback_withdraw,
             meowcal_sub::feedback_send::feedback_send,
+            meowcal_sub::feedback_send::feedback_resume,
             meowcal_sub::runtime_diagnostics::usage::usage_status,
+            meowcal_sub::runtime_diagnostics::usage::usage_notice_shown,
             meowcal_sub::runtime_diagnostics::usage::usage_choose,
             meowcal_sub::runtime_diagnostics::usage::usage_preview,
             meowcal_sub::feedback::attachment::feedback_pick_attachment,
@@ -208,6 +212,7 @@ fn main() {
                 );
             }
 
+            meowcal_sub::feedback::outbox::start(app.handle());
             meowcal_sub::update_window_state::take_at_startup(app.handle());
             meowcal_sub::window_lifecycle::restore_and_show_main(
                 app.handle(),

@@ -5,6 +5,11 @@ import { indexReferences } from "../../src/ui/feedback-wire-markdown";
 const files = [{ id: 6 }, { id: 9 }];
 
 describe("receiver Markdown destinations", () => {
+  it("keeps an unfinished fence in the submitted description", () => {
+    const draft = "~~~log\n![example](attachment:0)";
+    expect(indexReferences(draft, files)).toBe(draft);
+  });
+
   it("keeps fence and code-span examples literal when indexing a sparse draft", () => {
     const example = "![example](attachment:0)";
     const literal = "~~~markdown\n" + example + "\n~~~~\n\n`" + example + "\\`";
@@ -39,6 +44,9 @@ const literal = "![example](attachment:0)";
 const drafts = [
   ["backtick fence", ["```md", literal, "````"].join("\n") + "\n\n"],
   ["tilde fence", ["~~~md", literal, "~~~~"].join("\n") + "\n\n"],
+  ["list fence", "- ~~~md\n  " + literal + "\n  ~~~~\n\n"],
+  ["nested list fence", "- one\n  - ~~~md\n    " + literal + "\n    ~~~\n\n"],
+  ["quoted fence", "> ~~~md\n> " + literal + "\n> ~~~~\n\n"],
   ["inline code", "``" + literal + "`` "],
   ["escaped backtick", "\\` escaped opener "],
   ["backslash inside code", "`" + literal + "\\` "],

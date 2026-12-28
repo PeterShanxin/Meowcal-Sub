@@ -1,5 +1,6 @@
 //! No native profiles, listeners or network requests. All state is scoped to
 //! a throwaway directory and every send goes through an injected fake.
+mod installations;
 mod privacy;
 mod unsaved;
 
@@ -84,6 +85,21 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
         expected
     );
     assert_eq!(batch.keys.len(), 7);
+    let v3: Value = serde_json::from_str(include_str!(
+        "../../../../services/feedback/usage-example.v3.json"
+    ))
+    .unwrap();
+    let install = installation::Installation {
+        month: v3["installation"]["month"].as_str().unwrap().into(),
+        id: Uuid::parse_str(v3["installation"]["id"].as_str().unwrap()).unwrap(),
+    };
+    let batch = summary::Batch::build_with_installation(
+        id,
+        sessions.iter().map(|(k, v)| (k, v)),
+        Some(&install),
+    )
+    .unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), v3);
 }
 
 #[test]
@@ -177,8 +193,10 @@ fn only_an_eligible_prompt_claims_the_one_time_question() {
     assert!(!status(&files, false, true).unwrap().ask);
     assert!(!status(&files, true, false).unwrap().ask);
     assert!(status(&files, true, true).unwrap().ask);
+    assert!(!status(&files, true, false).unwrap().enabled);
+    assert!(notice_shown(&files).unwrap());
     let next = status(&files, true, true).unwrap();
-    assert!(!next.ask && !next.enabled);
+    assert!(!next.ask && next.enabled && next.installation_consent);
 }
 
 #[tokio::test]
@@ -326,6 +344,7 @@ async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
     let url = Url::parse("https://example.test/v2/usage").unwrap();
     let pending = request(&client, url, body).unwrap();
     assert_eq!(pending.method(), reqwest::Method::POST);
+    assert_eq!(pending.url().path(), "/v3/usage");
     assert_eq!(pending.headers().len(), 2);
     assert_eq!(pending.headers()["Content-Type"], "application/json");
     assert_eq!(

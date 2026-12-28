@@ -562,6 +562,7 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
       "release-preflight.yml": ["package-x64", "package-arm64", "store-packages", "assets"],
       "publish-legacy-update-bridge.yml": ["publish"],
       "mirror-release.yml": ["mirror"],
+      "mirror-sub2-model.yml": ["mirror"],
     };
     for (const [name, jobNames] of Object.entries(expected)) {
       const jobs = splitWorkflowJobs(readWorkflow(name));
@@ -588,6 +589,7 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
       "release-preflight.yml",
       "publish-legacy-update-bridge.yml",
       "mirror-release.yml",
+      "mirror-sub2-model.yml",
     ]) {
       const contents = readWorkflow(name);
       expect(contents, name).not.toMatch(/^\s*pull_request:/m);
@@ -672,5 +674,20 @@ describe("release mirror", () => {
     expect(upload).toBeGreaterThan(-1);
     expect(manifest).toBeGreaterThan(upload);
     expect(contents.lastIndexOf('if [ "$IS_LATEST" != true ]', manifest)).toBeGreaterThan(upload);
+  });
+});
+
+describe("Sub 2 matching model mirror", () => {
+  const contents = readWorkflow("mirror-sub2-model.yml");
+
+  it("runs only by hand and writes one verified object outside this app's folder", () => {
+    expect(contents).toMatch(/^on:\n {2}workflow_dispatch:\n\n/m);
+    expect(contents).toContain("github.ref == 'refs/heads/main'");
+    expect(contents).toMatch(/^ {2}KEY: meowcal-sub-2\/engine\/[\w.-]+\.gguf$/m);
+    expect(contents.match(/\baws s3 .*/g)).toEqual(['aws s3 cp "$FILE" "s3://$R2_BUCKET/$KEY" \\']);
+    const verified = contents.indexOf('"$SHA256  $FILE" | sha256sum --check --strict');
+    expect(verified).toBeGreaterThan(-1);
+    expect(verified).toBeLessThan(contents.indexOf("aws s3 cp"));
+    expectNoForbiddenSecrets(contents, "mirror-sub2-model.yml");
   });
 });

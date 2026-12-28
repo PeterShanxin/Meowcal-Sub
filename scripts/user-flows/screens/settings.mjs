@@ -273,7 +273,8 @@ const usage = (status) => ({
   usage_status: () => ({ available: true, enabled: false, ask: false, ...status }),
 });
 const SUMMARY = JSON.stringify({
-  schema: 2,
+  schema: 3,
+  installation: { month: "2026-12", id: "a47cf82b-352c-4b8c-99d7-aa27325c2bd6" },
   summary: "7c1f0a52-3e0b-4d43-9a55-0d6f2b8f61c4",
   sessions: [
     {
@@ -648,7 +649,7 @@ export const screens = {
       answers: { ...usage(), usage_preview: () => null },
     });
     await app.press("Usage details");
-    await app.sees("No new sessions to share.");
+    await app.sees("Only usage statistics are shared");
     return app.picture();
   },
   "stats-summary": async (c) => {
@@ -658,6 +659,7 @@ export const screens = {
     await app.page.locator("#usage-switch").click();
     await app.page.locator("#usage-switch:checked:enabled").waitFor();
     await app.press("Usage details");
+    await app.page.locator(".usage-raw summary").click();
     await restPointer(app);
     return app.picture();
   },

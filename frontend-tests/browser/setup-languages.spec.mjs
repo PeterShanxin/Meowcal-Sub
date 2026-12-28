@@ -27,6 +27,52 @@ async function openLanguages(page, pair = shipped) {
   };
 }
 
+test("reopened Setup reads the saved pair and keeps a deliberate edit", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("meowcal.setupAcknowledged", "true"));
+  const { stored, source, target, next } = await openLanguages(page, {
+    sourceLanguage: "zh-CN",
+    targetLanguage: "en-US",
+  });
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  Object.assign(stored, { sourceLanguage: "ja-JP", targetLanguage: "fr-FR" });
+  const reopen = () => page.evaluate(() => window.TauriBridge.event.emit("wizard-reset", false));
+  await reopen();
+  await next.click();
+  await expect(source).toContainText("Japanese");
+  await expect(target).toContainText("French");
+  await page.evaluate(() => document.querySelector("meowcal-setup").saveLanguages());
+  expect(stored.sourceLanguage).toBe("ja-JP");
+
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke;
+    bridge.invoke = (command, args) => {
+      if (command !== "get_settings") return invoke(command, args);
+      bridge.invoke = invoke;
+      return new Promise((resolve) => (window.finishRead = resolve));
+    };
+  });
+  await reopen();
+  await expect(page.locator("footer .primary-button")).toBeDisabled();
+  await reopen();
+  await next.click();
+  await source.click();
+  await page.getByRole("option", { name: "Korean", exact: true }).click();
+  await page.evaluate((settings) => window.finishRead(settings), defaultSettings);
+  await expect(source).toContainText("Korean");
+  await page.evaluate(() => document.querySelector("meowcal-setup").saveLanguages());
+  expect(stored).toMatchObject({ sourceLanguage: "ko-KR", targetLanguage: "fr-FR" });
+});
+
+test("a failed reopen offers retry before continuing", async ({ page }) => {
+  const { next } = await openLanguages(page);
+  await page.route("**/api/settings", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.evaluate(() => window.TauriBridge.event.emit("wizard-reset", false));
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(next).toBeEnabled();
+});
+
 for (const { locale, target: expected } of [
   { locale: "zh-CN", target: /Simplified/ },
   { locale: "en-US", target: /English/ },

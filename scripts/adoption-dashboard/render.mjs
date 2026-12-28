@@ -36,7 +36,36 @@ function usageSections(usage) {
         (usage.period
           ? ` from ${escapeHtml(usage.period.from)} to ${escapeHtml(usage.period.to)}.`
           : ".") +
-        " A summary is one upload from an opted-in app, not a person or an installation.</p>",
+        " A summary is one upload from a reporting app, not a person or an installation.</p>" +
+        ((usage.archivedSchema3Days ?? []).length
+          ? "<p>Older data contains only schema 3 reports; legacy reports expire after 13 months. Do not compare those totals directly with recent mixed-schema data.</p>"
+          : "<p>Legacy reports expire after 13 months; new schema 3 aggregates remain available long term.</p>"),
+    ),
+    section(
+      "Active reporting installations",
+      "UTC periods; new schema 3 reporting installations only. The first reporting month and current month may be incomplete. Monthly counts are not sums of daily counts.",
+      table(
+        ["Day", "Installations"],
+        (usage.activeDaily ?? []).map((row) => [row.day, number(row.activeInstallations)]),
+      ) +
+        table(
+          ["Month", "Installations"],
+          (usage.activeMonthly ?? []).map((row) => [row.month, number(row.activeInstallations)]),
+        ),
+    ),
+    section(
+      "Installations affected by errors",
+      "Each reporting installation contributes once per month per error code. Small groups are omitted.",
+      table(
+        ["Month", "Error", "Affected", "Active", "Share"],
+        (usage.deviceErrors ?? []).map((row) => [
+          row.month,
+          row.code,
+          number(row.affected),
+          number(row.measured),
+          ((row.affected / row.measured) * 100).toFixed(1) + "%",
+        ]),
+      ),
     ),
     countView("Profile mix", ["Profile"], usage.profileMix),
     countView("Automatic vs explicit choices", ["Origin of choice", "Profile"], usage.choices),
@@ -58,7 +87,7 @@ function usageSections(usage) {
     ),
     section(
       "Session errors",
-      "affected sessions per code divided by measured schema 2 sessions. Groups need five measured sessions, including sessions without a translation or timing. A session counts once per code and can have several codes.",
+      "affected sessions per code divided by measured schema 2 or 3 sessions. Groups need five measured sessions, including sessions without a translation or timing. A session counts once per code and can have several codes.",
       table(
         ["Session error code", "Affected sessions", "Measured sessions", "Share"],
         usage.errors.map(({ code, affected, measured }) => [
@@ -120,9 +149,9 @@ export function renderDashboard({ usage, github, store, generatedAt }) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'">
 <title>Meowcal Sub adoption dashboard</title><style>${STYLE}</style></head><body>
 <h1>Meowcal Sub adoption dashboard</h1>
-<p class="banner">Private, maintainer only. Generated ${escapeHtml(generatedAt)}. Counts cover opted-in apps only and are not active users.
+<p class="banner">Private, maintainer only. Generated ${escapeHtml(generatedAt)}. Counts cover reporting apps only and are not active users.
 Cells under ${MIN_CELL} reported sessions are removed. The three sources below are separate: Store and GitHub counts are never added.</p>
-<h2>Usage statistics (opt-in receiver)</h2>${usageSections(usage)}
+<h2>Usage statistics</h2>${usageSections(usage)}
 <h2>GitHub releases</h2>${githubSection(github)}
 <h2>Microsoft Store (Partner Center)</h2>${storeSection(store)}
 <script type="application/json" id="dashboard-data">${embed(data)}</script>

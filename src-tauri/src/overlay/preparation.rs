@@ -95,7 +95,7 @@ impl Preparation {
         }
     }
 
-    fn selected(&self, id: &str) -> Result<&CaptureSelection, StartError> {
+    pub(crate) fn selected(&self, id: &str) -> Result<&CaptureSelection, StartError> {
         match self {
             Self::Warming {
                 id: current,
@@ -285,7 +285,7 @@ pub async fn cancel_translation_preparation(
     state: State<'_, AppState>,
     request_id: String,
 ) -> Result<bool, String> {
-    let mut pending = state.session_lifecycle.control.lock().await;
+    let mut pending = state.session_lifecycle.lock_for_cancel(&request_id).await;
     pending
         .cancel(&request_id, async {
             let folded = fold(&app).await;

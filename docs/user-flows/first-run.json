@@ -433,8 +433,8 @@
         "zh": "安装完成"
       },
       "note": {
-        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics.",
-        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并询问是否分享使用统计。"
+        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice.",
+        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并显示一句默认开启使用统计的提示。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]
@@ -499,12 +499,12 @@
       "id": "stats-on",
       "stage": "install",
       "title": {
-        "en": "Statistics sharing on",
-        "zh": "同意分享统计"
+        "en": "Statistics details",
+        "zh": "统计详情"
       },
       "note": {
-        "en": "The app asks once. The Store version does not ask yet.",
-        "zh": "只会问这一次。商店版暂时不会问。"
+        "en": "The setup notice opens the details of the statistics, including what is excluded, counted and retained. Close the dialog to continue.",
+        "zh": "从安装完成页打开统计详情，查看不分享的内容、统计范围与保留时间。关闭详情后继续。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -1493,8 +1493,8 @@
       "to": "stats-on",
       "kind": "option",
       "when": {
-        "en": "Clicks Share",
-        "zh": "点「分享」"
+        "en": "Clicks Usage details",
+        "zh": "点「统计详情」"
       }
     },
     {
@@ -1643,11 +1643,11 @@
     },
     {
       "from": "stats-on",
-      "to": "home",
+      "to": "ready",
       "kind": "link",
       "when": {
-        "en": "Clicks Open app",
-        "zh": "点「打开应用」"
+        "en": "Closes the details",
+        "zh": "关闭详情"
       }
     },
     {

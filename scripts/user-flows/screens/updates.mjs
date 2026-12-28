@@ -322,9 +322,18 @@ export const screens = {
   },
   "usage-question": async (c) => {
     const app = await home(c, {
-      answers: { ...used, usage_status: () => ({ available: true, enabled: false, ask: true }) },
+      answers: {
+        ...used,
+        usage_notice_shown: () => true,
+        usage_status: () => ({
+          available: true,
+          enabled: true,
+          ask: true,
+          installation_consent: true,
+        }),
+      },
     });
-    await app.page.locator(".usage-panel").waitFor();
+    await app.page.locator(".usage-notice").waitFor();
     return app.picture();
   },
   "npu-offer": async (c) => {

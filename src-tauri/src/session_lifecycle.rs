@@ -1,10 +1,10 @@
-use crate::overlay::preparation::Preparation;
+use crate::overlay::preparation::{cancelled, Preparation, StartError};
 use crate::startup_gate::StartupGate;
 use crate::sync_utils::lock_or_recover;
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
-use tokio::sync::{watch, MutexGuard};
+use tokio::sync::{oneshot, watch, MutexGuard};
 use tokio::task::{AbortHandle, JoinHandle};
 
 #[derive(Clone)]
@@ -20,6 +20,7 @@ pub struct SessionLifecycle {
     maintenance: tokio::sync::Mutex<()>,
     task: Mutex<Option<CaptureTask>>,
     stops: watch::Sender<u64>,
+    opening: Mutex<Option<(String, oneshot::Sender<()>)>>,
 }
 
 impl Default for SessionLifecycle {
@@ -30,6 +31,7 @@ impl Default for SessionLifecycle {
             maintenance: Default::default(),
             task: Default::default(),
             stops: watch::channel(0).0,
+            opening: Mutex::default(),
         }
     }
 }
@@ -92,12 +94,17 @@ impl SessionLifecycle {
         &self,
         request_id: Option<&str>,
         gate: &StartupGate,
-    ) -> Result<MutexGuard<'_, Preparation>, String> {
+    ) -> Result<MutexGuard<'_, Preparation>, StartError> {
         if request_id.is_none() {
             gate.wait_until_ready().await?;
         }
         let _reservation = self.maintenance.lock().await;
-        Ok(self.control.lock().await)
+        let pending = self.control.lock().await;
+        // Home can send Start while a cancelled overlay is still closing.
+        if let Some(id) = request_id {
+            pending.selected(id)?;
+        }
+        Ok(pending)
     }
 
     /// Resolves when a Stop is requested after this call. A Start takes it
@@ -105,6 +112,33 @@ impl SessionLifecycle {
     /// reader that Start is still opening.
     pub fn stop_requests(&self) -> watch::Receiver<u64> {
         self.stops.subscribe()
+    }
+
+    /// Start holds control while opening the reader and graphics device.
+    /// Cancel can interrupt only the request that owns this wait.
+    pub(crate) async fn wait_for_start<F: Future>(
+        &self,
+        id: Option<&str>,
+        mut stop: watch::Receiver<u64>,
+        open: F,
+    ) -> Result<F::Output, StartError> {
+        let (signal, cancel) = oneshot::channel();
+        *lock_or_recover(&self.opening) = id.map(|id| (id.to_owned(), signal));
+        let _clear = scopeguard::guard((), |_| *lock_or_recover(&self.opening) = None);
+        tokio::select! {
+            biased;
+            _ = stop.changed() => Err(cancelled()),
+            _ = cancel, if id.is_some() => Err(cancelled()),
+            result = open => Ok(result),
+        }
+    }
+
+    pub(crate) async fn lock_for_cancel(&self, id: &str) -> MutexGuard<'_, Preparation> {
+        let opening = lock_or_recover(&self.opening).take_if(|(current, _)| current == id);
+        if let Some((_, signal)) = opening {
+            let _ = signal.send(());
+        }
+        self.control.lock().await
     }
 
     pub async fn lock_for_stop(&self) -> MutexGuard<'_, Preparation> {

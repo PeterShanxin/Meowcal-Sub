@@ -14,49 +14,69 @@ meowcal-usage {
   text-align: left;
 }
 
-.home-screen:has(.usage-panel) {
-  padding-top: max(12px, calc(50vh - 218px));
+/* A notice is one compact row near the home actions, not a card that fills the screen. */
+.home-screen:has(.usage-notice) {
+  padding-top: max(12px, calc(50vh - 214px));
   padding-bottom: 16px;
 }
 
-.home-content:has(.usage-panel) {
-  flex: 1 0 auto;
+@media (max-height: 470px) {
+  .home-screen:has(.usage-notice) {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .home-content:has(.usage-notice) .home-title,
+  .home-content:has(.usage-notice) .home-description-slot {
+    min-height: 0;
+  }
 }
 
-.home-content > meowcal-usage {
-  margin-top: auto;
-}
-
-.home-content:has(.usage-panel) .home-title,
-.home-content:has(.usage-panel) .home-description-slot {
-  min-height: 0;
-}
-
-.usage-panel:has(.usage-reassurance) {
-  gap: 4px;
-  padding: 10px 12px;
-}
-
-.home-content .usage-panel {
+.home-content > meowcal-usage:has(.usage-notice) {
   margin-top: 12px;
 }
 
-@media (max-height: 470px) {
-  .home-screen:has(.usage-panel) {
-    padding-top: 8px;
-  }
-  .home-content:has(.usage-panel) .home-actions,
-  .home-content .usage-panel {
-    margin-top: 8px;
-  }
-  .usage-panel:has(.usage-reassurance) {
-    gap: 2px;
-    padding: 8px 10px;
-  }
+.usage-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.usage-notice p,
+.usage-setup-notice p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.usage-notice .usage-dismiss {
+  flex: 0 0 auto;
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.usage-setup-notice {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 2px 0;
+}
+
+.usage-setup-notice .link-button {
+  padding: 0;
+  font-size: 12px;
+  flex: 0 0 auto;
 }
 
 .usage-heading,
-.usage-actions,
 .usage-dialog header {
   display: flex;
   align-items: center;
@@ -81,128 +101,40 @@ meowcal-usage {
   gap: 2px 12px;
 }
 
-.usage-heading .switch,
-.usage-invite {
+.usage-heading .switch {
   margin-inline-start: auto;
 }
 
-.usage-invite {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-2);
-  font-size: 12px;
-}
-
-.usage-faces {
-  display: grid;
-  align-items: center;
-  justify-items: start;
-  min-width: 4.6em;
-  line-height: 1.5;
-  white-space: nowrap;
-  font-family: "Segoe UI", "Segoe UI Symbol", "Microsoft YaHei UI", sans-serif;
-}
-
-.usage-faces span {
-  grid-area: 1 / 1;
-}
-
-.usage-faces span + span {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduce-motion="true"]) .usage-faces span {
-    animation: usage-expression 9.6s linear infinite;
-  }
-
-  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(2) {
-    animation-delay: -8s;
-  }
-  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(3) {
-    animation-delay: -6.4s;
-  }
-  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(4) {
-    animation-delay: -4.8s;
-  }
-  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(5) {
-    animation-delay: -3.2s;
-  }
-  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(6) {
-    animation-delay: -1.6s;
-  }
-}
-
-@keyframes usage-expression {
-  0%,
-  15%,
-  100% {
-    opacity: 1;
-  }
-  16.667%,
-  98.333% {
-    opacity: 0;
-  }
-}
-
-.usage-actions {
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-.usage-actions .usage-invite {
-  flex-shrink: 0;
-}
-
-.usage-options {
+.usage-disclosure-footer {
   display: flex;
-  flex: 1 1 0;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0 8px;
   flex-wrap: wrap;
-  gap: 0 12px;
 }
 
-.usage-reassurance {
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.5;
+.usage-disclosure-footer p {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
-.usage-actions .link-button {
-  padding-inline: 0;
+.usage-disclosure-footer .link-button {
+  margin-inline-start: auto;
+  padding: 0;
   gap: 2px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.45;
   color: var(--text-2);
 }
 
-.usage-actions .link-button:hover {
+.usage-disclosure-footer .link-button:hover {
   color: var(--text-1);
 }
 
-.usage-actions .icon {
+.usage-disclosure-footer .icon {
   width: 14px;
   height: 14px;
-}
-
-.usage-actions .secondary-button {
-  height: 32px;
-  min-width: 90px;
-  padding-inline: 12px;
-  font-size: 13px;
-  border-radius: var(--radius-md);
-}
-
-.usage-actions .usage-agree:not(:disabled) {
-  color: var(--text-1);
-  background: color-mix(in srgb, var(--primary-fill) 24%, var(--surface));
-  border-color: color-mix(in srgb, var(--primary-fill) 64%, var(--surface));
-  font-weight: 600;
-}
-
-.usage-actions .usage-agree:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary-fill) 34%, var(--surface));
 }
 
 .usage-dialog {
@@ -239,12 +171,98 @@ meowcal-usage {
 }
 
 .usage-details {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   padding: 14px 16px;
+  min-height: 0;
   overflow: auto;
   user-select: text;
   scrollbar-width: thin;
+}
+
+.usage-details > * {
+  flex: 0 0 auto;
+}
+
+.usage-details p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.usage-details h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.usage-privacy-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.usage-privacy-note > .icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--text-1);
+}
+
+.usage-privacy-note strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.usage-category-list {
+  display: grid;
+  grid-template-columns: minmax(100px, 22%) minmax(0, 1fr);
+  gap: 8px 12px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.usage-category-list dt {
+  font-weight: 500;
+}
+
+.usage-category-list dd,
+.usage-field-list dd {
+  margin: 0;
+}
+
+.usage-retention {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.usage-retention p + p {
+  margin-top: 4px;
+}
+
+.usage-raw {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.usage-raw > summary {
+  min-height: 28px;
+  color: var(--text-1);
+  font-size: 13px;
+}
+
+.usage-raw-content {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .usage-details pre {
@@ -259,16 +277,23 @@ meowcal-usage {
   font-size: 12px;
 }
 
-.usage-details dl {
+.usage-field-list {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
   margin: 0;
   gap: 6px 12px;
-  padding-block: 8px;
-  border-block: 1px solid var(--line);
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
   font-size: 13px;
 }
 
-.usage-details dd {
-  margin: 0;
+@media (max-width: 430px) {
+  .usage-category-list {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .usage-category-list dd:not(:last-child) {
+    margin-bottom: 6px;
+  }
 }

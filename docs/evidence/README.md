@@ -35,6 +35,10 @@ without the private material.
 
 ## Recorded evidence
 
+[The Snapdragon X Elite translation study](2026-12-28-snapdragon-translation.md)
+compares GenieX 0.12.1 and 0.14.0 on Hexagon and tests the Adreno Q4_K
+kernel on the same HY-MT model.
+
 [Settings kept across upgrades](2026-12-24-settings-upgrades.md) loads the
 settings files that 20 releases since 0.6.0 wrote, in both directions.
 

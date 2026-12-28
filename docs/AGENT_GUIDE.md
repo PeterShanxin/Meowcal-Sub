@@ -392,7 +392,7 @@ DPI/window behavior.
   It is not a required check.
 - `.github/workflows/mirror-release.yml` copies published stable releases to
   the R2 download mirror; the [maintainer release guide](releases/MAINTAINER_GUIDE.md)
-  describes it.
+  describes it and `mirror-sub2-model.yml`, which copies one file for Sub 2.
 
 ## Real-device validation is not a CI job
 

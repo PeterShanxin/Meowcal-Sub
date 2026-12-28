@@ -1,7 +1,7 @@
 import type { EngineStatusController } from "./engine-status-controller";
 import { testSample } from "./sample-translations";
 import type { UiSnapshot } from "./contracts";
-import { setupProgress } from "./setup-progress";
+import { automaticNotice } from "./setup-progress";
 
 interface Profile {
   offer: boolean;
@@ -69,8 +69,8 @@ export class AutomaticProfile {
   listen() {
     return window.TauriBridge.event.listen("automatic-progress", ({ payload }) => {
       if (typeof payload !== "string" || this.owner.current().busy !== "saving") return;
-      const notice = setupProgress(payload);
-      if (notice) this.owner.publish({ notice });
+      const progress = automaticNotice(payload);
+      if (progress) this.owner.publish({ noticeParameters: undefined, ...progress });
     });
   }
 
@@ -153,6 +153,7 @@ export class AutomaticProfile {
       busy: "idle",
       automatic: profile && { ...profile, latencyMs },
       automaticFailure: failure,
+      noticeParameters: undefined,
       notice:
         failure || beforeStart
           ? null

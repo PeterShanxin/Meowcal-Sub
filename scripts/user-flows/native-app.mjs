@@ -80,8 +80,9 @@ function defaultAnswers(frontend, locale, settings) {
       verified: false,
       accelerationBytes: null,
     }),
-    usage_status: () => ({ available: true, enabled: false, ask: true }),
+    usage_status: () => ({ available: true, enabled: true, ask: true, installation_consent: true }),
     usage_choose: () => null,
+    usage_notice_shown: () => true,
     get_engine_status: () => ({ phase: "ready", serviceRunning: true }),
     refresh_engine_status: () => ({ phase: "ready", serviceRunning: true }),
     make_engine_ready: () => ({ phase: "ready", serviceRunning: true }),
@@ -114,6 +115,8 @@ function defaultAnswers(frontend, locale, settings) {
     set_overlay_click_through: () => null,
     feedback_overlay_received: () => null,
     feedback_release: () => null,
+    feedback_withdraw: () => null,
+    feedback_pending: () => [],
   };
 }
 

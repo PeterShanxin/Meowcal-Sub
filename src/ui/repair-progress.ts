@@ -3,7 +3,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { t } from "../i18n";
 import { icon } from "./icons";
 import { repairStep } from "./setup-lines";
-import { automaticStep, setupProgress } from "./setup-progress";
+import { setupProgress } from "./setup-progress";
 import "../styles/repair.css";
 
 const groups = {
@@ -68,8 +68,6 @@ export function updateRepairProgress(previous: RepairProgress, message: string):
       percent: stage.percent,
     };
   }
-  const step = automaticStep(message);
-  if (step) return { ...previous, percent: undefined, label: step };
   const label = setupProgress(message);
   if (!label) return previous;
   const measured = /: (\d{1,3})%/.exec(message);

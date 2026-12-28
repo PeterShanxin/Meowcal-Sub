@@ -47,6 +47,10 @@ fn encode(draft: &Value, data: &[u8], recipient: &Recipient) -> Result<Vec<u8>, 
     payload::build(&request, data, recipient)
 }
 
+pub(super) fn report(id: Uuid, payload: Vec<u8>) -> Report {
+    Report::new(id, "translation".into(), "A title".into(), payload)
+}
+
 pub(super) const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(super) async fn serve(app: Router) -> (Url, tokio::task::JoinHandle<()>) {
@@ -116,7 +120,7 @@ async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     );
     let (url, server) = serve(app).await;
     assert_eq!(
-        upload(url, id, "translation", payload, TIMEOUT)
+        upload(url, &report(id, payload), TIMEOUT)
             .await
             .unwrap()
             .issue_number,
@@ -311,7 +315,7 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let (url, server) = serve(app).await;
     let first = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url.clone(), id, "translation", first, TIMEOUT)
+        upload(url.clone(), &report(id, first), TIMEOUT)
             .await
             .err()
             .unwrap(),
@@ -319,7 +323,7 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     );
     let retry = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url, id, "translation", retry, TIMEOUT)
+        upload(url, &report(id, retry), TIMEOUT)
             .await
             .unwrap()
             .issue_number,

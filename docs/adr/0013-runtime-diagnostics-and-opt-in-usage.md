@@ -103,6 +103,37 @@ Usage statistics are **off until the user turns them on**.
   request that ships the upload. A Store release enables upload only after the
   Partner Center disclosure is updated.
 
+### Amendment: monthly installation counts (unreleased, schema 3)
+
+A usage-heavy installation must not dominate the reliability picture. The
+candidate default-on scope sends a locally generated random v4 UUID for the
+current UTC calendar month, never a hardware identifier. For an unchosen
+profile or an existing enabled participant, a rendered one-time notice
+enables the new scope; only after the notice is visible may new session data
+be enrolled. A recorded off choice, including an old dismissed invitation,
+is never overridden. Setup uses one short notice instead of an extra toggle;
+Home uses one compact dismiss-only row. Settings retains one clear switch
+and the full field details.
+
+The receiver separates daily and monthly period-scoped hashes and records only
+membership and six error-presence bits per period, not per-installation language,
+timing or session histories. Each installation contributes at most once to each
+period and each problem. Only aggregates are exported; expired counting keys
+are removed, while schema 3 aggregate totals are retained long term. A separate schema 3-only aggregate archive preserves the legacy 13-month promise for schema 1/2 submissions. Recent exports use the combined counters; older exports use only the archived schema 3 aggregates. No identifier is archived. A retry retains its original body; a summary accepted
+in a different month than its token contributes only session counts. Older
+schema 1/2 data cannot be retrospectively deduplicated. Reinstallation,
+different app profiles, and withdrawing then re-enabling can yield new codes.
+These are active reporting installations, not unique people or true launch DAU.
+
+The default-on candidate is conditional on a documented audience-measurement
+exemption review in the release territories and accurate updated privacy
+disclosure; use no tracked profile, third-party analytics, advertising,
+cross-service correlation or stored IP addresses. Do not enable a release
+where affirmative consent is required. If the exemption cannot be established
+for the distribution scope, retain opt-in collection. Existing Store upload
+and exact-version authorization gates remain in place; a UI prototype is
+not production authorization.
+
 ### Adoption Dashboard
 
 A maintainer tool builds a private dashboard from the receiver's daily

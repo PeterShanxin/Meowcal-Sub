@@ -46,7 +46,7 @@ interface Source {
 
 interface Host {
   requestUpdate(): void;
-  readonly updateComplete: Promise<boolean>;
+  readonly updateComplete: Promise<unknown>;
 }
 
 /** Owns the way from the confirmation dialog to the receipt. */
@@ -55,7 +55,12 @@ export class FeedbackPosting {
   state: PostState = "ready";
   message = "";
   receipt: Receipt | null = null;
+  /** The first try has failed and others follow. */
+  retrying = false;
+  /** Resolves when the latest post has ended. */
+  finished: Promise<void> = Promise.resolve();
   private source: Source | null = null;
+  private stopping = new AbortController();
 
   constructor(
     private host: Host,
@@ -82,11 +87,22 @@ export class FeedbackPosting {
     this.show("ready");
   }
 
+  /** Give up on the current post. */
+  stop() {
+    this.stopping.abort();
+  }
+
   /** Post the reviewed content. Resolves with the receipt or once the last try has failed. */
-  async post() {
-    const source = this.source;
-    if (!source || !this.confirming || this.sending || this.state === "refused") return;
+  post() {
+    const { source } = this;
+    if (source && this.confirming && !this.sending && this.state !== "refused")
+      this.finished = this.send(source);
+    return this.finished;
+  }
+
+  private async send(source: Source) {
     const { attempt, send } = source.report();
+    this.retrying = false;
     this.show(attempt.unconfirmed ? "checking" : "sending");
     void this.focusAfterUpdate("leave");
     try {
@@ -98,13 +114,18 @@ export class FeedbackPosting {
           return receipt;
         },
         unconfirmed: attempt.unconfirmed,
-        progress: (state) => this.show(state),
+        progress: (state) => {
+          this.retrying = true;
+          this.show(state);
+        },
+        signal: this.stopping.signal,
       });
       this.receipt = receipt;
       this.confirming = false;
       this.show("ready");
       await this.focusAfterUpdate("receipt");
     } catch (error) {
+      if (this.stopping.signal.aborted) return;
       const { code } = failure(error);
       attempt.unconfirmed = code === "FEEDBACK_PENDING";
       if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED")

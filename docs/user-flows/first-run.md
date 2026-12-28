@@ -45,7 +45,7 @@ flowchart TB
     backup_source["Switching to the backup source"]
     pack_download["Downloading a subtitle pack"]
     npu_skipped["NPU acceleration unavailable"]
-    stats_on["Statistics sharing on"]
+    stats_on["Statistics details"]
     pc_unsupported["The PC does not meet the requirements"]
     disk_full["Not enough disk space"]
     no_network["No network"]
@@ -137,7 +137,7 @@ flowchart TB
   model -.->|"The pack cannot be downloaded"| pack_failed
   all_done -.->|"The engine is not ready in time"| engine_failed
   all_done -.->|"No translation comes back"| sample_failed
-  ready -->|"Clicks Share"| stats_on
+  ready -->|"Clicks Usage details"| stats_on
   waiting_data -->|"Data arrives again"| model
   backup_source -->|"The backup source answers"| model
   pack_download -->|"The pack is installed"| all_done
@@ -154,7 +154,7 @@ flowchart TB
   core_missing -->|"Clicks Cancel"| closed
   engine_failed -->|"Clicks Try again"| all_done
   sample_failed -->|"Clicks Try again"| all_done
-  stats_on -->|"Clicks Open app"| home
+  stats_on -->|"Closes the details"| ready
   home ==>|"Plays the video and clicks Select subtitle area"| select
   home -->|"Clicks Try automatic finding"| tour_find_1
   tour_find_1 -->|"Clicks Next"| tour_find_2
@@ -243,12 +243,12 @@ flowchart TB
 | `engine-check` | Trying the engine | 试运行引擎 | app | Core loads the model for the first time. |
 | `engine-measure` | Testing the speed | 测速 | app | Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most. |
 | `all-done` | The last checks | 最后的检查 | app | Every row says Done while the app starts the engine and runs a sample translation. The bar is not full yet and says what is being done. |
-| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics. |
+| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice. |
 | `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The line above the bar says that it is waiting, and the bar stays where it is. |
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
 | `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | The model is already installed. Setup goes on without the NPU files. |
-| `stats-on` | Statistics sharing on | 同意分享统计 | app | The app asks once. The Store version does not ask yet. |
+| `stats-on` | Statistics details | 统计详情 | app | The setup notice opens the details of the statistics, including what is excluded, counted and retained. Close the dialog to continue. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
 | `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |

@@ -103,14 +103,20 @@ users. The body is discarded after validation, and the receiver never stores or 
 rate limiter sees the address only to key its bucket. A random per-summary ID is kept for eight days so
 that a retry after a lost response is not counted twice; it identifies no installation.
 
-**Limits.** `POST /v2/usage` (legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
+**Schema 3 (unreleased).** The proposed default-on counting scope adds a random monthly
+installation code. The receiver stores period-scoped membership digests and
+error-presence bits only until the period ends, retaining daily/monthly
+aggregate installation totals separately. No identifiers appear in the
+authenticated v3 export; older exports remain unchanged. The production
+enablement and Store disclosure remain separate release gates. Before enabling default-on, verify the audience-measurement exemption across the distribution scope; no personal/account/hardware identifiers, cross-service use, advertising, raw payload retention or live test uploads. Preserve existing off choices.
+
+**Limits.** `POST /v3/usage` (schema 2 uses `/v2/usage`; legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
 64 KiB. The edge limit (`USAGE_LIMIT`) is three summaries per network address per minute and is
 independent of `INTAKE_LIMIT`. A day accepts at most 5,000 summaries and 5,000 distinct counter keys; a
 summary beyond either bound returns 429 and changes nothing. Invalid payloads return
 `400 {"error":"USAGE_INVALID"}`. Counts for a delayed summary go to the day it is accepted.
 
-**Retention.** Counters older than the same calendar day 13 months back are deleted by the existing
-scheduled trigger and by every accepted summary and export.
+**Retention.** The recent combined counter tables keep the 13-month rolling window. Schema 3 submissions alone also contribute to a separate long-term aggregate archive with no summary or installation identifiers. Existing schema 1/2 data is not copied into that archive. The scheduled trigger, accepted summaries and exports delete expired recent counters, expired summary IDs, and expired daily/monthly membership keys; they do not delete archived aggregates or installation totals. Exports use the combined view for recent days and the schema 3 aggregate archive for older days, without double-counting. Document the coverage change when charting history and monitor archive storage growth.
 
 **Export.** `GET /v2/usage/export/{YYYY-MM}` returns that UTC month's days, with each day's accepted
 summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>`, separate from
@@ -159,7 +165,7 @@ Set `MEOWCAL_USAGE_DISABLED=1` before starting **any** internal QA run,
 including tests of a public installer. Its presence overrides saved consent.
 Tests must use an isolated profile and fresh process. Confirm the switch is disabled
 before proceeding. CI, evaluation and automation markers also disable the worker.
-Only completed sessions started after opt-in in an eligible process can enter a
+Only completed sessions started after sharing is enabled in an eligible process can enter a
 summary. Turning sharing off clears all eligibility, including any pending retry.
 
 ## Delivery and recovery
@@ -195,6 +201,8 @@ Unlinked private archives expire after 30 days when issue creation was never
 attempted or was definitively rejected. Uncertain creation requires the same
 lookup and daily retry. Issue edits and search indexing delays can prevent a
 match. Use the delivery recovery procedure above for manual reconciliation.
+
+Before testing or bundling the Worker, run `npm ci --ignore-scripts` at the repository root. The Worker uses the same Markdown parser as the app preview.
 
 Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, usage, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
 

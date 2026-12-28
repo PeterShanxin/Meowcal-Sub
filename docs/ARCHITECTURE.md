@@ -98,7 +98,8 @@ finished downloads.
 
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
-translation (`preferDisplayLanguage`). Setup saves the pair when the install
+translation (`preferDisplayLanguage`). On each reopen, Setup reads the saved
+pair again. Only the latest read can enable Continue. Setup saves the pair when the install
 starts, so an empty language never reaches the saved settings. While a step
 misses an answer, its main button stays focusable with `aria-disabled`, names what
 is missing, and moves the focus there when pressed.
@@ -268,8 +269,9 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    saved areas, else what the main button sends. The controller saves settings and
    waits for engine readiness, and the backend validates the display (and, for
    `last`, the saved monitor) before starting capture.
-2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
-   engine in Core's OCR process, starts the translation workers, then repeats:
+   `session_languages.rs` opens the reader in Core's OCR process before announcing
+   the session and launching capture.
+2. **Capture loop.** `capture_loop.rs` starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
    schedule. A found area appears with its first line.
@@ -338,6 +340,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Settings                                     | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy. Resolve each destination independently, flush a unique temporary file beside it, then rename it on the same volume. An unresolved link fails closed (`config_store.rs`, `config_save.rs`) |
 | My feedback (unreleased)                     | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`)                                                                                                                                                                                                              |
+| Feedback not yet posted (unreleased)         | `%APPDATA%\<identifier>\feedback-outbox\*.report`, protected for the Windows account (`feedback/outbox.rs`)                                                                                                                                                                         |
 | Session logs                                 | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev                                                                                                                                                                                                                                   | prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder                                                  |
 | Runtime Diagnostics records (unreleased)     | Beside the session logs: `meowcal-sub_<dev                                                                                                                                                                                                                                          | prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
 | Core engines and models                      | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead                                                                                                                                                            |
@@ -459,7 +462,9 @@ The unreleased Markdown composer sends a length-prefixed JSON header and binary 
 
 Rust makes one delivery attempt per call and returns a code with the receiver's `Retry-After` seconds. `FEEDBACK_OFFLINE` means that no connection was made. `FEEDBACK_PENDING` means that the receiver may have the report: a timeout, a lost or unreadable reply, a 202, 408 or 5xx. `ui/feedback-delivery.ts` owns the retries. It makes up to eight attempts over about 18 minutes, waits longer if the receiver asks, and stops when a wait would exceed 10 minutes. A 429 is retried only with a `Retry-After`. After one uncertain attempt, only a receipt or a refusal of that report (410 or 413) settles the outcome; every other result stays unconfirmed. `ui/feedback-posting.ts` owns the states between confirmation and receipt.
 
-The main webview holds a report only in memory. Closing the form clears its content unless a confirmed report is on its way. That report goes on without its form (`ui/feedback-dialog.ts`), also while the main window is hidden in the tray, and Rust holds its diagnostics snapshot (`feedback/snapshots.rs`) until the webview drops the report. The app then shows the receipt or the failure as a message; **View** opens that form again with the same request ID. Quitting the app ends the attempts and drops the report. The receiver can still create an issue from an upload that had already arrived.
+The main webview holds a report only in memory. Closing the form clears its content unless a confirmed report is on its way. That report goes on without its form (`ui/feedback-dialog.ts`), also while the main window is hidden in the tray, and Rust holds its diagnostics snapshot (`feedback/snapshots.rs`) until the webview drops the report. The app then shows the receipt or the failure as a message; **View** opens that form again with the same request ID. The receiver can still create an issue from an upload that had already arrived.
+
+Before the first upload of a confirmed report, Rust keeps that upload in the outbox (`feedback/outbox.rs`): the payload with its age-encrypted archive, the title and type, and the app and Windows versions that its first try named. Windows Data Protection ties the file to the current account. Rust deletes it when the receiver posts or refuses the report, and when the webview withdraws it: the reporter goes back to the form, cancels the posting or dismisses the failure. The rest expires seven days after the confirmation. On the next start, `ui/feedback-background.ts` lists what a closed app left behind and sends each report again with the same bytes and request ID, so the receiver recognizes an earlier upload. If the receiver has dropped that upload (410), Rust saves a new ID and sends the report once more. A resumed report has no form; its message offers **Open**, **Try again** or **Cancel posting**, and **My feedback** can cancel every report that still waits. If the file cannot be written, the report still goes on while the app runs.
 
 The composer and receiver use [the same Markdown contract](../services/feedback/markdown-contract.mjs) to assemble the complete issue. The composer uses the receiver origin and 32-character placeholder file IDs. Both count Unicode code points after expanding the public links, attachment list and footer. The receiver checks the final body with its assigned IDs before writing any files. The limit is 65,536 code points.
 
@@ -504,11 +509,12 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
+In the forthcoming schema 3, the existing usage ledger also retains the monthly random installation code after the visible default-on notice; it never derives this code from hardware or account information. Existing off choices remain off; legacy enabled choices use v2 until the notice is displayed. The receiver holds period-scoped membership keys only for the live period, and exports aggregate counts.
+
 The receiver also owns the opt-in usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a
 versioned summary of counts, adds them to a separate Durable Object's daily counters keyed by the
-UTC day it accepted them, and discards the body. It stores no address, keeps counters for 13 months
-and exports them behind its own credential. See the
+UTC day it accepted them, and discards the body. It stores no address, keeps legacy counters for 13 months and retains schema 3 aggregate totals long term, separate from temporary counting keys. Recent exports include all schemas, while older exports contain only schema 3 aggregates; no historical identifiers are retained. Exports require their own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
@@ -799,9 +805,10 @@ Shared contracts have one owner before parallel decomposition begins:
   minutes following Stop, Check & Repair, manual calibration, or accelerator
   download. The interval starts when the last consumer finishes. Start cancels
   the deadline. Prewarming alone does not enable idle release.
-  Focus refresh preserves the stopped state during owned preparation so Start
-  stays available. A speculative preparation failure reports its error while
-  retaining the stopped state for retry. An engine already reporting `preparing`
+  Start waits for pending native status reads before checking readiness.
+  When Home regains focus, it skips the engine poll during selector prewarm
+  and while Start waits, checks readiness or warms up. If prewarm fails, Home
+  shows the error and keeps Start available. An engine already reporting `preparing`
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
@@ -877,9 +884,11 @@ Shared contracts have one owner before parallel decomposition begins:
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core
   outside the lock. When ready, it calls `start_translation(requestId)` directly.
-  Start revalidates the display, consumes the reservation, then publishes
+  Start checks that the request still owns the reservation before opening the reader.
+  It revalidates the display, consumes the reservation, then publishes
   `overlay-session-started` with the session ID and actual languages before capture.
-  The island calls `cancel_translation_preparation(requestId)` directly. If Cancel
+  The island calls `cancel_translation_preparation(requestId)` directly. Cancel
+  interrupts only the matching wait for the reader or graphics device. If Cancel
   takes the reservation first, Rust folds the overlay and publishes
   `translation-preparation-cancelled` for Home. Core can finish warming.
   A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.
@@ -1256,19 +1265,27 @@ Spatial scatter rejects wandering scene text. Scatter is judged over the last 15
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-Text that stays is dialogue until it is proven to be a watermark or sign, and
-no rule looks at what it says. Proof is that it was read for 20 seconds in one
-place while at least four different lines came and went beside it. A paused or
-long line never has that, because nothing changes beside it; it stays part of
-the cue when another row changes, and is read again whenever it comes back.
-`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
-much smaller than the dialogue is left out by the reader while a line shows, so
-it is proven by three lines and four readings alone between them. Text the size
-of the dialogue stops standing when three readings in a row lack it. Other words
-read twice in its place end it in either case. `ocr/band_cue.rs` applies it to
-text on a row of its own. The row then holds its place if all of its text does or if the
-dialogue alone does, so standing text can no longer mute a line and never makes
-the scatter rule stricter.
+
+`ocr/band_standing.rs` separates measuring the row from removing words.
+When a steady label reappears elsewhere on the row and different lines have
+replaced each other in the same spot beside it, the tracker can measure the
+dialogue without the label. A score that only changes its number does not
+show that turnover. `ocr/band_window.rs` leaves the label out of the recorded
+positions at both places, even after the tracker forgets it. The row passes
+the position check if either the whole row or the dialogue holds its place.
+
+A label the size of dialogue stays in the text until it has been read for
+20 seconds in one place beside at least four different lines. Three missed
+readings break an unproven run. A proven sign is remembered for 15 seconds
+from its last sighting, matching the window used to judge recent movement.
+If its old spot clears, matching text of similar size can move on the same
+row outside the known dialogue positions. After a sign is proven, the tracker
+remembers where it saw confirmed dialogue beside it for 15 seconds.
+One misread letter is allowed when matching a move. A move alone never proves a sign.
+Text much smaller than the dialogue is left out by the reader while a line
+shows, so it is proven by three lines and four readings alone between them.
+Different words confirmed in the same place end the proof.
+`ocr/band_cue.rs` handles text on a row of its own.
 Standing text is also left out of a reading that is only compared with the
 active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a

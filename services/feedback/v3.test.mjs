@@ -299,6 +299,30 @@ test("v3 keeps code examples literal and lists images that only appear in exampl
   assert.match(f.issues[0].body, /8 bytes/);
 });
 
+test("closed list fence preserves attachment links", async (t) => {
+  const f = fixture(t);
+  const description = "- ~~~log\n  Translation stopped\n  ~~~";
+  const meta = { description, files: [binary], encrypted: 1 };
+  assert.equal((await send(f, meta, [bin, archive])).status, 200);
+  const { body } = f.issues[0];
+  assert.equal(body.slice(0, description.length + 5), description + "\n\n- [");
+  assert.match(body, /Encrypted diagnostics/);
+});
+
+test("v3 closes unfinished code before generated attachment links", async (t) => {
+  const f = fixture(t);
+  const description = "~~~log\nTranslation stopped unexpectedly";
+  assert.equal((await send(f, { description, files: [binary] }, [bin])).status, 200);
+  assert.ok(f.issues[0].body.startsWith(description + "\n~~~\n\n- ["));
+});
+
+test("v3 closes a long backtick fence before the receipt even without files", async (t) => {
+  const f = fixture(t);
+  const description = "````md\n```\n~~~";
+  assert.equal((await send(f, { description }, [])).status, 200);
+  assert.ok(f.issues[0].body.startsWith(description + "\n````\n\nFeedback reference:"));
+});
+
 test("v3 recovery follows the generated receipt when another issue quotes it", async (t) => {
   const f = fixture(t);
   assert.equal(

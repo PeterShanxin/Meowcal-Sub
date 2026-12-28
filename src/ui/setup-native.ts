@@ -11,7 +11,7 @@ import {
 } from "./languages";
 import type { PackEvent } from "./recognition-packs";
 import { appProgramFailure } from "./store-repair";
-import { preferDisplayLanguage, type CoreDownloads } from "./setup-plan";
+import { preferDisplayLanguage, SETUP_DONE_KEY, type CoreDownloads } from "./setup-plan";
 
 interface SetupListener {
   /** Setup opened again. `existing` says that an engine is already installed. */
@@ -46,7 +46,8 @@ export async function listenForSetup(
 }
 
 /** The stored settings. A first run starts with the pair that fits this PC. */
-export async function loadSettings(firstRun: boolean): Promise<AppSettings> {
+export async function loadSettings(existingEngine: boolean): Promise<AppSettings> {
+  const firstRun = !existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
   const [settings] = await Promise.all([
     window.TauriBridge.invoke<AppSettings>("get_settings"),
     loadLanguageCatalog(),
@@ -71,6 +72,12 @@ export async function restoreCore(report: (label: string) => void): Promise<void
   } finally {
     stop();
   }
+}
+
+/** Whether an engine is already installed when Setup opens. */
+export async function hasEngine(): Promise<boolean> {
+  if (window.TauriBridge.isBrowserMode()) return false;
+  return window.TauriBridge.invoke<boolean>("wizard_existing_engine");
 }
 
 /** What an install would download, or null when this Core does not say. */

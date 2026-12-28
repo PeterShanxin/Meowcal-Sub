@@ -16,7 +16,13 @@ test.beforeEach(async ({ page }) => {
     let phase = "ready";
     window.__TAURI__ = {
       app: { getIdentifier: async () => "com.meowcal.sub.dev" },
-      event: { listen: async () => () => {}, emit: async () => {} },
+      event: {
+        listen: async (name, callback) => {
+          if (name === "automatic-progress") window.progress = (payload) => callback({ payload });
+          return () => {};
+        },
+        emit: async () => {},
+      },
       core: {
         async invoke(command, args) {
           if (command === "get_settings") return { autoCheckUpdates: false, findSubtitles: false };
@@ -35,6 +41,8 @@ test.beforeEach(async ({ page }) => {
               if (window.failCalibration) throw Error("trial failed");
             }
             if (args.action === "download") {
+              if (window.pauseDownload)
+                await new Promise((resolve) => (window.finishDownload = resolve));
               phase = "notRunning";
               profile.selected = null;
               throw Error("offline");
@@ -56,6 +64,24 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.goto("/");
+});
+
+test("the current download message follows the app language without another update", async ({
+  page,
+}) => {
+  await page.evaluate(() => (window.pauseDownload = true));
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
+  await page.getByRole("button", { name: /Download acceleration/ }).click();
+  await page.evaluate(() => window.progress("Acceleration 1/2: 50%"));
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Acceleration file 1/2: 50%");
+  await page.evaluate(() =>
+    document.querySelector("meowcal-app").controller.setUiLanguage("zh-CN"),
+  );
+  await expect(toast).toContainText("加速组件文件 1/2：50%");
+  await page.evaluate(() => window.finishDownload());
+  await expect(toast).toHaveClass(/error/);
 });
 
 test("Engine replaces the measured speed with a persistent download failure and opens repair", async ({
