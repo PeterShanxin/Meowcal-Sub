@@ -32,9 +32,9 @@ cargo test --manifest-path core/Cargo.toml --locked --features setup-drill --tes
 ```
 
 The `setup-drill` feature lets the drill replace the engine manifest with small
-files and shortens the network and engine start limits to a tenth. Never enable
-it in a package. Add a scenario under `core/tests/setup_drill/` for each new way
-that first setup can fail.
+files and shortens the network, engine start and optional setup limits to a
+tenth. Never enable it in a package. Add a scenario under `core/tests/setup_drill/`
+for each new way that first setup can fail.
 
 Unreleased: release packages embed only their architecture’s pinned base
 llama.cpp archive. Packaging checks its size and SHA-256 before building, then
@@ -148,7 +148,17 @@ A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.
 
-Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A user-requested, progressing optional download may run for one hour. First-time Setup keeps its 30-minute budget. Once its base model and worker have passed verification, an optional timeout leaves them available for translation.
+Core makes up to three attempts per optional acceleration archive. Each attempt
+allows five seconds to connect and ten seconds without data. When a user requests
+acceleration separately, Core allows one hour for installation.
+
+After verifying the base engine, first-time Setup allows two minutes in total
+for optional Snapdragon installation and calibration. Translation remains
+available if that time runs out.
+
+**Unreleased.** If installation times out, Core reports Snapdragon acceleration
+as unavailable, even after the last download reaches 100%. A timeout during
+calibration leaves the installation result unchanged.
 
 JSON headers and responses are limited to 256 KiB. OCR timeouts are 1–30000 ms.
 

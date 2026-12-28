@@ -38,6 +38,23 @@ pub(crate) fn download_bytes() -> u64 {
 }
 
 fn packages() -> Vec<Package> {
+    // Exercise normal extraction and integrity checks with the drill's local archive.
+    #[cfg(feature = "setup-drill")]
+    if crate::setup_drill::engine_mode() == "stall-calibration" {
+        let manifest = crate::setup_drill::manifest().expect("drill manifest");
+        let runtime = manifest.runtime_for_current_arch().expect("drill runtime");
+        return vec![Package {
+            url: runtime.archive.url.clone(),
+            size: runtime.archive.size_bytes,
+            sha256: runtime.archive.sha256.clone(),
+            prefix: String::new(),
+            files: vec![Member {
+                name: runtime.executable.relative_path.clone(),
+                size: runtime.executable.size_bytes,
+                sha256: runtime.executable.sha256.clone(),
+            }],
+        }];
+    }
     serde_json::from_str(include_str!("../config/snapdragon-htp.v1.json"))
         .expect("checked-in Snapdragon package pins")
 }
@@ -288,6 +305,11 @@ pub(super) async fn install(
     paths: &HyMtInstallPaths,
     progress: &(dyn Fn(String) + Send + Sync),
 ) -> Result<(), String> {
+    #[cfg(feature = "setup-drill")]
+    if crate::setup_drill::engine_mode() == "stall-install" {
+        progress("Acceleration 2/2: 100%".into());
+        return std::future::pending().await;
+    }
     if crate::hy_mt_runtime::cpu_locked() {
         eprintln!("Optional Snapdragon runtime skipped: translation is locked to CPU");
         return Ok(());
