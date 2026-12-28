@@ -1,31 +1,41 @@
+import { Lexer } from "marked";
+
 export const REPOSITORY = "PeterShanxin/Meowcal-Sub";
 export const MAX_ISSUE_BODY = 65536;
 
-// Fences delimit literal examples. Only pass the intervening Markdown to the
-// inline destination rewriter. A closing fence can be longer than its opener.
-export function rewriteReferences(text, destination) {
+// Marked strips list and quote prefixes from nested blocks. Use line numbers
+// to keep the original prefixes, indentation and line endings in code examples.
+function* codeRanges(blocks, line = 0) {
+  for (const block of blocks) {
+    const next = line + block.raw.split("\n").length - 1;
+    if (block.type === "code") yield [line, block.raw.endsWith("\n") ? next : next + 1];
+    else if (block.type === "list") yield* codeRanges(block.items, line);
+    else if (block.type === "list_item" || block.type === "blockquote")
+      yield* codeRanges(block.tokens, line);
+    line = next;
+  }
+}
+
+export function rewriteReferences(text, destination, { closeFence = false } = {}) {
+  if (!/`{3}|~{3}/.test(text)) return rewriteParagraphs(text, destination);
+  // Only an open top-level fence can absorb a new, unindented paragraph as code.
+  const lexer = new Lexer({ gfm: true, breaks: true });
+  const blocks = lexer.blockTokens(text.replace(/\r\n?/g, "\n") + "\n\n.");
+  const lines = text.split(/(?<=\n)|(?<=\r)(?!\n)/);
   const output = [];
   let start = 0;
-  let fence;
-  for (const line of text.matchAll(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm)) {
-    const [, run, tail] = line;
-    if (fence) {
-      if (run[0] !== fence[0] || run.length < fence.length || tail.trim()) continue;
-      const end = line.index + line[0].length;
-      output.push(text.slice(start, end));
-      start = end;
-      fence = undefined;
-    } else if (run[0] !== "`" || !tail.includes("`")) {
-      const part = rewriteParagraphs(text.slice(start, line.index), destination);
-      if (part === null) return null;
-      output.push(part);
-      start = line.index;
-      fence = run;
-    }
+  for (const [from, to] of codeRanges(blocks)) {
+    const part = rewriteParagraphs(lines.slice(start, from).join(""), destination);
+    if (part === null) return null;
+    output.push(part, lines.slice(from, to).join(""));
+    start = to;
   }
-  const tail = fence ? text.slice(start) : rewriteParagraphs(text.slice(start), destination);
+  const tail = rewriteParagraphs(lines.slice(start).join(""), destination);
   if (tail === null) return null;
   output.push(tail);
+  const last = blocks.at(-1);
+  const fence = last.type === "code" && /^ {0,3}(`{3,}|~{3,})/.exec(last.raw)?.[1];
+  if (fence && closeFence) output.push("\n", fence);
   return output.join("");
 }
 
@@ -115,12 +125,16 @@ export function attachmentMarkdown(description, attachments, origin, ids) {
   for (const match of source.matchAll(/\battachment:(\d+)/g)) {
     if (Number(match[1]) >= files.length) return null;
   }
-  const rewritten = rewriteReferences(source, (index, image) => {
-    const file = files[index];
-    if (!file) return null;
-    if (image && file.type.startsWith("image/")) embedded.add(index);
-    return file.url;
-  });
+  const rewritten = rewriteReferences(
+    source,
+    (index, image) => {
+      const file = files[index];
+      if (!file) return null;
+      if (image && file.type.startsWith("image/")) embedded.add(index);
+      return file.url;
+    },
+    { closeFence: true },
+  );
   if (rewritten === null) return null;
 
   const list = files.flatMap((file, i) =>

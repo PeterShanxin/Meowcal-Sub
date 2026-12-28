@@ -239,11 +239,10 @@ export class FeedbackDialog extends LitElement {
     }
   }
   private keydown(e: KeyboardEvent) {
-    if (e.key === "Enter" && e.ctrlKey) {
-      e.preventDefault();
-      if (this.posting.confirming) void this.posting.post();
-      else void this.review();
-    }
+    const heldButton = e.repeat && e.target instanceof HTMLButtonElement;
+    if (e.key !== "Enter" || !(e.ctrlKey || heldButton)) return;
+    e.preventDefault();
+    if (!e.repeat) void (this.posting.confirming ? this.posting.post() : this.review());
   }
 
   protected render() {

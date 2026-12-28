@@ -314,6 +314,63 @@ async function postInBackground(page: Page) {
   await expect(dialog(page)).toBeHidden();
 }
 const postButton = (page: Page) => dialog(page).getByRole("button", { name: "Post to GitHub" });
+
+for (const uiLanguage of ["en", "zh-CN"]) {
+  test(`held Ctrl+Enter needs a fresh confirmation in ${uiLanguage}`, async ({ page }, info) => {
+    await start(page, [], {}, { uiLanguage });
+    if (uiLanguage === "en") await compose(page);
+    else {
+      await page.getByRole("button", { name: "反馈", exact: true }).click();
+      const form = page.getByRole("dialog", { name: "反馈", exact: true });
+      await form.getByLabel("反馈类型").selectOption("subtitles");
+      await form.getByLabel("问题标题").fill("字幕重复");
+      await form.getByLabel("正文", { exact: true }).fill("月出时，最后一句字幕出现了两次。");
+    }
+    await page.locator(".feedback-send").focus();
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Enter");
+    const sheet = page.locator("dialog.feedback-confirm:modal");
+    await expect(sheet).toBeVisible();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.keyboard.up("Control");
+    await page.screenshot({ path: info.outputPath(`${uiLanguage}.png`), animations: "disabled" });
+    expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator(".feedback-receipt")).toBeVisible();
+    expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(1);
+  });
+}
+
+test("repeated review actions and edits need a fresh confirmation", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await postButton(page).dblclick();
+  const sheet = confirm(page);
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await dialog(page).getByLabel("Issue title").fill("A different scene");
+  await expect(postButton(page)).toBeEnabled();
+  await postButton(page).focus();
+  await expect(postButton(page)).toBeFocused();
+  await page.keyboard.down("Enter");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  await compose(page);
+  await page.keyboard.press("Control+Enter");
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests.length)).toBe(0);
+});
 const historyButton = (page: Page) => dialog(page).getByRole("button", { name: "My feedback" });
 const historyPanel = (page: Page) => dialog(page).getByRole("region", { name: "My feedback" });
 

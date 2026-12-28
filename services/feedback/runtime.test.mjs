@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const marked = readFileSync(new URL(import.meta.resolve("marked")), "utf8");
 
 function fixture(t) {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -26,10 +28,9 @@ function fixture(t) {
         "usage.mjs",
         "usage-schema.mjs",
         "usage-devices.mjs",
-      ].map((name) => ({
-        type: "ESModule",
-        path: join(root, name),
-      })),
+      ]
+        .map((name) => ({ type: "ESModule", path: join(root, name) }))
+        .concat({ type: "ESModule", path: join(root, "marked"), contents: marked }),
       modulesRoot: root,
       compatibilityDate: "2026-05-01",
       durableObjects: {
