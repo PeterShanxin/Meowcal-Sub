@@ -50,6 +50,7 @@ export class MeowcalApp extends LitElement {
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
   @query("meowcal-feedback") private feedback!: FeedbackDialog | null;
+  @query("meowcal-feature-tour") private tour!: FeatureTour | null;
   private editingFeedback = false;
   private fault: {
     code: string;
@@ -92,10 +93,6 @@ export class MeowcalApp extends LitElement {
     super.disconnectedCallback();
   }
 
-  private get tour() {
-    return this.querySelector<FeatureTour>("meowcal-feature-tour");
-  }
-
   /** Runs after every update and when a tour closes, so a second due tour follows the first. */
   private offerTour(): void {
     const due = dueTour(this.snapshot);
@@ -128,6 +125,8 @@ export class MeowcalApp extends LitElement {
     if (offer && this.snapshot.accelerationOffer !== undefined && !offer.open) offer.showModal();
     else if (offer?.open && this.snapshot.accelerationOffer === undefined) offer.close();
     const previous = changed.get("snapshot") as UiSnapshot | undefined;
+    if (this.snapshot.screen === "settings" && changed.has("settingsSection"))
+      this.querySelector<HTMLElement>(".screen")?.scrollTo(0, 0);
     if (previous && previous.screen !== this.snapshot.screen) {
       this.querySelector<HTMLElement>("h1")?.focus();
     }

@@ -442,7 +442,8 @@ and captured or translated text unchanged.
 
 **Unreleased — Settings sections.** Settings lists its sections on the left:
 General, Translation, Shortcuts, Engine, Privacy, Logs, and About. A narrow
-window shows them as tabs above the selected section.
+window shows them as tabs above the selected section. Switching sections takes
+you to the top of the selected section.
 
 **Settings → About** shows the app version and project link.
 **Help and terms → Translation model terms** there holds the provider and the

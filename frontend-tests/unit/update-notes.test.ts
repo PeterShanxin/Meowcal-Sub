@@ -78,6 +78,25 @@ describe("update highlights", () => {
     expect(formatUpdateFeedNotes(feed)).toBe(feed);
   });
 
+  it("removes reference-list separators from raw and already compacted release notes", () => {
+    const raw = readFileSync(new URL("../../docs/releases/v0.19.0.md", import.meta.url), "utf8");
+    const notes = getUpdateNotes(formatUpdateFeedNotes(raw));
+    expect(notes.more.find(({ title }) => title === "Steadier subtitles.")?.detail).toMatch(
+      /back\.$/,
+    );
+    expect(notes.more.find(({ title }) => title.startsWith("First setup"))?.detail).toMatch(
+      /source\.$/,
+    );
+    expect(getUpdateNotes("- **Steadier.** First line. More detail.,,").more[0].detail).toBe(
+      "More detail.",
+    );
+    expect(
+      getUpdateNotes(
+        "- **更稳。** 第一句。更多说明。、[#1](https://example.com)、[#2](https://example.com)",
+      ).more[0].detail,
+    ).toBe("更多说明。");
+  });
+
   it("uses Chinese sentence boundaries even without a space and keeps overflow for expansion", () => {
     const raw =
       "## 主要更新\n- **看见变化。** 请点 **发送**。还有更多。\n- 第二项。\n- 第三项。\n- 第四项。\n## 修复与改进\n- 修复问题。";
