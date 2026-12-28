@@ -381,18 +381,20 @@ fn dialogue_beside_a_label_that_changes_is_never_held() {
 
 #[test]
 fn dialogue_can_name_the_channel_in_a_new_position_after_proof() {
-    let mut tracker = BandTracker::new(REGION, INTERVAL);
-    for step in 0..96 {
-        let line = if step < 88 {
-            (CUES[step / 8 % CUES.len()].into(), sign(620.0).1)
-        } else {
-            ("Which channel?".into(), sign(900.0).1)
-        };
-        let text = read(&mut tracker, &[sign(20.0), line], step as u64 * INTERVAL);
-        if step == 95 {
-            assert_eq!(text, "Which channel?");
+    for faded in [false, true] {
+        let mut tracker = BandTracker::new(REGION, INTERVAL);
+        for step in 0..96 {
+            let line = if step < 88 {
+                (CUES[step / 8 % CUES.len()].into(), sign(620.0).1)
+            } else {
+                ("Which channel?".into(), sign(900.0).1)
+            };
+            let lines = [sign(20.0), line];
+            let shown = &lines[usize::from(faded && step >= 88)..];
+            let text = read(&mut tracker, shown, step as u64 * INTERVAL);
+            assert!(step < 95 || text == "Which channel?", "{text}");
         }
+        let heard = (96..104).any(|at| read(&mut tracker, &[sign(900.0)], at * INTERVAL) == MARK);
+        assert!(heard, "the spoken channel name was removed, faded: {faded}");
     }
-    let heard = (96..104).any(|step| read(&mut tracker, &[sign(900.0)], step * INTERVAL) == MARK);
-    assert!(heard, "the spoken channel name was removed");
 }

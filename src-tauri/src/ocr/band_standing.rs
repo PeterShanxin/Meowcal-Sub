@@ -296,10 +296,10 @@ impl Place {
         self.dialogue
             .retain(|(seen, _)| at_ms.saturating_sub(*seen) <= SCATTER_WINDOW_MS);
         let old = self.line.area;
+        for line in confirmed.iter().filter(|line| !overlap(&line.area, &old)) {
+            self.dialogue.push((at_ms, line.area));
+        }
         if lines.iter().any(|line| overlap(&line.area, &old)) {
-            for line in confirmed.iter().filter(|line| !overlap(&line.area, &old)) {
-                self.dialogue.push((at_ms, line.area));
-            }
             return;
         }
         let known = self
