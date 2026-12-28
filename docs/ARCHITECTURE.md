@@ -1227,19 +1227,27 @@ Spatial scatter rejects wandering scene text. Scatter is judged over the last 15
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-Text that stays is dialogue until it is proven to be a watermark or sign, and
-no rule looks at what it says. Proof is that it was read for 20 seconds in one
-place while at least four different lines came and went beside it. A paused or
-long line never has that, because nothing changes beside it; it stays part of
-the cue when another row changes, and is read again whenever it comes back.
-`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
-much smaller than the dialogue is left out by the reader while a line shows, so
-it is proven by three lines and four readings alone between them. Text the size
-of the dialogue stops standing when three readings in a row lack it. Other words
-read twice in its place end it in either case. `ocr/band_cue.rs` applies it to
-text on a row of its own. The row then holds its place if all of its text does or if the
-dialogue alone does, so standing text can no longer mute a line and never makes
-the scatter rule stricter.
+
+`ocr/band_standing.rs` separates measuring the row from removing words.
+When a steady label reappears elsewhere on the row and different lines have
+replaced each other in the same spot beside it, the tracker can measure the
+dialogue without the label. A score that only changes its number does not
+show that turnover. `ocr/band_window.rs` leaves the label out of the recorded
+positions at both places, even after the tracker forgets it. The row passes
+the position check if either the whole row or the dialogue holds its place.
+
+A label the size of dialogue stays in the text until it has been read for
+20 seconds in one place beside at least four different lines. Three missed
+readings break an unproven run. A proven sign is remembered for 15 seconds
+from its last sighting, matching the window used to judge recent movement.
+If its old spot clears, matching text of similar size can move on the same
+row outside the known dialogue positions. After a sign is proven, the tracker
+remembers where it saw confirmed dialogue beside it for 15 seconds.
+One misread letter is allowed when matching a move. A move alone never proves a sign.
+Text much smaller than the dialogue is left out by the reader while a line
+shows, so it is proven by three lines and four readings alone between them.
+Different words confirmed in the same place end the proof.
+`ocr/band_cue.rs` handles text on a row of its own.
 Standing text is also left out of a reading that is only compared with the
 active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a

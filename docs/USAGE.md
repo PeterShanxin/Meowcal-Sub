@@ -634,10 +634,10 @@ island shows **Translation engine is recovering…** until the engine recovers o
   names in the credits, can be translated. Remove an area that picks up other text
   with **×**, or narrow it.
 - **Unreleased · watermark beside the subtitles.** A watermark, sign or speaker
-  name that stays put for about 20 seconds while at least four different lines
-  come and go beside it is left out from then on. Until then it is translated with
-  them, so that no line is lost. A line that names a channel is translated like
-  any other.
+  name can appear in translations until it stays put for about 20 seconds
+  while at least four different lines come and go beside it. After that,
+  Meowcal Sub leaves it out even if it fades out and returns on the other
+  side within 15 seconds. A channel name in the dialogue is translated as usual.
 
 ## When something does not look right
 

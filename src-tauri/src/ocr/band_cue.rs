@@ -172,9 +172,14 @@ pub(super) fn normalize(text: &str) -> String {
 /// anchor. Repeated identical changes are confirmed separately, even here.
 /// Short text, digits, and insertions/deletions require exact confirmation.
 fn similar(anchor: &str, text: &str) -> bool {
+    anchor.chars().count() >= 16 && one_misread(anchor, text)
+}
+
+/// One non-numeric glyph changed and the rest of the text agrees.
+pub(super) fn one_misread(anchor: &str, text: &str) -> bool {
     let old: Vec<char> = anchor.chars().collect();
     let new: Vec<char> = text.chars().collect();
-    old.len() >= 16
+    old.len() > 1
         && old.len() == new.len()
         && old.iter().zip(&new).filter(|(a, b)| a != b).count() == 1
         && old

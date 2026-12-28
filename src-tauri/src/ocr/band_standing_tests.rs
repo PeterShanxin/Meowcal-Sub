@@ -199,6 +199,36 @@ fn a_line_changed_after_a_pause_is_translated_beside_a_flickering_watermark() {
     );
 }
 
+fn sign(x: f32) -> (String, LineBox) {
+    (
+        MARK.to_owned(),
+        LineBox {
+            x,
+            y: 100.0,
+            width: 200.0,
+            height: 46.0,
+        },
+    )
+}
+
+// A sign as large as the dialogue moves from one end of the row to the other.
+#[test]
+fn a_sign_that_changes_sides_does_not_mute_the_dialogue() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let beside = |x: f32| {
+        move |cue: Option<&str>, _: usize| -> Vec<(String, LineBox)> {
+            cue.map(centred).into_iter().chain([sign(x)]).collect()
+        }
+    };
+    play(&mut tracker, 10, 0, beside(20.0));
+    let (cues, _) = play(&mut tracker, 10, 30_000, beside(1220.0));
+    let held: Vec<usize> = (0..10).filter(|index| cues[*index].is_empty()).collect();
+    assert!(held.is_empty(), "cues held after the move: {held:?}");
+}
+
+#[path = "band_moving_sign_tests.rs"]
+mod moving_sign;
+
 // Each sign holds still while it is up, but the next one is elsewhere. A sign
 // that is gone has outlasted nothing, so its readings still count as jumps.
 #[test]
@@ -346,5 +376,25 @@ fn dialogue_beside_a_label_that_changes_is_never_held() {
             shown.iter().any(|text| text.contains(line)),
             "cue {index} was held"
         );
+    }
+}
+
+#[test]
+fn dialogue_can_name_the_channel_in_a_new_position_after_proof() {
+    for faded in [false, true] {
+        let mut tracker = BandTracker::new(REGION, INTERVAL);
+        for step in 0..96 {
+            let line = if step < 88 {
+                (CUES[step / 8 % CUES.len()].into(), sign(620.0).1)
+            } else {
+                ("Which channel?".into(), sign(900.0).1)
+            };
+            let lines = [sign(20.0), line];
+            let shown = &lines[usize::from(faded && step >= 88)..];
+            let text = read(&mut tracker, shown, step as u64 * INTERVAL);
+            assert!(step < 95 || text == "Which channel?", "{text}");
+        }
+        let heard = (96..104).any(|at| read(&mut tracker, &[sign(900.0)], at * INTERVAL) == MARK);
+        assert!(heard, "the spoken channel name was removed, faded: {faded}");
     }
 }
