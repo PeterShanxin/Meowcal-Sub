@@ -84,7 +84,10 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   await expect(row.getByRole("button", { name: "下载并安装", exact: true })).toBeEnabled();
   await row.screenshot({ path: join(output, "08-update-available.png"), animations: "disabled" });
   const card = page.getByRole("region", { name: `${version} 新内容` });
-  await expect(card.locator("strong").filter({ hasText: /^Send$/ })).toBeVisible();
+  const emphasis = card.locator("strong").filter({ hasText: /^Send$/ });
+  await expect(emphasis).toBeVisible();
+  await expect(emphasis).toHaveCSS("display", "inline");
+  await expect(card.locator(".update-note-title").first()).toHaveCSS("display", "block");
   await expect(card).not.toContainText("**Send**");
   const more = card.getByText("展开更新详情", { exact: true });
   const fix = card.getByText("If a send fails, your draft stays in the form so you can try again.");
@@ -102,11 +105,33 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
     `https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v${version}`,
   );
   await screenshot("07-update-notes-expanded.png");
+
+  const screen = page.locator(".screen");
+  const nav = page.getByRole("navigation", { name: "设置分类" });
+  const translation = nav.getByRole("button", { name: "翻译", exact: true });
+  const about = nav.getByRole("button", { name: /^关于/ });
+  await screen.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  await expect.poll(() => screen.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await translation.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(translation).toHaveAttribute("aria-current", "page");
+  await expect(translation).toBeFocused();
+  await expect.poll(() => screen.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.screenshot({
+    path: join(output, "15-settings-section-top.png"),
+    animations: "disabled",
+  });
+  await about.click();
+  await expect(about).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => screen.evaluate((element) => element.scrollTop)).toBe(0);
+
   return {
     announcedVersion: version,
     feedFixture: "v0.11.0 notes",
     metadataSimulated: true,
     openedWithKeyboard: true,
+    inlineEmphasis: true,
+    sectionSwitchStartsAtTop: true,
     installationAttempted: false,
   };
 }
