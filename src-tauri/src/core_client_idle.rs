@@ -96,7 +96,7 @@ pub(crate) fn capture_stopped() {
     arm_release();
 }
 
-pub(super) fn arm_release() {
+pub(crate) fn arm_release() {
     static START: Once = Once::new();
     START.call_once(|| {
         let mut changes = WINDOW.state.subscribe();

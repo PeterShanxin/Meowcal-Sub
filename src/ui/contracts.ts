@@ -176,6 +176,12 @@ export type PreferenceKey =
 
 export interface EngineStatus {
   phase?: string;
+  searching?: boolean;
+  repairDownloads?: import("./setup-plan").CoreDownloads;
+  missingDrive?: string;
+  repairBytes?: number;
+  repairPercent?: number | "checking";
+  recoveryError?: string;
   serviceRunning?: boolean;
   acceleration?: "cpu" | "gpu" | "npu";
   message?: string;
@@ -245,7 +251,7 @@ export type PlateInitialPosition = "below" | "above" | "cover";
 export type StartAreas = "find" | "last" | "drawn";
 
 export type PrimaryAction =
-  "setup" | "installOcr" | "repair" | "selectRegion" | "start" | "stop" | "none";
+  "setup" | "repairFolder" | "installOcr" | "repair" | "selectRegion" | "start" | "stop" | "none";
 
 export interface HomePresentation {
   state: "checking" | "notReady" | "ready" | "running" | "attention";

@@ -57,7 +57,9 @@ pub struct LocalEngineStatus {
     pub probe: Option<crate::llm::LocalEngineProbeSnapshot>,
 }
 
-fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEngineStatus {
+pub(crate) fn local_engine_status_from_snapshot(
+    snapshot: EngineStatusSnapshot,
+) -> LocalEngineStatus {
     LocalEngineStatus {
         cli_available: snapshot.cli_available,
         service_running: snapshot.service_running,
@@ -74,11 +76,11 @@ fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEng
 
 /// Get the status of the local translation engine (fast, no probe)
 #[tauri::command]
-pub async fn get_engine_status(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
-    let config = state.loaded_config().await?.translation.local_engine;
-    engine_status::get_status_tauri(config)
-        .await
-        .map(local_engine_status_from_snapshot)
+pub async fn get_engine_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<crate::engine_recovery::home::Status, String> {
+    crate::engine_recovery::home::status(&app, &state).await
 }
 
 /// List available models from the local translation engine
@@ -97,12 +99,10 @@ pub async fn list_engine_models(state: State<'_, AppState>) -> Result<Vec<String
 /// Refresh local engine status (re-detect service + fast probe)
 #[tauri::command]
 pub async fn refresh_engine_status(
+    app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<LocalEngineStatus, String> {
-    let config = state.loaded_config().await?.translation.local_engine;
-    engine_status::refresh_status_tauri(config)
-        .await
-        .map(local_engine_status_from_snapshot)
+) -> Result<crate::engine_recovery::home::Status, String> {
+    get_engine_status(app, state).await
 }
 
 /// Prepare the local engine (attempt to start service + slow warmup probe)
@@ -317,40 +317,28 @@ pub fn close_engine_wizard(
 #[tauri::command]
 pub async fn wizard_install_engine(
     app: AppHandle,
+    model_included: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let manifest =
         crate::engine_manifest::EngineManifest::shipped().map_err(|error| error.to_string())?;
-    // Falls back to the independently recorded root, so a lost registration no
-    // longer sends setup to a different directory and a re-download (#65).
-    let cache_dir = crate::engine_recovery::install_cache_root(
-        &state.loaded_config().await?.translation.local_engine,
-    );
-
-    match hy_mt_installer::install(&app, cache_dir).await {
-        Ok(paths) => {
-            let runtime = paths.managed_config(&manifest);
-            {
-                let mut config = lock_or_recover(&state.config);
-                config.translation.enable_local_engine = true;
-                config.translation.allow_mock_fallback = false;
-                config.translation.local_engine.model = Some(manifest.model.id.clone());
-                config.translation.local_engine.endpoint_url =
-                    Some(hy_mt_runtime::endpoint_url(&runtime));
-                config.translation.local_engine.managed_runtime = Some(runtime);
-                // Kept independently of the runtime record so a future config
-                // problem cannot hide this install from setup (#65).
-                config.translation.local_engine.engine_cache_root =
-                    crate::engine_recovery::cache_root_of(&paths);
-                save_config(&app, &config)?;
-            }
-            Ok(())
-        }
-        Err(error) => {
-            warn!("Local Translation Engine install failed: {}", error);
-            Err(error)
-        }
+    let _owner = state.recovery.worker.lock().await;
+    let _maintenance = state
+        .session_lifecycle
+        .try_lock_for_maintenance(|| state.is_translation_running())?;
+    let engine = state.loaded_config().await?.translation.local_engine;
+    let model_source = crate::engine_recovery::folder::setup_model(&state, &manifest).await;
+    if model_included.unwrap_or(false) && model_source.is_none() {
+        return Err("ENGINE_MODEL_SOURCE_CHANGED".into());
     }
+    hy_mt_installer::install(&app, engine.clone(), model_source, async |status| {
+        crate::engine_recovery::folder::save_status(&state, engine, status, true, |config| {
+            save_config(&app, config)
+        })
+        .await
+    })
+    .await
+    .inspect_err(|error| warn!("Local Translation Engine install failed: {error}"))
 }
 
 #[tauri::command]

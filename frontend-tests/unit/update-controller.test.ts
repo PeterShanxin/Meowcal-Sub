@@ -531,7 +531,7 @@ describe("installing", () => {
     await controller.check();
     await controller.install();
 
-    expect(order).toEqual(["prepare_for_update", "install"]);
+    expect(order).toEqual(["prepare_for_update", "install", "finish_update"]);
   });
 
   it("does not download when the backend refuses to quiesce", async () => {
@@ -831,7 +831,10 @@ describe("update recovery", () => {
     await controller.install();
     expect(restart).toHaveBeenCalledTimes(2);
     expect(check).toHaveBeenCalledOnce();
-    expect(invoke).toHaveBeenCalledOnce();
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "prepare_for_update",
+      "finish_update",
+    ]);
     expect(update.install).toHaveBeenCalledOnce();
     expect(update.close).toHaveBeenCalledOnce();
   });

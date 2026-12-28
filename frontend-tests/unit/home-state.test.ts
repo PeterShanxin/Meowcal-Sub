@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { UiSnapshot } from "../../src/ui/contracts";
+import type { EngineStatus, UiSnapshot } from "../../src/ui/contracts";
 import { homeGreeting } from "../../src/ui/home-greeting";
 import {
   deriveHomePresentation,
   describeFallback,
   firstSessionText,
   isSessionLocked,
+  recoveringEngine,
 } from "../../src/ui/home-state";
 
 vi.stubGlobal("window", {
@@ -14,6 +15,41 @@ vi.stubGlobal("window", {
       return installed.has(selected);
     },
   },
+});
+
+it("offers a retry after a failed save without quoting a download", () => {
+  const engine = { phase: "folderMissing", recoveryError: "ENGINE_FOLDER_SAVE" };
+  expect(deriveHomePresentation(snapshot({ engine }))).toMatchObject({
+    title: "Couldn’t save the folder",
+    actionLabel: "Try again",
+    actionDisabled: false,
+  });
+});
+
+it.each([
+  [{ missingDrive: "D" }, "Connect drive D:", "Repair (1.13 GB)"],
+  [{ repairBytes: 12000000 }, "Engine folder not found", "Repair (12.0 MB)"],
+  [{ repairPercent: 42 }, "Repairing the engine", "Cancel"],
+] as const)("shows the Home recovery action for %o", (fields, title, actionLabel) => {
+  const engine = { phase: "folderMissing", repairBytes: 1133080512, ...fields };
+  expect(deriveHomePresentation(snapshot({ engine }))).toMatchObject({
+    title,
+    actionLabel,
+    description: "",
+    actionDisabled: false,
+  });
+});
+
+it("keeps the folder label while a reader downloads", () => {
+  const home = deriveHomePresentation(
+    snapshot({
+      engine: { phase: "folderMissing", repairBytes: 0 },
+      busy: "saving",
+      notice: "Downloading subtitle reader…",
+    }),
+  );
+  expect(home.actionLabel).toBe("Repair (0 MB)");
+  expect(home.actionDisabled).toBe(true);
 });
 
 it("shows busy work without offering repair or claiming another model load", () => {
@@ -352,4 +388,16 @@ describe("start action", () => {
       actionIcon: "area",
     });
   });
+});
+
+it("locks Core settings while recovering the engine, not during a normal start", () => {
+  const locked = (engine: EngineStatus, busy: UiSnapshot["busy"] = "idle") =>
+    recoveringEngine({ engine, busy } as UiSnapshot);
+  expect(locked({ phase: "preparing" })).toBe(false);
+  expect(locked({ phase: "busy" })).toBe(false);
+  expect(locked({ phase: "ready" }, "saving")).toBe(false);
+  expect(locked({ phase: "busy", searching: true })).toBe(true);
+  expect(locked({ phase: "folderMissing", repairPercent: 0 })).toBe(true);
+  expect(locked({ phase: "folderMissing" }, "saving")).toBe(true);
+  expect(locked({ phase: "folderMissing" })).toBe(false);
 });

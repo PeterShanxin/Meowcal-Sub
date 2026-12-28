@@ -134,6 +134,8 @@ pub enum ReadyState {
 pub enum LocalEnginePhase {
     /// Translation runtime is missing
     NotInstalled,
+    /// The saved engine folder is no longer accessible.
+    FolderMissing,
     /// Runtime is present but the service is stopped
     NotRunning,
     /// Service running but no models are cached
@@ -158,7 +160,8 @@ impl LocalEnginePhase {
         match self {
             LocalEnginePhase::Ready => ReadyState::Ready,
             LocalEnginePhase::NotInstalled => ReadyState::NotSupported,
-            LocalEnginePhase::NotRunning
+            LocalEnginePhase::FolderMissing
+            | LocalEnginePhase::NotRunning
             | LocalEnginePhase::NoModels
             | LocalEnginePhase::Unchecked
             | LocalEnginePhase::Preparing
@@ -171,6 +174,7 @@ impl LocalEnginePhase {
     pub fn label(&self) -> &'static str {
         match self {
             LocalEnginePhase::NotInstalled => "Not Installed",
+            LocalEnginePhase::FolderMissing => "Engine folder not found",
             LocalEnginePhase::NotRunning => "Not Running",
             LocalEnginePhase::NoModels => "No Models",
             LocalEnginePhase::Unchecked => "Not Checked",

@@ -36,7 +36,7 @@ pub fn program_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, St
     resolve_executable(profile(app), &resource_dir(app)?)
 }
 
-fn profile<R: Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
+pub(crate) fn profile<R: Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
     if app.config().identifier.ends_with(".dev") {
         "development"
     } else {
@@ -164,21 +164,11 @@ fn process_started() -> bool {
         })
 }
 
-pub fn select_storage_root(storage_root: Option<PathBuf>) -> Result<(), String> {
-    validate_paths(storage_root.as_ref(), &[])?;
-    let unchanged = super::CONFIG
-        .get()
-        .and_then(|config| config.lock().ok())
-        .and_then(|config| {
-            config.as_ref().map(|config| {
-                config.storage_root == config.resolve_storage_root(storage_root.clone())
-            })
-        })
-        .unwrap_or(false);
-    if unchanged {
-        return Ok(());
-    }
-    super::restart_owned();
+pub fn select_storage_root(
+    storage_root: Option<PathBuf>,
+    legacy_roots: Vec<PathBuf>,
+) -> Result<(Option<PathBuf>, Vec<PathBuf>), String> {
+    validate_paths(storage_root.as_ref(), &legacy_roots)?;
     let mut guard = super::CONFIG
         .get_or_init(|| Mutex::new(None))
         .lock()
@@ -186,8 +176,15 @@ pub fn select_storage_root(storage_root: Option<PathBuf>) -> Result<(), String> 
     let config = guard
         .as_mut()
         .ok_or_else(|| "CORE_NOT_REGISTERED".to_string())?;
-    config.storage_root = config.resolve_storage_root(storage_root);
-    Ok(())
+    let previous = (config.storage_root.clone(), config.legacy_roots.clone());
+    let selected = config.resolve_storage_root(storage_root);
+    if config.storage_root != selected || config.legacy_roots != legacy_roots {
+        config.storage_root = selected;
+        config.legacy_roots = legacy_roots;
+        drop(guard);
+        super::restart_owned();
+    }
+    Ok(previous)
 }
 
 /// Core latches CPU for the life of its process, so a changed choice stops the
@@ -336,6 +333,48 @@ fn is_sha256(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temporary_sources_are_removed_on_success_and_rolled_back_on_failure() {
+        use super::super::{tests::hold_readiness, LaunchConfig, CONFIG};
+        use std::sync::Arc;
+        let _guard = hold_readiness();
+        let old = std::env::temp_dir().join(format!("unplugged-{}", uuid::Uuid::new_v4()));
+        let sources = vec![old.clone()];
+        let slot = CONFIG.get_or_init(|| Mutex::new(None));
+        let previous = slot.lock().unwrap().replace(LaunchConfig {
+            executable: old.join("missing.exe"),
+            profile: "development",
+            storage_root: Some(old.clone()),
+            default_storage_root: None,
+            child_path: None,
+            legacy_roots: sources.clone(),
+            force_cpu: true,
+        });
+        let _restore = scopeguard::guard(previous, |config| *slot.lock().unwrap() = config);
+        let result = tokio_test::block_on(crate::hy_mt_installer::install_at(
+            (None, vec![old.join("cache")]),
+            Arc::new(|_| {}),
+            async |_| panic!("unexpected save"),
+        ));
+        assert!(result.is_err());
+        let current = slot.lock().unwrap().clone().unwrap();
+        assert_eq!(current.storage_root, Some(old));
+        assert_eq!(current.legacy_roots, sources);
+        let base = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let _clean = scopeguard::guard(&base, |path| {
+            let _ = std::fs::remove_dir_all(path);
+        });
+        let source = base.join("sub2/development/0.3.9/x86_64");
+        std::fs::create_dir_all(&source).unwrap();
+        let roots = (Some(base.join("target")), vec![source]);
+        tokio_test::block_on(crate::engine_recovery::with_storage(roots, async {
+            Ok(())
+        }))
+        .unwrap();
+        let current = slot.lock().unwrap().clone().unwrap();
+        assert!(current.legacy_roots.is_empty());
+    }
 
     #[test]
     fn clearing_custom_storage_restores_the_channel_default() {

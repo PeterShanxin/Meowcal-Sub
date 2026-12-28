@@ -16,6 +16,8 @@ struct CaptureTask {
 /// Serializes session transitions and engine maintenance.
 pub struct SessionLifecycle {
     pub control: tokio::sync::Mutex<Preparation>,
+    pub(crate) update: crate::update_handoff::UpdateGate,
+    maintenance: tokio::sync::Mutex<()>,
     task: Mutex<Option<CaptureTask>>,
     stops: watch::Sender<u64>,
     opening: Mutex<Option<(String, oneshot::Sender<()>)>>,
@@ -25,6 +27,8 @@ impl Default for SessionLifecycle {
     fn default() -> Self {
         Self {
             control: Default::default(),
+            update: Default::default(),
+            maintenance: Default::default(),
             task: Default::default(),
             stops: watch::channel(0).0,
             opening: Mutex::default(),
@@ -33,15 +37,57 @@ impl Default for SessionLifecycle {
 }
 
 impl SessionLifecycle {
+    // Lock order: maintenance, session control, then the update attempt.
+    // With control held, preparation may probe maintenance but must never wait for it.
+    pub(crate) fn reserve_update(&self, id: Option<&str>) -> Result<MutexGuard<'_, ()>, String> {
+        let reservation = self
+            .maintenance
+            .try_lock()
+            .map_err(|_| "CORE_INSTALL_BUSY")?;
+        if let Some(id) = id {
+            self.update.begin(id)?;
+        } else {
+            self.update.allow_start()?;
+        }
+        Ok(reservation)
+    }
+
     pub(crate) fn try_lock_for_maintenance(
         &self,
         running: impl FnOnce() -> bool,
-    ) -> Result<MutexGuard<'_, Preparation>, &'static str> {
+    ) -> Result<MutexGuard<'_, ()>, &'static str> {
+        let reservation = self
+            .maintenance
+            .try_lock()
+            .map_err(|_| "TRANSLATION_ACTIVE")?;
         let guard = self.control.try_lock().map_err(|_| "TRANSLATION_ACTIVE")?;
+        self.update
+            .allow_start()
+            .map_err(|_| "UPDATE_IN_PROGRESS")?;
         if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
             return Err("TRANSLATION_ACTIVE");
         }
-        Ok(guard)
+        Ok(reservation)
+    }
+
+    pub(crate) async fn reserve_recovery(
+        &self,
+        running: impl FnOnce() -> bool,
+    ) -> Result<MutexGuard<'_, ()>, &'static str> {
+        let reservation = self.maintenance.lock().await;
+        let guard = self.control.lock().await;
+        self.update
+            .allow_start()
+            .map_err(|_| "UPDATE_IN_PROGRESS")?;
+        if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
+            return Err("TRANSLATION_ACTIVE");
+        }
+        Ok(reservation)
+    }
+
+    // Called with control held, immediately before reserving a prepared start.
+    pub(crate) fn maintaining(&self) -> bool {
+        self.maintenance.try_lock().is_err()
     }
 
     pub async fn lock_for_start(
@@ -52,6 +98,7 @@ impl SessionLifecycle {
         if request_id.is_none() {
             gate.wait_until_ready().await?;
         }
+        let _reservation = self.maintenance.lock().await;
         let pending = self.control.lock().await;
         // Home can send Start while a cancelled overlay is still closing.
         if let Some(id) = request_id {
@@ -170,6 +217,25 @@ mod tests {
         atomic::{AtomicBool, Ordering},
         Arc,
     };
+
+    #[tokio::test]
+    async fn maintenance_leaves_home_reads_and_language_edits_available() {
+        let state = crate::app_state::AppState::default();
+        let _guard = state
+            .session_lifecycle
+            .try_lock_for_maintenance(|| false)
+            .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), state.settled_running())
+                .await
+                .is_ok()
+        );
+        assert!(state.session_lifecycle.control.try_lock().is_ok());
+        assert!(state
+            .session_lifecycle
+            .try_lock_for_maintenance(|| false)
+            .is_err());
+    }
 
     #[tokio::test]
     async fn start_waits_for_maintenance_to_release_the_transition() {

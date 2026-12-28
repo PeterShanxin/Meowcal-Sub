@@ -18,9 +18,20 @@ pub fn wizard_existing_engine() -> bool {
 /// What Setup's install would download, with exact sizes, or `null` when Core
 /// cannot report it; Setup then shows the model's approximate size.
 #[tauri::command]
-pub async fn wizard_downloads() -> Option<serde_json::Value> {
+pub async fn wizard_downloads(app: AppHandle) -> Option<serde_json::Value> {
+    let state = app.state::<crate::app_state::AppState>();
     match crate::core_client::setup_downloads().await {
-        Ok(downloads) => downloads,
+        Ok(Some(mut downloads)) => {
+            let manifest = crate::engine_manifest::EngineManifest::shipped().ok()?;
+            if crate::engine_recovery::folder::setup_model(&state, &manifest)
+                .await
+                .is_some()
+            {
+                downloads["modelBytes"] = 0.into();
+            }
+            Some(downloads)
+        }
+        Ok(None) => None,
         Err(error) => {
             tracing::warn!("Setup download sizes unavailable: {error}");
             None

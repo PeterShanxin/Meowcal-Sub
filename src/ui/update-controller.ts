@@ -52,7 +52,7 @@ export class UpdateController {
   private failed = false;
   private applying = false;
   private restartPending = false;
-  private installAttempt = 0;
+  private installAttempt?: string;
   /** Automatic checks in a row that no source answered, and when the last one ended. */
   private unanswered = { count: 0, atMs: 0 };
   /** How much of the pending update an interrupted download holds. */
@@ -328,8 +328,7 @@ export class UpdateController {
       return;
 
     this.applying = true;
-    // The installation owns this resource until its handoff finishes.
-    const attempt = ++this.installAttempt;
+    const attemptId = (this.installAttempt = crypto.randomUUID());
     this.pending = null;
     this.publish({ update: { kind: "preparing" } });
     let progress: DownloadProgress | null = null;
@@ -343,17 +342,15 @@ export class UpdateController {
     };
     try {
       if (this.disposed) return;
-      await window.TauriBridge.invoke("prepare_for_update");
+      await window.TauriBridge.invoke("prepare_for_update", { attemptId });
       if (this.disposed) return;
-      // Capture stopped during the handoff, so the rest of the UI must not go
-      // on claiming a session is live while the app is being replaced.
       this.publish({
         running: false,
         update: { kind: "downloading", version: update.version, percent: this.heldPercent },
       });
       progress = NO_DOWNLOAD;
       await update.install((event) => {
-        if (this.disposed || settled || attempt !== this.installAttempt) return;
+        if (this.disposed || settled || attemptId !== this.installAttempt) return;
         // Events and the failure travel apart, so the last event can come second.
         if (failure !== null && (this.applying || this.pending !== update)) return;
         progress = advanceDownload(progress ?? NO_DOWNLOAD, event);
@@ -375,7 +372,8 @@ export class UpdateController {
       const message = UpdateController.message(error);
       if (!progress) {
         this.pending = update;
-        this.publish({ update: { kind: "error", step: "prepare" } });
+        const step = message === "CORE_INSTALL_BUSY" ? "maintenance" : "prepare";
+        this.publish({ update: { kind: "error", step } });
       } else if (message === "UPDATE_UNVERIFIED") {
         this.failed = true;
         this.heldPercent = null;
@@ -391,6 +389,7 @@ export class UpdateController {
         publishInterrupted(failure);
       }
     } finally {
+      void window.TauriBridge.invoke("finish_update", { attemptId }).catch(console.warn);
       settled = failure === null;
       if (this.pending !== update) this.close(update);
       this.applying = false;

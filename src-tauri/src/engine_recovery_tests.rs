@@ -12,15 +12,15 @@ fn candidates_prefer_and_deduplicate_the_recorded_root() {
 
 #[test]
 fn core_install_path_is_persisted_as_the_unversioned_base() {
-    let paths = HyMtInstallPaths {
-        root: PathBuf::from(r"D:\shared\production\0.1.0\x86_64"),
-        runtime_dir: PathBuf::new(),
-        runtime_archive: PathBuf::new(),
-        executable: PathBuf::new(),
-        model_dir: PathBuf::new(),
-        model: PathBuf::new(),
-    };
-    assert_eq!(cache_root_of(&paths).as_deref(), Some(r"D:\shared"));
+    let mut engine = LocalEngineConfig::default();
+    let status = serde_json::from_value(serde_json::json!({
+        "storageRoot":r"D:\shared\production\0.1.0\x86_64",
+        "managedConfig":{"kind":"hy-mt","port":1,"executablePath":"server","modelPath":"model"},
+        "model":"test","version":"1","installed":true,"ready":true
+    }))
+    .unwrap();
+    apply_status(&mut engine, status).unwrap();
+    assert_eq!(engine.engine_cache_root.as_deref(), Some(r"D:\shared"));
 }
 
 #[test]

@@ -734,6 +734,64 @@
       "code": ["src/ui/home-state.ts"]
     },
     {
+      "id": "engine-checking",
+      "stage": "home",
+      "title": { "en": "Checking files…", "zh": "正在检查文件…" },
+      "note": {
+        "en": "Wait for the check or select Choose folder. Repair appears only with a final size.",
+        "zh": "等待检查完成，也可以选择文件夹。确定下载大小后才会显示「修复」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_home.rs"]
+    },
+    {
+      "id": "engine-folder-failed",
+      "stage": "home",
+      "title": { "en": "Couldn’t save the folder", "zh": "无法保存文件夹位置" },
+      "note": {
+        "en": "If checking files or saving their location fails, select Try again.",
+        "zh": "如果无法检查文件或保存位置，点击「重试」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_home.rs"]
+    },
+    {
+      "id": "engine-drive",
+      "stage": "home",
+      "title": { "en": "Connect drive D:", "zh": "请接上 D 盘" },
+      "note": {
+        "en": "Reconnect the drive. Home checks it automatically, even under a different letter.",
+        "zh": "接上硬盘后，妙影会自动检查，即使盘符变了也能找到引擎。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_search.rs"]
+    },
+    {
+      "id": "engine-repairing",
+      "stage": "home",
+      "title": { "en": "Repairing the engine", "zh": "正在修复引擎" },
+      "note": {
+        "en": "Follow progress on Home or cancel the repair.",
+        "zh": "在首页查看进度或取消修复。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src-tauri/src/engine_home.rs"]
+    },
+    {
+      "id": "engine-folder",
+      "stage": "home",
+      "title": {
+        "en": "Engine folder not found",
+        "zh": "找不到引擎文件夹"
+      },
+      "note": {
+        "en": "Review the download size and select Repair, or choose the moved folder.",
+        "zh": "查看下载大小后点击「修复」，或选择移动后的文件夹。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_folder.rs"]
+    },
+    {
       "id": "needs-repair",
       "stage": "home",
       "title": {
@@ -741,8 +799,8 @@
         "zh": "引擎需要修复"
       },
       "note": {
-        "en": "Engine files are missing at a later start.",
-        "zh": "之后再打开时，引擎文件不见了。"
+        "en": "Some files in the engine folder are damaged.",
+        "zh": "引擎文件夹中的部分文件已损坏。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts"]
@@ -1711,11 +1769,86 @@
     },
     {
       "from": "home",
+      "to": "engine-drive",
+      "kind": "problem",
+      "when": { "en": "The drive is disconnected", "zh": "硬盘已断开" }
+    },
+    {
+      "from": "engine-drive",
+      "to": "home",
+      "kind": "link",
+      "when": { "en": "The drive returns", "zh": "重新接上硬盘" }
+    },
+    {
+      "from": "engine-drive",
+      "to": "engine-repairing",
+      "kind": "link",
+      "when": { "en": "Selects Repair", "zh": "点击「修复」" }
+    },
+    {
+      "from": "engine-repairing",
+      "to": "home",
+      "kind": "link",
+      "when": { "en": "Repair finishes", "zh": "修复完成" }
+    },
+    {
+      "from": "home",
+      "to": "engine-checking",
+      "kind": "problem",
+      "when": {
+        "en": "The saved folder is missing",
+        "zh": "找不到保存的文件夹"
+      }
+    },
+    {
+      "from": "engine-checking",
+      "to": "home",
+      "kind": "link",
+      "when": { "en": "Finds a working engine", "zh": "找到可用的引擎" }
+    },
+    {
+      "from": "engine-checking",
+      "to": "engine-folder-failed",
+      "kind": "problem",
+      "when": { "en": "Cannot check files or save the folder", "zh": "无法检查文件或保存位置" }
+    },
+    {
+      "from": "engine-folder-failed",
+      "to": "engine-checking",
+      "kind": "link",
+      "when": { "en": "Selects Try again", "zh": "点击「重试」" }
+    },
+    {
+      "from": "engine-checking",
+      "to": "engine-folder",
+      "kind": "problem",
+      "when": { "en": "No working copy found", "zh": "没找到可用的引擎" }
+    },
+    {
+      "from": "engine-folder",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Reconnects the drive or chooses a verified folder",
+        "zh": "重新连接硬盘或选择通过检查的文件夹"
+      }
+    },
+    {
+      "from": "engine-folder",
+      "to": "engine-repairing",
+      "kind": "option",
+      "when": {
+        "en": "Selects Repair",
+        "zh": "点击「修复」"
+      }
+    },
+    {
+      "from": "home",
       "to": "needs-repair",
       "kind": "problem",
       "when": {
-        "en": "Engine files are gone at a later start",
-        "zh": "再次打开时引擎文件不见了"
+        "en": "Some engine files are damaged",
+        "zh": "部分引擎文件已损坏"
       }
     },
     {

@@ -9,6 +9,11 @@ pub async fn automatic_profile(
     state: State<'_, AppState>,
     action: Option<String>,
 ) -> Result<Value, String> {
+    let _owner = if action.is_some() {
+        Some(state.recovery.worker.lock().await)
+    } else {
+        None
+    };
     let _maintenance = if matches!(action.as_deref(), Some("download" | "calibrate")) {
         Some(
             state

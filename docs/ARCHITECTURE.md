@@ -178,6 +178,39 @@ application installation available for rollback. `core/src/storage_reclaim.rs`
 removes a client's stale versions and links identical models. Neither
 application's update changes the other's pin.
 
+If the saved executable or model exists, startup selects the usual Core
+storage and legacy import roots and reads status before OCR preconnection.
+Only when both files are missing does Core watch the saved root alone.
+Home opens while `engine_search.rs` checks the old parent and its direct
+children, the default Core and app caches, and the same path or folder
+name on other fixed local drives. Guessed paths exclude network drives
+and junctions. The saved folder and **Choose folder** remain explicit choices.
+
+One background worker handles search, folder selection and repair in order.
+It checks one file at a time without writing probes, verifies sizes, SHA-256
+hashes and the runtime tree, then tries verified locations in order. It waits
+for maintenance before switching Core. Core finds partitions of the destination
+itself. The app removes temporary import sources before releasing their shared
+locks. A successful connection starts the usual idle timer and refreshes the
+subtitle languages, Windows languages and readers.
+
+Home shows **Checking files…** until the search and download estimate finish.
+Every five seconds it checks drive letters and the saved folder’s file sizes
+and modification times. A change starts a new search. If saving the location
+or calculating the size fails, Home waits for **Try again**.
+
+**Repair** uses the saved location when writable, otherwise the channel
+default. It checks the destination and download list again before installing.
+A change requires a new press. Zero-byte repairs use Core’s offline check.
+For mixed downloads the app stops Core on the first progress message for an
+unapproved component. Core does not wait for permission after that message.
+
+Reader changes, CPU mode, recognition profiles and Settings repair wait for
+the same worker. Other preferences remain editable. Recovery, Setup and
+Settings repair save the four engine fields against the latest settings and
+clear recovery together. Failure or cancellation restores the previous Core
+storage selection.
+
 Core's optional PP-OCRv5 recognizers use the same partition boundary. The
 version carries forward previously installed, still-pinned packs before reclaim,
 including packs for languages the client has never selected. Siblings share
@@ -843,10 +876,10 @@ Shared contracts have one owner before parallel decomposition begins:
   carries `acceleration` (`cpu`, `gpu` or `npu`) from Core's cached status; the
   island names the latest one beside the median.
 - Start preparation: Rust owns the request under `SessionLifecycle.control`.
-  Check & Repair, manual calibration and accelerator download reserve the same
-  lock through completion. Maintenance requires idle or failed preparation and
-  inactive capture. An admitted maintenance operation makes Start wait for the
-  lock. Maintenance rejects a contested lock with `TRANSLATION_ACTIVE`.
+  Engine maintenance reserves a separate lock so Home can still read session
+  state. Maintenance requires idle or failed preparation and inactive capture.
+  An update cannot stop the engine during maintenance. From preparation through
+  installation, the update excludes new maintenance.
   `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core

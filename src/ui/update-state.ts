@@ -1,12 +1,7 @@
 import type { PendingUpdate } from "./contracts";
 import { t } from "../i18n";
-/**
- * What the Settings screen shows about updates, and how a download's progress
- * events turn into a number.
- *
- * Kept apart from the plugin call itself so both are testable: the reducer here
- * never touches `window`, and `tauri-bridge` never decides wording.
- */
+
+/** Settings owns update wording and progress. The bridge owns transport. */
 
 export type UpdateStatus =
   | { kind: "store" }
@@ -27,7 +22,10 @@ export type UpdateStatus =
   | { kind: "interrupted"; version: string; percent: number | null; gone?: boolean }
   | { kind: "installing"; version: string }
   | { kind: "error"; step: "check"; errorKind: UpdateCheckErrorKind }
-  | { kind: "error"; step: "prepare" | "verify" | "install" | "restart" | "store" | "portable" };
+  | {
+      kind: "error";
+      step: "maintenance" | "prepare" | "verify" | "install" | "restart" | "store" | "portable";
+    };
 
 export const STORE_UPDATE = "store";
 interface PortableUpdate {
@@ -73,11 +71,7 @@ export interface DownloadProgress {
 }
 
 /**
- * A progress event from `downloadAndInstall`.
- *
- * `Started` carries the total and what an earlier try already holds, `Progress` carries one chunk's length - never a
- * running total - and `Finished` carries nothing. Treating `chunkLength` as a
- * position is the mistake this shape invites.
+ * `Started` resets the total and saved bytes. Each `Progress` adds one chunk.
  */
 export type DownloadEvent =
   | { event: "Started"; data?: { contentLength?: number | null; received?: number } }
@@ -291,11 +285,15 @@ function updateFailure(status: Extract<UpdateStatus, { kind: "error" }>): Update
         action: "check",
         actionLabel: t("Try again"),
       };
+    case "maintenance":
     case "prepare":
       return {
         ...base,
         headline: t("Update preparation failed"),
-        detail: t("Meowcal Sub couldn’t prepare for the update. Try installing again."),
+        detail:
+          status.step === "maintenance"
+            ? t("Wait for engine maintenance to finish, then try again.")
+            : t("Meowcal Sub couldn’t prepare for the update. Try installing again."),
         action: "install",
         actionLabel: t("Retry installation"),
       };

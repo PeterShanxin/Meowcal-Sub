@@ -6,6 +6,7 @@ import { resolveLanguage, sameLanguage } from "./languages";
 import { describeInstall, forSettings, packLabel } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { engineNeedsWindows } from "./store-repair";
+import { formatBytes } from "./setup-plan";
 import { packageManaged } from "./setup-failure";
 import { noticeText } from "./setup-progress";
 
@@ -35,6 +36,14 @@ export function firstSessionText(findSubtitles: boolean): string {
   return findSubtitles
     ? t("Open your video, then choose Start translation.")
     : t("Open your video, then draw a box around its subtitles.");
+}
+
+/** Finding or repairing the engine. Core must not be restarted or written to meanwhile. */
+export function recoveringEngine({ engine, busy }: UiSnapshot): boolean {
+  return (
+    Boolean(engine?.searching) ||
+    (engine?.phase === "folderMissing" && (busy === "saving" || engine.repairPercent != null))
+  );
 }
 
 export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
@@ -112,6 +121,41 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionDisabled: true,
       supportLine: t("Run dev-browser.cmd to start the page with its backend"),
       supportTone: "danger",
+    };
+  }
+
+  if (phase === "folderMissing" || snapshot.engine?.searching) {
+    const { missingDrive, repairBytes, repairPercent, recoveryError } = snapshot.engine!;
+    const repairing = repairPercent != null;
+    const checking =
+      !repairing &&
+      !recoveryError &&
+      (repairBytes == null || (snapshot.busy === "saving" && !snapshot.notice));
+    return {
+      state: repairing ? "checking" : "attention",
+      statusLabel: t("Setup needed"),
+      title: repairing
+        ? t("Repairing the engine")
+        : recoveryError
+          ? recoveryError === "ENGINE_FOLDER_SAVE"
+            ? t("Couldn’t save the folder")
+            : t("Couldn’t check the files")
+          : missingDrive
+            ? t("Connect drive {drive}:", { drive: missingDrive })
+            : t("Engine folder not found"),
+      description: "",
+      action: "repairFolder",
+      actionLabel: repairing
+        ? t("Cancel")
+        : recoveryError
+          ? t("Try again")
+          : checking || repairBytes == null
+            ? t("Checking files…")
+            : t("Repair ({size})", { size: formatBytes(repairBytes) }),
+      actionIcon: checking ? "spinner" : recoveryError ? "wrench" : "download",
+      actionDisabled: !repairing && (checking || snapshot.busy !== "idle"),
+      supportLine: "",
+      supportTone: "warning",
     };
   }
 

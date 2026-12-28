@@ -25,6 +25,11 @@ import { REGION } from "../scene.mjs";
 const MODEL_BYTES = 1_133_080_512;
 const NPU_BYTES = 112_588_240;
 
+function recovery(fields = {}) {
+  const status = () => ({ phase: "folderMissing", repairBytes: MODEL_BYTES, ...fields });
+  return homeScreen({ answers: { get_engine_status: status, refresh_engine_status: status } });
+}
+
 // Setup
 
 const setup = (c, options = {}) =>
@@ -331,6 +336,11 @@ export const screens = {
     return app.picture();
   },
   "reader-missing": homeScreen({ settings: { sourceLanguage: "ru" } }),
+  "engine-checking": recovery({ phase: "busy", searching: true, repairBytes: undefined }),
+  "engine-folder-failed": recovery({ recoveryError: "ENGINE_FOLDER_SAVE", repairBytes: undefined }),
+  "engine-drive": recovery({ missingDrive: "D" }),
+  "engine-folder": recovery(),
+  "engine-repairing": recovery({ repairPercent: 42 }),
   "needs-repair": homeScreen({
     answers: {
       feedback_preview: () => PENDING,

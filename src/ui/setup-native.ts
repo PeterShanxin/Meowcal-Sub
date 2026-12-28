@@ -74,6 +74,12 @@ export async function restoreCore(report: (label: string) => void): Promise<void
   }
 }
 
+/** Whether an engine is already installed when Setup opens. */
+export async function hasEngine(): Promise<boolean> {
+  if (window.TauriBridge.isBrowserMode()) return false;
+  return window.TauriBridge.invoke<boolean>("wizard_existing_engine");
+}
+
 /** What an install would download, or null when this Core does not say. */
 export async function loadDownloads(): Promise<CoreDownloads | null> {
   if (window.TauriBridge.isBrowserMode()) return null;

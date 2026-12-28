@@ -332,12 +332,12 @@ function answerFirst(view: SetupView, label: string, action: () => void): Templa
     <button
       class="primary-button compact"
       type="button"
-      ?disabled=${!view.settings}
+      ?disabled=${!view.settings || view.loading}
       aria-disabled=${missing ? "true" : nothing}
       aria-describedby=${missing ? "setup-missing" : nothing}
       @click=${action}
     >
-      ${label} ${icon("arrow-right")}
+      ${view.loading ? t("Checking files…") : label} ${icon("arrow-right")}
     </button>
   </div>`;
 }

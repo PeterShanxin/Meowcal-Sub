@@ -47,6 +47,7 @@ interface HomeActions {
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
+  onLocate(): void;
   onStartSaved(): void;
   onChooseFinding(event: Event): void;
   onReport(): void;
@@ -118,6 +119,11 @@ export function renderHome(
   presentation: HomePresentation,
   actions: HomeActions,
 ): TemplateResult {
+  const recovery = presentation.action === "repairFolder";
+  const percent = recovery ? snapshot.engine?.repairPercent : null;
+  const small =
+    recovery &&
+    ((snapshot.engine?.missingDrive && snapshot.engine.repairBytes != null) || percent != null);
   const selecting = snapshot.busy === "selecting";
   const busy = presentation.actionIcon === "spinner";
   const locked = snapshot.settingsRead !== "ready" || (!selecting && isSessionLocked(snapshot));
@@ -215,16 +221,30 @@ export function renderHome(
               </p>`
             : nothing
         }
-        <div class=${hasLastAreas ? "home-actions has-last-areas" : "home-actions"}>
+        <div
+          class=${hasLastAreas ? "home-actions has-last-areas" : recovery ? "home-actions home-recovery" : "home-actions"}
+        >
+          ${
+            percent != null
+              ? html`<div class="repair-meter-row">
+                  <progress
+                    aria-labelledby="home-title"
+                    max="100"
+                    value=${percent === "checking" ? nothing : percent}
+                  ></progress>
+                  ${percent === "checking" ? nothing : html`<span>${percent}%</span>`}
+                </div>`
+              : nothing
+          }
           <button
-            class="primary-button home-action"
+            class=${small ? "link-button home-action" : "primary-button home-action"}
             type="button"
             @click=${actions.onPrimary}
             aria-describedby=${actionDescription}
             aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
             ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
           >
-            ${icon(presentation.actionIcon, busy ? "spin" : "")}
+            ${small ? nothing : icon(presentation.actionIcon, busy ? "spin" : "")}
             <span>${presentation.actionLabel}</span>
             ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
           </button>
@@ -240,6 +260,18 @@ export function renderHome(
                 >
                   ${icon("area")}<span>${t("Use last areas")}</span>
                   ${savedShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
+                </button>`
+              : nothing
+          }
+          ${
+            recovery && percent == null
+              ? html`<button
+                  type="button"
+                  class="link-button"
+                  ?disabled=${snapshot.busy !== "idle" || locked}
+                  @click=${actions.onLocate}
+                >
+                  ${t("Choose folder")}
                 </button>`
               : nothing
           }

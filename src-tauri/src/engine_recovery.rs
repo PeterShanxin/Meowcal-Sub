@@ -3,6 +3,21 @@ use crate::engine_manifest::EngineManifest;
 use crate::hy_mt_runtime::HyMtInstallPaths;
 use std::path::{Path, PathBuf};
 
+#[path = "engine_folder.rs"]
+pub mod folder;
+#[path = "engine_home.rs"]
+pub mod home;
+#[path = "engine_search.rs"]
+mod search;
+
+pub(crate) fn folder_missing(config: &LocalEngineConfig) -> bool {
+    config.managed_runtime.as_ref().is_some_and(|runtime| {
+        config.managed_cache_root().is_some()
+            && !Path::new(&runtime.executable_path).is_file()
+            && !Path::new(&runtime.model_path).is_file()
+    })
+}
+
 pub fn candidate_roots(recorded: Option<&str>, default_root: &Path) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(recorded) = recorded.map(str::trim).filter(|root| !root.is_empty()) {
@@ -40,12 +55,6 @@ fn volume_exists(root: &Path) -> bool {
     }
 }
 
-pub fn cache_root_of(paths: &HyMtInstallPaths) -> Option<String> {
-    crate::engine_config::core_storage_base(&paths.root)
-        .or_else(|| paths.root.parent())
-        .map(|root| root.to_string_lossy().to_string())
-}
-
 pub fn startup_config(app: &tauri::AppHandle) -> Result<crate::config::AppConfig, String> {
     // Preserve the legacy install paths until the verified Core can import them.
     let core = crate::core_client::register(app);
@@ -57,10 +66,25 @@ pub fn startup_config(app: &tauri::AppHandle) -> Result<crate::config::AppConfig
     Ok(config)
 }
 
+fn missing_root(engine: &LocalEngineConfig) -> Option<PathBuf> {
+    engine
+        .managed_cache_root()
+        .filter(|_| folder_missing(engine))
+}
+
 fn configure_core(
     app: &tauri::AppHandle,
     config: &mut crate::config::AppConfig,
 ) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(root) = missing_root(&config.translation.local_engine) {
+        crate::core_client::configure_storage(Some(root.clone()), vec![root])?;
+        crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
+        app.state::<crate::app_state::AppState>()
+            .recovery
+            .begin(app, &config.translation.local_engine);
+        return Ok(());
+    }
     let (storage_root, legacy_roots) = storage_roots(app, config)?;
     crate::core_client::configure_storage(storage_root, legacy_roots)?;
     crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
@@ -104,17 +128,79 @@ fn storage_roots(
         .path()
         .app_cache_dir()
         .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
-    let mut legacy_roots = candidate_roots(
-        config.translation.local_engine.engine_cache_root.as_deref(),
+    Ok(install_roots(
+        &config.translation.local_engine,
         &default_root,
-    );
-    if let Some(root) = config.translation.local_engine.managed_cache_root() {
+    ))
+}
+
+pub(crate) type StorageRoots = (Option<PathBuf>, Vec<PathBuf>);
+
+fn storage_for(base: PathBuf, root: PathBuf) -> StorageRoots {
+    let legacy = root.ends_with("meowcal-sub").then_some(root);
+    (Some(base), legacy.into_iter().collect())
+}
+
+pub(crate) fn install_roots(engine: &LocalEngineConfig, default_root: &Path) -> StorageRoots {
+    let mut legacy_roots = candidate_roots(engine.engine_cache_root.as_deref(), default_root);
+    if let Some(root) = engine.managed_cache_root() {
         if !legacy_roots.contains(&root) {
             legacy_roots.insert(0, root);
         }
     }
-    let selected = install_cache_root(&config.translation.local_engine).map(PathBuf::from);
-    Ok((selected.filter(|root| root != &default_root), legacy_roots))
+    let selected = install_cache_root(engine).map(PathBuf::from);
+    (selected.filter(|root| root != default_root), legacy_roots)
+}
+
+fn partitions(current: &Path) -> impl Iterator<Item = PathBuf> {
+    let siblings = meowcal_core::storage_partitions::sibling_partitions(current);
+    std::iter::once(current.to_owned())
+        .chain(siblings.own)
+        .chain(siblings.shared)
+}
+
+/// A failed install or adoption must leave Core watching the original drive.
+pub(crate) async fn with_storage(
+    roots: StorageRoots,
+    operation: impl std::future::Future<Output = Result<(), String>>,
+) -> Result<(), String> {
+    with_storage_if(roots, |_| true, operation).await
+}
+
+pub(crate) async fn with_storage_if<T>(
+    mut roots: StorageRoots,
+    keep: impl FnOnce(&T) -> bool,
+    operation: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    async fn select((base, sources): StorageRoots) -> Result<StorageRoots, String> {
+        tokio::task::spawn_blocking(move || crate::core_client::select_storage_root(base, sources))
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    let mut leases = Vec::new();
+    roots.1.retain(|root| {
+        crate::engine_config::core_storage_base(root)
+            .is_none_or(|base| Some(base) != roots.0.as_deref())
+    });
+    for source in &roots.1 {
+        if crate::engine_config::core_storage_base(source).is_some() {
+            leases.push(
+                meowcal_core::storage::Lease::acquire(source, false, std::time::Duration::ZERO)
+                    .await?,
+            );
+        }
+    }
+    let selected = roots.0.clone();
+    let previous = select(roots).await?;
+    let result = operation.await;
+    // Remove temporary sources before releasing their read leases.
+    select(if result.as_ref().is_ok_and(keep) {
+        (selected, vec![])
+    } else {
+        previous
+    })
+    .await?;
+    result
 }
 
 fn installed_status() -> Option<crate::core_client::CoreStatus> {
@@ -129,10 +215,20 @@ fn persist_core_status(
     config: &mut crate::config::AppConfig,
     status: crate::core_client::CoreStatus,
 ) -> Result<(), String> {
+    if apply_status(&mut config.translation.local_engine, status)? {
+        // Core reports the same record at the next start, so this one can go on.
+        crate::config_save::save_or_warn(app, config, "the engine record");
+    }
+    Ok(())
+}
+
+fn apply_status(
+    engine: &mut LocalEngineConfig,
+    status: crate::core_client::CoreStatus,
+) -> Result<bool, String> {
     let runtime = status
         .managed_config
         .ok_or_else(|| "CORE_MANAGED_CONFIG_MISSING".to_string())?;
-    let engine = &mut config.translation.local_engine;
     let root = crate::engine_config::core_storage_base(&status.storage_root)
         .map(|path| path.to_string_lossy().to_string());
     let changed = engine.managed_runtime.as_ref() != Some(&runtime)
@@ -142,11 +238,7 @@ fn persist_core_status(
     engine.model = Some(status.model);
     engine.managed_runtime = Some(runtime);
     engine.engine_cache_root = root;
-    if changed {
-        // Core reports the same record at the next start, so this one can go on.
-        crate::config_save::save_or_warn(app, config, "the engine record");
-    }
-    Ok(())
+    Ok(changed)
 }
 
 pub fn backfill_cache_root(config: &mut LocalEngineConfig) -> bool {

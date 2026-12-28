@@ -170,21 +170,22 @@ test("setup shows one bar for the whole install and what each item is doing", as
     }) as typeof original;
     const setup = document.querySelector("meowcal-setup") as unknown as {
       initialize(): Promise<void>;
-      downloads: unknown;
     };
     await setup.initialize();
-    setup.downloads = {
+    (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress = (
+      line,
+    ) => listeners.get("wizard-output")?.({ payload: { line } });
+  });
+  await toDownloads(page);
+  await page.evaluate(() => {
+    (document.querySelector("meowcal-setup") as unknown as { downloads: unknown }).downloads = {
       modelBytes: 1_133_080_512,
       runtimeBundled: true,
       runtimeBytes: null,
       verified: false,
       accelerationBytes: 113_000_000,
     };
-    (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress = (
-      line,
-    ) => listeners.get("wizard-output")?.({ payload: { line } });
   });
-  await toDownloads(page);
   const items = page.getByRole("list", { name: "Downloads" }).locator("li[data-item]");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText("Included");

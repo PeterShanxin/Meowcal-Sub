@@ -56,6 +56,9 @@ pub fn main_startup_allowed() -> bool {
 pub(crate) fn main_page_load(app: &AppHandle, event: PageLoadEvent) {
     match event {
         PageLoadEvent::Started => {
+            if let Some(state) = app.try_state::<crate::app_state::AppState>() {
+                state.session_lifecycle.update.cancel();
+            }
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 let state = app.state::<crate::app_state::AppState>();

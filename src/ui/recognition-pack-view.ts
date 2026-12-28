@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { LocaleController } from "../i18n/lit-controller";
 import { getLocale, t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
-import { operationReason } from "./home-state";
+import { recoveringEngine, operationReason } from "./home-state";
 import { visibleSupportCode } from "./error-copy";
 import {
   applyPackEvent,
@@ -73,7 +73,12 @@ export class RecognitionPacks extends LitElement {
 
   protected updated(changes: Map<PropertyKey, unknown>) {
     const before = changes.get("snapshot") as UiSnapshot | undefined;
-    if (before && before.damagedPacks !== this.snapshot.damagedPacks) void this.refresh();
+    if (
+      before &&
+      (before.damagedPacks !== this.snapshot.damagedPacks ||
+        before.ocrLanguages !== this.snapshot.ocrLanguages)
+    )
+      void this.refresh();
   }
 
   private async refresh() {
@@ -211,7 +216,11 @@ export class RecognitionPacks extends LitElement {
 
   protected render() {
     const active = [...this.activity.values()].find((a) => a.kind !== "failed");
-    const disabled = Boolean(active) || this.snapshot.running || this.snapshot.busy !== "idle";
+    const disabled =
+      recoveringEngine(this.snapshot) ||
+      Boolean(active) ||
+      this.snapshot.running ||
+      this.snapshot.busy !== "idle";
     const reason =
       active?.kind === "downloading"
         ? t("Wait for the reader download to finish.")

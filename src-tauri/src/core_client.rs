@@ -21,9 +21,11 @@ mod transport;
 mod types;
 pub use recovery::{recover_inference, recover_transport, recovering, recovery_failed};
 
-use async_call::call_async;
 pub use async_call::{automatic_profile, check_repair, setup_downloads};
+use async_call::{call_async, spawn_initialized};
+pub(crate) use async_call::{cancel_install, setup_downloads_at};
 pub(crate) use async_call::{complete_with_deadline, read_language_catalog, CUE_TIMEOUT};
+pub(crate) use config::profile;
 pub use config::{
     configure_storage, is_registered, program_path, register, register_configured,
     register_headless, select_cpu_only, select_storage_root, validate_reviewed_resource,
@@ -45,7 +47,7 @@ pub(crate) const CORE_SOURCE_CANDIDATE: bool = cfg!(meowcal_core_source_candidat
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(120);
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct LaunchConfig {
     executable: PathBuf,
     profile: &'static str,
@@ -211,17 +213,13 @@ pub(crate) fn restart_owned() {
     recovery::clear_failure();
 }
 
-fn spawn_initialized(
+fn spawn_with(
+    config: LaunchConfig,
     kill_slot: &OnceLock<Mutex<Option<Arc<KillSwitch>>>>,
     deadline: Instant,
     method: &str,
     cancelled: Option<&Arc<AtomicBool>>,
 ) -> Result<Transport, String> {
-    let config = CONFIG
-        .get()
-        .and_then(|value| value.lock().ok())
-        .and_then(|value| value.clone())
-        .ok_or_else(|| "CORE_NOT_REGISTERED".to_string())?;
     let mut command = crate::windowless_command::std_command(&config.executable);
     if let Some(path) = &config.child_path {
         command.env("PATH", path);

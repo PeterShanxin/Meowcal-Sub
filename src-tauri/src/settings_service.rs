@@ -133,6 +133,17 @@ pub async fn save(
     edited_overlay_fields: Vec<HomeOverlayField>,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
+    // Take the storage owner before the save lock. Recovery saves in the same order.
+    let change_cpu = settings.translation.local_engine.cpu_only
+        != lock_or_recover(&state.config)
+            .translation
+            .local_engine
+            .cpu_only;
+    let _owner = if change_cpu {
+        Some(state.recovery.worker.lock().await)
+    } else {
+        None
+    };
     // An explicit Home language edit and Start must agree on which pair was saved.
     let _control = if preserve_languages == Some(false) {
         Some(state.session_lifecycle.control.lock().await)
@@ -187,6 +198,7 @@ pub async fn save(
     })?;
 
     crate::logging_settings::apply(updated.logging.level);
+    // An overlapping save may have changed the mode since the check above. Unchanged is free.
     crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)?;
     written.map_err(|err| {
         warn!("Failed to save settings, which stay in use for this run: {err}");

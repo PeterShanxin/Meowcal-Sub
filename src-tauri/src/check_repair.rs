@@ -72,6 +72,7 @@ async fn restore_core(app: &AppHandle, progress: core_client::Progress) -> Resul
 /// Setup needs a Core that runs before it can offer languages or install anything.
 #[tauri::command]
 pub async fn wizard_restore_core(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let _owner = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())
@@ -90,6 +91,7 @@ pub async fn check_repair(
     state: State<'_, AppState>,
     allow_download: bool,
 ) -> Result<Value, String> {
+    let _owner = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;
@@ -107,7 +109,40 @@ pub async fn check_repair(
     // alone; the reader check then starts from whatever it left installed.
     let _ = tokio::task::spawn_blocking(core_client::release_ocr_worker).await;
     let restored = restore_core(&app, progress.clone()).await?;
-    let mut report = match core_client::check_repair(require, allow_download, progress).await {
+    let check = core_client::check_repair(require, allow_download, progress);
+    let result = if state.recovery.active() {
+        let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+        let engine = config.translation.local_engine.clone();
+        let saved = engine.clone();
+        let roots =
+            tokio::task::spawn_blocking(move || engine_recovery::install_roots(&engine, &cache))
+                .await
+                .map_err(|e| e.to_string())?;
+        let healthy = |report: &Value| {
+            matches!(
+                report["translation"]["state"].as_str(),
+                Some("healthy" | "restored")
+            )
+        };
+        engine_recovery::with_storage_if(roots, healthy, async {
+            let report = check.await?;
+            if healthy(&report) {
+                engine_recovery::folder::save_status(
+                    &state,
+                    saved,
+                    core_client::status().await?,
+                    false,
+                    |cfg| crate::config_save::save_config(&app, cfg),
+                )
+                .await?;
+            }
+            Ok(report)
+        })
+        .await
+    } else {
+        check.await
+    };
+    let mut report = match result {
         Ok(report) => {
             let _ = app.emit_to("main", "repair-progress", "Repair: coreDone");
             report

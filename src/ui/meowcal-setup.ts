@@ -10,6 +10,7 @@ import {
   ensureDistinctLanguagePair,
   loadLanguageCatalog,
   reloadLanguageCatalog,
+  type LanguageChange,
 } from "./languages";
 import type { LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
@@ -31,6 +32,7 @@ import {
   type SetupStep,
 } from "./setup-plan";
 import {
+  hasEngine,
   listenForSetup,
   loadDownloads,
   loadReaders,
@@ -111,21 +113,15 @@ export class MeowcalSetup extends LitElement implements SetupView {
   }
 
   private async initialize(): Promise<void> {
-    const initialRead = this.settingsRead;
+    const read = this.settingsRead;
     try {
       await listenForSetup(this.unlisten, {
         reset: (existing) => this.reset(existing),
         line: (line) => this.applyCoreLine(line),
         packLine: (id, line) => this.applyReaderLine(`reader:${id}`, line),
       });
-      const existing =
-        !window.TauriBridge.isBrowserMode() &&
-        (await window.TauriBridge.invoke<boolean>("wizard_existing_engine"));
-      await Promise.all([
-        initialRead === this.settingsRead && this.reset(existing),
-        loadDownloads().then((downloads) => (this.downloads = downloads)),
-        loadReaders().then((readers) => (this.installedReaders = readers)),
-      ]);
+      const opened = hasEngine().then<unknown>((e) => read === this.settingsRead && this.reset(e));
+      [, this.installedReaders] = await Promise.all([opened, loadReaders()]);
     } catch (error) {
       this.unlisten.splice(0).forEach((unlisten) => unlisten());
       this.error = errorMessage(error);
@@ -161,7 +157,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       this.loadingLabel = "";
     });
     this.coreMissing = false;
-    [this.downloads, this.installedReaders] = await Promise.all([loadDownloads(), loadReaders()]);
+    this.installedReaders = await loadReaders();
   }
 
   private applyCoreLine(line: string): void {
@@ -201,18 +197,11 @@ export class MeowcalSetup extends LitElement implements SetupView {
     return [...items, ...readerItems(ready ? undefined : offer?.id, this.choices)];
   }
 
-  private pickLanguage(side: LanguageSide, value: string): void {
-    if (this.settings) this.settings = applyLanguageSelection(this.settings, side, value);
+  private pickLanguage(...change: LanguageChange): void {
+    if (this.settings) this.settings = applyLanguageSelection(this.settings, ...change);
   }
 
-  private swapLanguages(): void {
-    if (this.settings) this.settings = applyLanguageSelection(this.settings, "swap");
-  }
-
-  private async saveLanguages(): Promise<void> {
-    if (this.settings) await savePair(this.settings);
-  }
-
+  private saveLanguages = () => this.settings && savePair(this.settings);
   private async beginInstall(): Promise<void> {
     if (this.working || !this.modelTermsAccepted || !this.settings) return;
     this.items = installItems(this.plan());
@@ -242,7 +231,8 @@ export class MeowcalSetup extends LitElement implements SetupView {
       if (pending) this.markActive(pending.id);
       if (!this.engineInstalled) {
         this.overall = { phase: null, percent: this.overall.percent };
-        await window.TauriBridge.invoke("wizard_install_engine");
+        const modelIncluded = this.downloads?.modelBytes === 0;
+        await window.TauriBridge.invoke("wizard_install_engine", { modelIncluded });
         this.engineInstalled = true;
         this.rows = finishRequired(this.rows, this.items);
       }
@@ -257,7 +247,11 @@ export class MeowcalSetup extends LitElement implements SetupView {
       }
       await this.verifyReady();
     } catch (error) {
-      this.fail(await setupMessage(error));
+      if (errorMessage(error) === "ENGINE_MODEL_SOURCE_CHANGED") {
+        this.downloads = await loadDownloads();
+        this.modelTermsAccepted = this.working = false;
+        this.step = "downloads";
+      } else this.fail(await setupMessage(error));
     }
   }
 
@@ -353,9 +347,15 @@ export class MeowcalSetup extends LitElement implements SetupView {
     return true;
   }
 
-  private go(offset: number): void {
+  private async go(offset: number): Promise<void> {
     if (offset > 0 && this.askFor(".language-source")) return;
     const next = this.steps[this.steps.indexOf(this.step) + offset];
+    if (next === "downloads") {
+      this.loading = true;
+      this.downloads = await loadDownloads();
+      this.loading = false;
+      if (this.step !== "languages") return;
+    }
     if (next) this.step = next;
   }
 
@@ -380,7 +380,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       close: () => void this.close(),
       acceptModelTerms: (accepted: boolean) => (this.modelTermsAccepted = accepted),
       pickLanguage: (side: LanguageSide, value: string) => this.pickLanguage(side, value),
-      swapLanguages: () => this.swapLanguages(),
+      swapLanguages: () => this.pickLanguage("swap"),
       toggleReaders: () => (this.readersOpen = !this.readersOpen),
       selectReaders: (ids: string[], selected: boolean) => this.selectReaders(ids, selected),
     };

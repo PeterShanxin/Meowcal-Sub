@@ -6,6 +6,59 @@ use std::time::{Duration, Instant};
 use super::{idle, recovering, recovery_failed, Request, Transport, TRANSLATION};
 use serde_json::{json, Value};
 
+pub(super) fn spawn_initialized(
+    kill_slot: &OnceLock<Mutex<Option<Arc<super::KillSwitch>>>>,
+    deadline: Instant,
+    method: &str,
+    cancelled: Option<&Arc<AtomicBool>>,
+) -> Result<Transport, String> {
+    let config = launch_config()?;
+    let process = super::spawn_with(config.clone(), kill_slot, deadline, method, cancelled)?;
+    // Storage may have changed before this launch registered its kill handle.
+    if config != launch_config()? {
+        super::clear_kill(kill_slot);
+        return Err("CORE_REQUEST_CANCELLED".into());
+    }
+    Ok(process)
+}
+
+fn launch_config() -> Result<super::LaunchConfig, String> {
+    super::CONFIG
+        .get()
+        .and_then(|value| value.lock().ok())
+        .and_then(|value| value.clone())
+        .ok_or_else(|| "CORE_NOT_REGISTERED".to_string())
+}
+
+// A quote for another volume must not switch the live reader or translation workers.
+pub(crate) async fn setup_downloads_at(
+    base: Option<std::path::PathBuf>,
+) -> Result<Option<Value>, String> {
+    let mut config = launch_config()?;
+    if config.storage_root == base {
+        return setup_downloads().await;
+    }
+    tokio::task::spawn_blocking(move || {
+        config.storage_root = config.resolve_storage_root(base);
+        config.legacy_roots.clear();
+        let deadline = Instant::now() + super::HELLO_TIMEOUT;
+        let mut probe = super::spawn_with(config, &OnceLock::new(), deadline, "status", None)?;
+        let status = probe
+            .request("status", json!({}), super::HELLO_TIMEOUT, None, None)
+            .map_err(super::failure_message)?;
+        Ok(status
+            .get("downloads")
+            .filter(|value| value.is_object())
+            .cloned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+pub(crate) fn cancel_install() {
+    super::kill_current(&super::TRANSLATION_KILL);
+}
+
 pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
 
 // The OCR connection stays available while a model operation holds TRANSLATION.

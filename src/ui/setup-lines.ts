@@ -79,3 +79,11 @@ export function coreStep(line: string): CoreStep | null {
   }
   return measured(line) ?? steps.find(([pattern]) => pattern.test(line))?.[1] ?? null;
 }
+
+/** Core reports percentages only for the measured stages of offline repair. */
+export function repairStep(line: string) {
+  const stage = /^Repair: (\w+)(?: (\d{1,3})%)?$/.exec(line);
+  return (
+    stage && { name: stage[1], percent: stage[2] ? Math.min(100, Number(stage[2])) : undefined }
+  );
+}
