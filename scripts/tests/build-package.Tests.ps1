@@ -114,6 +114,11 @@ if ($global:meowcalPackageTestState.Failure -eq 'portable-startup') { throw 'Fix
 function Assert-StoreIdentity { }
 function Get-StoreMakeAppx { 'Write-FixtureMsix' }
 function Assert-StorePeArchitecture { }
+function Add-StoreRuntime($CoreDirectory, $ArchiveDirectory, $Architecture) {
+    if (-not (Test-Path -LiteralPath (Join-Path $CoreDirectory 'meowcal-core.exe') -PathType Leaf)) {
+        throw 'The packaged runtime must be staged beside Core.'
+    }
+}
 function New-StoreManifest { '<Package />' }
 function Initialize-StoreVisualAssets($Layout, $MakeAppx) {
     if (-not (Test-Path -LiteralPath (Join-Path $Layout 'AppxManifest.xml') -PathType Leaf)) {
