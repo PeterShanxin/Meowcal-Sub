@@ -20,6 +20,9 @@ pub struct InstalledEngine {
     pub executable: PathBuf,
     pub executable_size: u64,
     pub executable_sha256: String,
+    /// The engine ran from a Store package, so storage holds only the model.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub packaged_runtime: bool,
     pub model_dir: PathBuf,
     pub model: PathBuf,
     pub model_size: u64,
@@ -60,6 +63,7 @@ impl InstalledEngine {
             executable: relative_to_root(&paths.root, &paths.executable)?,
             executable_size: runtime.executable.size_bytes,
             executable_sha256: runtime.executable.sha256.clone(),
+            packaged_runtime: crate::packaged_runtime::current().is_some(),
             model_dir: relative_to_root(&paths.root, &paths.model_dir)?,
             model: relative_to_root(&paths.root, &paths.model)?,
             model_size: manifest.model.artifact.size_bytes,
@@ -187,7 +191,8 @@ pub async fn records_install(root: &Path) -> bool {
         return false;
     };
     let sized = |path: &Path, size: u64| path.metadata().is_ok_and(|file| file.len() == size);
-    sized(&paths.executable, active.executable_size) && sized(&paths.model, active.model_size)
+    (active.packaged_runtime || sized(&paths.executable, active.executable_size))
+        && sized(&paths.model, active.model_size)
 }
 
 async fn recover_interrupted_promotion(final_path: &Path) -> Result<(), String> {
@@ -281,13 +286,17 @@ async fn record_is_usable(root: &Path, record: &InstalledEngine) -> bool {
     let Ok(paths) = record.paths(root) else {
         return false;
     };
-    file_matches(
-        &paths.executable,
-        record.executable_size,
-        &record.executable_sha256,
-    )
-    .await
-        && file_matches(&paths.model, record.model_size, &record.model_sha256).await
+    let runtime_usable = if record.packaged_runtime {
+        crate::packaged_runtime::current().is_some()
+    } else {
+        file_matches(
+            &paths.executable,
+            record.executable_size,
+            &record.executable_sha256,
+        )
+        .await
+    };
+    runtime_usable && file_matches(&paths.model, record.model_size, &record.model_sha256).await
 }
 
 async fn file_matches(path: &Path, size: u64, expected_hash: &str) -> bool {

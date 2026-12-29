@@ -52,9 +52,10 @@ pub fn assets_available_offline(
     };
     let candidates = import_candidates(paths, roots, manifest, runtime);
     let sized = |path: &Path, size: u64| path.metadata().is_ok_and(|file| file.len() == size);
-    candidates
-        .iter()
-        .any(|candidate| sized(&candidate.paths.runtime_archive, runtime.archive.size_bytes))
+    (crate::packaged_runtime::current().is_some()
+        || candidates
+            .iter()
+            .any(|candidate| sized(&candidate.paths.runtime_archive, runtime.archive.size_bytes)))
         && candidates
             .iter()
             .any(|candidate| sized(&candidate.paths.model, manifest.model.artifact.size_bytes))

@@ -28,9 +28,14 @@ async fn main() {
                 std::process::exit(1);
             }
         };
+        let packaged_runtime = meowcal_core::packaged_runtime::current();
+        if let Some(Err(error)) = packaged_runtime.map(|runtime| runtime.verify()) {
+            eprintln!("Could not verify the packaged runtime: {error}");
+            std::process::exit(1);
+        }
         println!(
             "{}",
-            json!({"version":protocol::CORE_VERSION,"api":protocol::API_VERSION,"capabilities":protocol::capabilities(),"bundledRuntimeSha256":bundled_runtime})
+            json!({"version":protocol::CORE_VERSION,"api":protocol::API_VERSION,"capabilities":protocol::capabilities(),"bundledRuntimeSha256":bundled_runtime,"packagedRuntime":packaged_runtime.map(|runtime| runtime.id())})
         );
         return;
     }

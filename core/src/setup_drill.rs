@@ -27,6 +27,13 @@ pub(crate) fn manifest() -> Option<crate::engine_manifest::EngineManifest> {
     Some(serde_json::from_slice(&bytes).expect("drill manifest should parse"))
 }
 
+/// The drill's file list for a runtime folder beside Core.
+#[cfg(feature = "setup-drill")]
+pub(crate) fn packaged_runtimes() -> Option<String> {
+    let path = std::env::var_os("MEOWCAL_DRILL_PACKAGED_RUNTIMES")?;
+    Some(std::fs::read_to_string(path).expect("drill file list should be readable"))
+}
+
 /// Whether Core may start the engine on this host.
 pub(crate) const fn engine_supported() -> bool {
     cfg!(any(windows, feature = "setup-drill"))

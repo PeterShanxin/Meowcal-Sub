@@ -309,11 +309,13 @@ impl Places {
                 let has_model =
                     file_matches_blocking(&paths.model, model.size_bytes, &model.sha256);
                 check()?;
-                let has_archive = file_matches_blocking(
-                    &paths.runtime_archive,
-                    archive.size_bytes,
-                    &archive.sha256,
-                );
+                // A Store package holds the runtime, so its storage has no archive.
+                let has_archive = meowcal_core::packaged_runtime::current().is_some()
+                    || file_matches_blocking(
+                        &paths.runtime_archive,
+                        archive.size_bytes,
+                        &archive.sha256,
+                    );
                 if has_model {
                     found.model.get_or_insert(root.clone());
                 }

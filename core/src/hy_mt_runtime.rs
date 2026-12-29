@@ -184,7 +184,7 @@ fn start_owned_backend(
 
     let executable = npu_executable
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(&runtime.executable_path));
+        .unwrap_or_else(|| crate::packaged_runtime::executable_for(runtime));
     let model = PathBuf::from(&runtime.model_path);
     if !executable.is_file() {
         return Err(format!(
