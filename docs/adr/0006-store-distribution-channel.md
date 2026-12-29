@@ -43,6 +43,13 @@ their own initial setup, and default model storage may be duplicated across
 channels. Custom external data can survive package uninstall. The downloaded
 runtime remains outside the MSIX signature's coverage.
 
+Amended 2026-12-29 (#739): Smart App Control blocks an unsigned engine in Core's
+storage, so the package carries the pinned base runtime as files beside Core,
+where Microsoft's package catalog covers them. Core starts the engine there and
+keeps only the model in storage. A new engine then needs a Store update, and
+Core cannot repair the packaged files. The optional Snapdragon runtime is still
+downloaded and stays outside that coverage.
+
 ## Alternatives considered
 
 - Reuse MSI/NSIS in the Store: still requires a separate Authenticode signer.

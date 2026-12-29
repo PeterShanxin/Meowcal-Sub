@@ -117,6 +117,26 @@ The Store signs MSIX packages during publication. Downloaded runtime executables
 and GitHub installers still need their own trust assessment. A valid package
 signature does not guarantee that Defender will accept every runtime sample.
 
+### Packaged translation engine (unreleased)
+
+Smart App Control blocks unsigned programs in Core's storage (#739) and accepts
+the same files under the Store package's catalog. The package build therefore
+places the pinned llama.cpp runtime in `resources/core/runtime/<runtime id>`.
+It takes the files listed in `core/config/packaged-runtimes.v1.json` from the
+pinned archive, checks each size, SHA-256 hash and PE architecture, and asks the
+packaged Core to confirm them. The files add about 32 MB to the x64 package and
+11 MB to ARM64.
+
+This starts with the first pinned Core that reports `packagedRuntime` in
+`--version-json`. Core 0.3.9 does not, and its package carries no engine files.
+
+The list includes `libomp140.<architecture>.dll` from the pinned archive. Review
+Microsoft's redistribution terms for it before a submission. Core's embedded
+archive already contains the same file.
+
+The optional Snapdragon runtime is still downloaded to Core's storage. Where
+Windows blocks it, Core uses the packaged engine.
+
 ## Updates and data
 
 The `store` Cargo feature removes the updater and restart plugins. The Store
@@ -307,6 +327,8 @@ pending-draft safeguards.
   including GitHub/Store coexistence, uninstall/reset, and custom storage.
 - Check cold-machine WebView2 availability and a complete first-time model and
   runtime download. No model weights are bundled in the MSIX.
+- With a packaged engine, install the Store-signed package on x64 and ARM64 PCs
+  with Smart App Control on, then complete setup and translate.
 - Validate capture, Windows OCR, local inference and overlay on real hardware.
   GPU and long-duration claims require their own evidence.
 - Review HY-MT/runtime distribution terms, capture privacy disclosures, and
