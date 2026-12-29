@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Stands in for YouTube's player: same class names and nesting, original text. -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>YouTube-shaped player</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0f0f0f;
+    }
+    #movie_player {
+      position: relative;
+      width: 960px;
+      aspect-ratio: 16 / 9;
+      margin: 24px auto;
+    }
+    video {
+      width: 100%;
+    }
+    #ytp-caption-window-container {
+      position: absolute;
+      inset: auto 0 60px;
+      text-align: center;
+      color: #fff;
+      font: 24px sans-serif;
+    }
+    .caption-visual-line {
+      display: block;
+    }
+  </style>
+  <div id="movie_player">
+    <video src="/scene.webm" muted></video>
+    <div id="ytp-caption-window-container"></div>
+    <div id="clock"></div>
+    <button class="ytp-subtitles-button" aria-pressed="false">CC</button>
+  </div>
+  <script>
+    const container = document.getElementById("ytp-caption-window-container");
+    const button = document.querySelector(".ytp-subtitles-button");
+    button.onclick = () => button.setAttribute("aria-pressed", "true");
+    // YouTube rewrites the caption window for each caption, and the clock all the time.
+    window.caption = (...rows) => {
+      container.innerHTML = rows.length
+        ? `<div class="caption-window"><span class="captions-text">${rows
+            .map(
+              (row) =>
+                `<span class="caption-visual-line"><span class="ytp-caption-segment">${row}</span></span>`,
+            )
+            .join("")}</span></div>`
+        : "";
+    };
+    setInterval(
+      () => (document.getElementById("clock").textContent = String(performance.now())),
+      40,
+    );
+  </script>
+</html>

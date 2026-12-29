@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Meowcal Sub</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../icons/48.png" alt="" width="24" height="24" />
+      <h1 data-text="name"></h1>
+    </header>
+
+    <main id="blocked" hidden>
+      <h2 id="blocked-title"></h2>
+      <p id="blocked-detail"></p>
+      <a
+        id="get-program"
+        class="button"
+        href="https://meowcal.shanxin.dev/"
+        target="_blank"
+        data-text="get_program"
+        hidden
+      ></a>
+    </main>
+
+    <form id="settings" hidden>
+      <fieldset>
+        <legend data-text="group_subtitle"></legend>
+        <label>
+          <span data-text="caption"></span>
+          <select id="caption"></select>
+        </label>
+        <div id="area-row" class="row">
+          <span data-text="area"></span>
+          <button type="button" id="area" class="quiet" data-text="area_choose"></button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-text="group_translation"></legend>
+        <label>
+          <span data-text="target"></span>
+          <select id="target"></select>
+        </label>
+        <div class="segments">
+          <label
+            ><input type="radio" name="look" value="plate" /><span data-text="look_plate"></span
+          ></label>
+          <label
+            ><input type="radio" name="look" value="bilingual" /><span
+              data-text="look_bilingual"
+            ></span
+          ></label>
+          <label
+            ><input type="radio" name="look" value="outline" /><span data-text="look_outline"></span
+          ></label>
+        </div>
+      </fieldset>
+
+      <p id="problem" role="alert" hidden></p>
+      <button id="toggle"></button>
+    </form>
+
+    <footer>
+      <a href="https://meowcal.shanxin.dev/" target="_blank" data-text="desktop_link"></a>
+    </footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

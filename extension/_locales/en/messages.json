@@ -1,0 +1,152 @@
+{
+  "name": {
+    "message": "Meowcal Sub"
+  },
+  "description": {
+    "message": "Reads and translates the subtitles in web videos, on your computer."
+  },
+  "group_subtitle": {
+    "message": "Subtitle"
+  },
+  "caption": {
+    "message": "Read from"
+  },
+  "caption_page": {
+    "message": "Page subtitles"
+  },
+  "caption_picture": {
+    "message": "Text in the picture"
+  },
+  "area": {
+    "message": "Place"
+  },
+  "area_choose": {
+    "message": "Draw a box"
+  },
+  "area_hint": {
+    "message": "Draw a box around the subtitles. Esc cancels."
+  },
+  "group_translation": {
+    "message": "Translation"
+  },
+  "target": {
+    "message": "Language"
+  },
+  "look_plate": {
+    "message": "Bar"
+  },
+  "look_bilingual": {
+    "message": "Bilingual"
+  },
+  "look_outline": {
+    "message": "Outline"
+  },
+  "start": {
+    "message": "Translate"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "preparing": {
+    "message": "Preparing…"
+  },
+  "desktop_link": {
+    "message": "Subtitles outside the browser? Use the desktop app"
+  },
+  "get_program": {
+    "message": "Get Meowcal Sub"
+  },
+  "host_missing_title": {
+    "message": "Meowcal Sub is not on this computer yet"
+  },
+  "host_missing_detail": {
+    "message": "The extension needs it to read and translate. Install it, then open this again."
+  },
+  "core_missing_title": {
+    "message": "Meowcal Sub is not complete"
+  },
+  "core_missing_detail": {
+    "message": "A file is missing. Install it again, then open this again."
+  },
+  "model_missing_title": {
+    "message": "The AI model is not installed yet"
+  },
+  "model_missing_detail": {
+    "message": "Open Meowcal Sub on this computer and finish its setup, then open this again."
+  },
+  "no_video_title": {
+    "message": "No video on this page"
+  },
+  "no_video_detail": {
+    "message": "Open a page with a video and try again."
+  },
+  "picture_blocked_title": {
+    "message": "This site keeps its picture private"
+  },
+  "picture_blocked_detail": {
+    "message": "The extension can't read this video. The desktop app can read it from the screen."
+  },
+  "protected_title": {
+    "message": "This video is protected"
+  },
+  "protected_detail": {
+    "message": "Meowcal Sub does not work on encrypted videos."
+  },
+  "no_access_title": {
+    "message": "This page can't be read"
+  },
+  "no_access_detail": {
+    "message": "The browser does not let extensions read this page."
+  },
+  "engine_failed_title": {
+    "message": "Meowcal Sub did not answer"
+  },
+  "engine_failed_detail": {
+    "message": "Close the browser and try again."
+  },
+  "engine_failed": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "engine_stopped": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "invalid_message": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "engine_slow": {
+    "message": "Translation takes too long on this computer and has stopped."
+  },
+  "host_missing": {
+    "message": "Meowcal Sub is not on this computer yet. Open the extension to install it."
+  },
+  "core_missing": {
+    "message": "Meowcal Sub is not complete. Install it again."
+  },
+  "core_version": {
+    "message": "Meowcal Sub and the extension do not match. Update both."
+  },
+  "model_missing": {
+    "message": "The AI model is not installed yet. Finish the setup in Meowcal Sub."
+  },
+  "platform_unsupported": {
+    "message": "Translation needs Windows."
+  },
+  "language_unknown": {
+    "message": "Meowcal Sub can't translate into this language."
+  },
+  "moved": {
+    "message": "Translation moved to another tab."
+  },
+  "captions_gone": {
+    "message": "This video has no subtitles to read. Translation goes on when one does."
+  },
+  "page_changed": {
+    "message": "The page changed. Open Meowcal Sub again."
+  },
+  "core_version_title": {
+    "message": "Meowcal Sub and the extension do not match"
+  },
+  "core_version_detail": {
+    "message": "Update both, then open this again."
+  }
+}

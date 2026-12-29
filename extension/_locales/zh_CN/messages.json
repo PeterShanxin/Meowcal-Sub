@@ -1,0 +1,152 @@
+{
+  "name": {
+    "message": "Meowcal Sub · 妙影"
+  },
+  "description": {
+    "message": "识别并翻译网页视频里的字幕，在你的电脑上完成。"
+  },
+  "group_subtitle": {
+    "message": "字幕"
+  },
+  "caption": {
+    "message": "读取"
+  },
+  "caption_page": {
+    "message": "网页自带的字幕"
+  },
+  "caption_picture": {
+    "message": "画面里的文字"
+  },
+  "area": {
+    "message": "位置"
+  },
+  "area_choose": {
+    "message": "框选"
+  },
+  "area_hint": {
+    "message": "拖动框住字幕，按 Esc 取消"
+  },
+  "group_translation": {
+    "message": "译文"
+  },
+  "target": {
+    "message": "语言"
+  },
+  "look_plate": {
+    "message": "字幕条"
+  },
+  "look_bilingual": {
+    "message": "双语"
+  },
+  "look_outline": {
+    "message": "描边"
+  },
+  "start": {
+    "message": "开始翻译"
+  },
+  "stop": {
+    "message": "停止翻译"
+  },
+  "preparing": {
+    "message": "正在准备…"
+  },
+  "desktop_link": {
+    "message": "浏览器外的字幕，用妙影桌面版"
+  },
+  "get_program": {
+    "message": "下载妙影"
+  },
+  "host_missing_title": {
+    "message": "这台电脑还没有装妙影"
+  },
+  "host_missing_detail": {
+    "message": "插件靠它识别和翻译。装好后再点一次插件。"
+  },
+  "core_missing_title": {
+    "message": "妙影缺少文件"
+  },
+  "core_missing_detail": {
+    "message": "请重新安装，再点一次插件。"
+  },
+  "model_missing_title": {
+    "message": "还没有下载 AI 模型"
+  },
+  "model_missing_detail": {
+    "message": "在这台电脑上打开妙影，完成首次设置，再点一次插件。"
+  },
+  "no_video_title": {
+    "message": "这个页面没有视频"
+  },
+  "no_video_detail": {
+    "message": "打开有视频的网页再试。"
+  },
+  "picture_blocked_title": {
+    "message": "这个网站不让插件读取画面"
+  },
+  "picture_blocked_detail": {
+    "message": "插件读不了这个视频，桌面版可以从屏幕上识别。"
+  },
+  "protected_title": {
+    "message": "这个视频有版权保护"
+  },
+  "protected_detail": {
+    "message": "妙影不处理加密的视频。"
+  },
+  "no_access_title": {
+    "message": "读不了这个页面"
+  },
+  "no_access_detail": {
+    "message": "浏览器不允许插件读取这个页面。"
+  },
+  "engine_failed_title": {
+    "message": "妙影没有响应"
+  },
+  "engine_failed_detail": {
+    "message": "关掉浏览器再试一次。"
+  },
+  "engine_failed": {
+    "message": "翻译停了，点插件重新开始。"
+  },
+  "engine_stopped": {
+    "message": "翻译停了，点插件重新开始。"
+  },
+  "invalid_message": {
+    "message": "翻译停了，点插件重新开始。"
+  },
+  "engine_slow": {
+    "message": "这台电脑翻译太慢，已停止。"
+  },
+  "host_missing": {
+    "message": "这台电脑还没有装妙影，点插件查看怎么装。"
+  },
+  "core_missing": {
+    "message": "妙影缺少文件，请重新安装。"
+  },
+  "core_version": {
+    "message": "妙影和插件的版本对不上，请都更新。"
+  },
+  "model_missing": {
+    "message": "还没有下载 AI 模型，请在妙影里完成首次设置。"
+  },
+  "platform_unsupported": {
+    "message": "翻译只支持 Windows。"
+  },
+  "language_unknown": {
+    "message": "妙影不支持翻译成这种语言。"
+  },
+  "moved": {
+    "message": "翻译已转到另一个标签页。"
+  },
+  "captions_gone": {
+    "message": "这个视频没有能读取的字幕，有字幕时会接着翻译。"
+  },
+  "page_changed": {
+    "message": "页面变了，请再点一次插件。"
+  },
+  "core_version_title": {
+    "message": "妙影和插件的版本对不上"
+  },
+  "core_version_detail": {
+    "message": "两边都更新后，再点一次插件。"
+  }
+}
