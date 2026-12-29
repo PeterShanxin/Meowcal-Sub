@@ -80,6 +80,8 @@ try {
         foreach ($file in @('meowcal-core.exe', 'meowcal-core.json', 'LICENSE')) {
             Copy-Item -LiteralPath (Join-Path $coreDirectory $file) -Destination "$layout\resources\core\$file"
         }
+        Add-StoreRuntime -CoreDirectory "$layout\resources\core" -Architecture $Architecture `
+            -ArchiveDirectory (Join-Path $CargoTargetDir 'store-runtime')
         foreach ($file in @('LICENSE', 'LICENSE-NOTICE.md')) { Copy-Item -LiteralPath $file -Destination $layout }
         Copy-Item -LiteralPath 'licenses' -Destination "$layout\licenses" -Recurse
         $displayName = if ($Configuration -eq 'Debug') { 'Meowcal Sub - Store Dev' } else { 'Meowcal Sub' }

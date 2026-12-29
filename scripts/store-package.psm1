@@ -74,6 +74,59 @@ function New-StoreManifest {
 "@
 }
 
+function Expand-StoreRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Archive, [Parameter(Mandatory)][string]$Directory,
+        [Parameter(Mandatory)][object[]]$Files, [ValidateSet('x64', 'arm64')][string]$Architecture
+    )
+    if (Test-Path -LiteralPath $Directory) { throw 'The packaged runtime folder must not exist yet.' }
+    New-Item -ItemType Directory -Path $Directory -Force | Out-Null
+    $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
+    try {
+        foreach ($file in $Files) {
+            if ($file.name -notmatch '^[A-Za-z0-9._-]+\.(exe|dll)$') { throw "Unexpected packaged runtime file: $($file.name)" }
+            $entry = $zip.GetEntry($file.name)
+            if (-not $entry) { throw "The pinned runtime archive has no $($file.name)." }
+            $target = Join-Path $Directory $file.name
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
+            if ((Get-Item -LiteralPath $target).Length -ne $file.sizeBytes -or
+                (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash -ne $file.sha256) {
+                throw "Packaged runtime integrity check failed: $($file.name)"
+            }
+            Assert-StorePeArchitecture $target $Architecture
+        }
+    } finally { $zip.Dispose() }
+}
+
+function Get-StoreCoreVersion ([string]$CoreDirectory) {
+    $output = & (Join-Path $CoreDirectory 'meowcal-core.exe') --version-json
+    if ($LASTEXITCODE -ne 0) { throw 'Core rejected the package it runs from.' }
+    return $output | ConvertFrom-Json
+}
+
+# Smart App Control accepts the engine only inside the signed package, so the
+# package carries it as files beside Core. A pinned Core that predates this
+# would never read them, and then the package stays as it was.
+function Add-StoreRuntime {
+    param(
+        [Parameter(Mandatory)][string]$CoreDirectory, [Parameter(Mandatory)][string]$ArchiveDirectory,
+        [ValidateSet('x64', 'arm64')][string]$Architecture
+    )
+    if ('packagedRuntime' -notin (Get-StoreCoreVersion $CoreDirectory).PSObject.Properties.Name) {
+        Write-Host 'The pinned Core unpacks its engine itself; the package carries no engine files.'
+        return
+    }
+    $config = Join-Path $PSScriptRoot '../core/config'
+    $engine = Get-Content -LiteralPath (Join-Path $config 'engine-manifest.v1.json') -Raw | ConvertFrom-Json
+    $pins = Get-Content -LiteralPath (Join-Path $config 'packaged-runtimes.v1.json') -Raw | ConvertFrom-Json
+    $rustArchitecture = if ($Architecture -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+    $id = ($engine.runtimes | Where-Object architecture -eq $rustArchitecture).id
+    $archive = & (Join-Path $PSScriptRoot 'core-runtime-bundle.ps1') -Architecture $Architecture -Directory $ArchiveDirectory
+    Expand-StoreRuntime -Archive $archive.Path -Directory (Join-Path $CoreDirectory "runtime/$id") -Files $pins.$id -Architecture $Architecture
+    if ((Get-StoreCoreVersion $CoreDirectory).packagedRuntime -ne $id) { throw 'Core did not find the packaged runtime.' }
+    Write-Host "Packaged runtime: $id"
+}
+
 function Get-StoreMakeAppx {
     $sdkRoot = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -ErrorAction Stop).KitsRoot10
     $hostArchitecture = if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
@@ -145,4 +198,4 @@ function Initialize-StoreVisualAssets {
     }
 }
 
-Export-ModuleMember -Function Assert-StoreIdentity, Assert-StorePeArchitecture, New-StoreManifest, Get-StoreMakeAppx, Initialize-StoreVisualAssets
+Export-ModuleMember -Function Assert-StoreIdentity, Assert-StorePeArchitecture, New-StoreManifest, Get-StoreMakeAppx, Initialize-StoreVisualAssets, Expand-StoreRuntime, Add-StoreRuntime

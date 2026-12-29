@@ -90,7 +90,7 @@ the running translation worker. It is `null` when Core has no running worker.
 Unreleased: the status field `downloads` says what `install` would fetch, from
 the shipped manifest, so a first-run screen can list sizes before downloading:
 `modelBytes`; `runtimeBundled` and `runtimeBytes` (`null` when the runtime is
-bundled); `verified` (the installed state); and `accelerationBytes`, the
+bundled or packaged); `verified` (the installed state); and `accelerationBytes`, the
 Snapdragon runtime bytes `install` adds (`0` when already installed, `null`
 where it is skipped: no qualified NPU, or CPU-only mode). Older Cores omit it.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
@@ -449,6 +449,19 @@ verified archives and models. Both reconstruct the runtime tree. Once ready,
 Core keeps its client's newest other complete install for rollback, removes the
 rest, and links identical models in other partitions to its own. Old application
 installations are left in place.
+
+Unreleased: a Microsoft Store package can carry the base runtime unpacked in
+`runtime/<runtime id>` beside `meowcal-core.exe`, because Smart App Control
+blocks unsigned programs in Core storage. Core then starts the engine there,
+never unpacks its embedded archive, and stores only the model. The folder must
+hold exactly the files in `config/packaged-runtimes.v1.json`; otherwise setup and
+startup fail with `CORE_PROGRAM_PACKAGED`, because only Windows can repair a
+package. `--version-json` verifies the folder and reports its runtime ID as
+`packagedRuntime` (`null` without one). Without the folder nothing changes.
+
+`config/packaged-runtimes.v1.json` lists the archive members that
+`llama-server.exe` loads. Update it together with the runtime entries of the
+engine manifest; a test compares their executable hashes.
 
 Applications pin an exact version and archive digest. A new release cannot
 silently replace another application's selected version. Runtime archives use

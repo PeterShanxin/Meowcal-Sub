@@ -8,6 +8,7 @@ mod engine;
 mod files;
 mod kept_model;
 mod named_failures;
+mod packaged;
 mod process;
 mod slow_source;
 mod sources;

@@ -85,7 +85,11 @@ impl RuntimeTree {
     }
 }
 
-fn verify_tree_members(directory: &Path, expected: &mut HashMap<&Path, u64>) -> Result<(), String> {
+/// The folder must hold exactly the expected files, with no link that leaves it.
+pub(crate) fn verify_tree_members(
+    directory: &Path,
+    expected: &mut HashMap<&Path, u64>,
+) -> Result<(), String> {
     let metadata =
         std::fs::symlink_metadata(directory).map_err(|_| "CORE_RUNTIME_TREE_UNVERIFIED")?;
     if metadata.file_type().is_symlink() {

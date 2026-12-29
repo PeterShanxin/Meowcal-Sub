@@ -41,9 +41,32 @@ try {
     Assert-Throws { Assert-StorePeArchitecture $file 'x64' } 'architecture'
     [IO.File]::WriteAllBytes($file, [byte[]]@(0, 1))
     Assert-Throws { Assert-StorePeArchitecture $file 'arm64' } 'Not a PE'
+
+    # The engine folder holds exactly the pinned files of the pinned archive.
+    [IO.File]::WriteAllBytes($file, $bytes)
+    $archive = Join-Path $testRoot 'runtime.zip'
+    Compress-Archive -LiteralPath $file, $PSCommandPath -DestinationPath $archive
+    $pin = [pscustomobject]@{ name = 'fixture.exe'; sizeBytes = 256; sha256 = (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant() }
+    $expand = { param([string]$Folder, [object]$Pinned, [string]$Architecture = 'arm64')
+        Expand-StoreRuntime -Archive $archive -Directory (Join-Path $testRoot $Folder) -Files @($Pinned) -Architecture $Architecture }
+    & $expand 'runtime' $pin
+    if (@(Get-ChildItem -LiteralPath (Join-Path $testRoot 'runtime')).Name -join ',' -ne 'fixture.exe') { throw 'The package must hold the pinned engine files only.' }
+    Assert-Throws { & $expand 'runtime' $pin } 'must not exist'
+    Assert-Throws { & $expand 'x64' $pin 'x64' } 'architecture'
+    Assert-Throws { & $expand 'changed' ([pscustomobject]@{ name = 'fixture.exe'; sizeBytes = 256; sha256 = '0' * 64 }) } 'integrity check'
+    Assert-Throws { & $expand 'missing' ([pscustomobject]@{ name = 'other.dll'; sizeBytes = 256; sha256 = $pin.sha256 }) } 'has no other.dll'
+    Assert-Throws { & $expand 'outside' ([pscustomobject]@{ name = '../fixture.exe'; sizeBytes = 256; sha256 = $pin.sha256 }) } 'Unexpected'
+
+    # Every architecture's file list covers the engine program that Core starts.
+    $config = Join-Path $PSScriptRoot '../../core/config'
+    $engine = Get-Content -LiteralPath (Join-Path $config 'engine-manifest.v1.json') -Raw | ConvertFrom-Json
+    $pins = Get-Content -LiteralPath (Join-Path $config 'packaged-runtimes.v1.json') -Raw | ConvertFrom-Json
+    foreach ($runtime in $engine.runtimes) {
+        $program = $pins.($runtime.id) | Where-Object name -eq $runtime.executable.relativePath
+        if ($program.sha256 -ne $runtime.executable.sha256) { throw "No packaged runtime files for $($runtime.id)." }
+    }
 } finally {
-    Remove-Item -LiteralPath $file -Force
-    Remove-Item -LiteralPath $testRoot -Force
+    Remove-Item -LiteralPath $testRoot -Recurse -Force
 }
 Write-Host 'Store identity, manifest and PE architecture contracts passed.'
 & (Join-Path $PSScriptRoot 'store-visual-assets.Tests.ps1')

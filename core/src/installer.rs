@@ -33,7 +33,8 @@ pub(crate) async fn setup_downloads(
     paths: &HyMtInstallPaths,
     installed: bool,
 ) -> serde_json::Value {
-    let bundled = runtime_archive::BUNDLED.is_some();
+    let bundled =
+        runtime_archive::BUNDLED.is_some() || crate::packaged_runtime::current().is_some();
     let runtime_bytes = match manifest.runtime_for_current_arch() {
         Ok(runtime) if !bundled => Some(runtime.archive.size_bytes),
         _ => None,
@@ -115,9 +116,13 @@ async fn install_candidate(
 ) -> Result<(), String> {
     recover_pending_asset(&paths.runtime_dir).await?;
     recover_pending_asset(&paths.model).await?;
-    let executable_verified = crate::storage::verify_runtime(paths, manifest)
-        .await
-        .is_ok();
+    let runtime_checked = crate::storage::verify_runtime(paths, manifest).await;
+    let packaged = crate::packaged_runtime::current().is_some();
+    if packaged {
+        // Core cannot repair its package, and an unpacked copy would be blocked.
+        runtime_checked.clone()?;
+    }
+    let executable_verified = runtime_checked.is_ok();
     let model_verified = file_matches(
         &paths.model,
         manifest.model.artifact.size_bytes,
@@ -136,17 +141,19 @@ async fn install_candidate(
     )
     .await?;
 
-    fs::create_dir_all(&paths.runtime_dir)
-        .await
-        .map_err(|error| format!("ENGINE_CREATE_RUNTIME_DIR: {error}"))?;
+    if !packaged {
+        fs::create_dir_all(&paths.runtime_dir)
+            .await
+            .map_err(|error| format!("ENGINE_CREATE_RUNTIME_DIR: {error}"))?;
+        if let Some(parent) = paths.runtime_archive.parent() {
+            fs::create_dir_all(parent)
+                .await
+                .map_err(|error| format!("ENGINE_CREATE_DOWNLOAD_DIR: {error}"))?;
+        }
+    }
     fs::create_dir_all(&paths.model_dir)
         .await
         .map_err(|error| format!("ENGINE_CREATE_MODEL_DIR: {error}"))?;
-    if let Some(parent) = paths.runtime_archive.parent() {
-        fs::create_dir_all(parent)
-            .await
-            .map_err(|error| format!("ENGINE_CREATE_DOWNLOAD_DIR: {error}"))?;
-    }
 
     let candidate_runtime_dir = candidate_path(&paths.runtime_dir);
     let candidate_executable = candidate_runtime_dir.join(&runtime.executable.relative_path);
@@ -219,7 +226,9 @@ async fn install_candidate(
     }
     let promotion = promote_assets(&assets).await?;
     let final_verification = async {
-        verify_executable(&paths.executable, &runtime.executable).await?;
+        if !packaged {
+            verify_executable(&paths.executable, &runtime.executable).await?;
+        }
         // The unchanged model was verified before the sample under the same
         // exclusive lease. Only newly promoted model bytes need this check.
         if !model_verified {

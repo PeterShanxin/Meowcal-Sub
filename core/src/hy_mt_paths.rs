@@ -34,10 +34,11 @@ impl HyMtInstallPaths {
     }
 
     pub fn is_complete(&self, manifest: &EngineManifest, runtime: &RuntimeSpec) -> bool {
-        self.executable
-            .metadata()
-            .map(|metadata| metadata.len() == runtime.executable.size_bytes)
-            .unwrap_or(false)
+        (crate::packaged_runtime::current().is_some()
+            || self
+                .executable
+                .metadata()
+                .is_ok_and(|metadata| metadata.len() == runtime.executable.size_bytes))
             && self
                 .model
                 .metadata()

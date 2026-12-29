@@ -181,6 +181,7 @@ async fn installed_record(
             &root.join("runtime").join(version).join("server.exe"),
         )
         .unwrap(),
+        packaged_runtime: false,
         model_dir,
         model: model_path,
         model_size: model.len() as u64,

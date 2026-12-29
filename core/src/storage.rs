@@ -1,11 +1,13 @@
 #[path = "storage_runtime.rs"]
 mod runtime_tree;
 
+pub(crate) use self::runtime_tree::verify_tree_members;
 use self::runtime_tree::RuntimeTree;
 use crate::engine_artifact_io::file_matches;
 use crate::engine_import_sources::{import_candidates, link_candidate, promote_import};
 use crate::engine_manifest::EngineManifest;
 use crate::hy_mt_runtime::HyMtInstallPaths;
+use crate::packaged_runtime::{self, PackagedRuntime};
 use crate::protocol::CORE_VERSION;
 use crate::storage_partitions::CLIENTS;
 use fs2::FileExt;
@@ -157,10 +159,20 @@ pub async fn verify_runtime(
     verify_contents(inspect_runtime(paths, manifest).await?).await
 }
 
+/// Where the engine's files are, with their names and sizes already checked.
+enum InspectedRuntime {
+    Unpacked(RuntimeTree),
+    Packaged(&'static PackagedRuntime),
+}
+
 async fn inspect_runtime(
     paths: &HyMtInstallPaths,
     manifest: &EngineManifest,
-) -> Result<RuntimeTree, String> {
+) -> Result<InspectedRuntime, String> {
+    if let Some(packaged) = packaged_runtime::current() {
+        packaged.check_members()?;
+        return Ok(InspectedRuntime::Packaged(packaged));
+    }
     let runtime = manifest
         .runtime_for_current_arch()
         .map_err(|error| error.to_string())?;
@@ -185,12 +197,16 @@ async fn inspect_runtime(
     tokio::task::spawn_blocking(move || RuntimeTree::inspect(&archive, &directory))
         .await
         .map_err(|error| format!("CORE_VERIFY_TASK: {error}"))?
+        .map(InspectedRuntime::Unpacked)
 }
 
-async fn verify_contents(tree: RuntimeTree) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || tree.verify())
-        .await
-        .map_err(|error| format!("CORE_VERIFY_TASK: {error}"))?
+async fn verify_contents(runtime: InspectedRuntime) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || match runtime {
+        InspectedRuntime::Unpacked(tree) => tree.verify(),
+        InspectedRuntime::Packaged(packaged) => packaged.verify(),
+    })
+    .await
+    .map_err(|error| format!("CORE_VERIFY_TASK: {error}"))?
 }
 
 /// Import only authenticated archives and models. DLL directories are never adopted.
@@ -221,6 +237,8 @@ pub async fn import_legacy(
             .await
             .map_err(|error| format!("CORE_IMPORT_TASK: {error}"))?
     };
+    // A Store package already holds the runtime, so only the model is imported.
+    let packaged = packaged_runtime::current().is_some();
     let mut archive = None;
     let mut model = None;
     // Another Core's reclaim removes a partition only under its exclusive
@@ -237,7 +255,8 @@ pub async fn import_legacy(
             None
         };
         let selected = (archive.is_some(), model.is_some());
-        if archive.is_none()
+        if !packaged
+            && archive.is_none()
             && file_matches(
                 &candidate.paths.runtime_archive,
                 runtime.archive.size_bytes,
@@ -263,11 +282,11 @@ pub async fn import_legacy(
         if (archive.is_some(), model.is_some()) != selected {
             source_leases.extend(lease);
         }
-        if archive.is_some() && model.is_some() {
+        if (packaged || archive.is_some()) && model.is_some() {
             break;
         }
     }
-    if require_complete && (archive.is_none() || model.is_none()) {
+    if require_complete && ((!packaged && archive.is_none()) || model.is_none()) {
         return Err("CORE_ASSETS_UNVERIFIED: verified local archive and model are required; run install or repair".into());
     }
     let imports = [

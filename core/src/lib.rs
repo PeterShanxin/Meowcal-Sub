@@ -18,6 +18,7 @@ pub mod ocr;
 #[cfg(feature = "ppocr")]
 mod ocr_packs;
 pub mod ocr_service;
+pub mod packaged_runtime;
 pub mod process_lifetime;
 pub mod process_ownership;
 pub mod protocol;

@@ -89,6 +89,13 @@ try {
                 @{path=$_.Path;runtimeDlls=@($_.Modules | Where-Object {$_.ModuleName -like 'vcruntime*'} | Select-Object ModuleName,FileName)}
             })
             $modules | ConvertTo-Json -Depth 6 | Set-Content "$output/inference-runtime-modules.json"
+            $packagedRuntime = Join-Path $script:package.InstallLocation 'resources\core\runtime'
+            if (Test-Path -LiteralPath $packagedRuntime) {
+                $outside = @($modules | Where-Object { -not "$($_.path)".StartsWith($packagedRuntime + '\', [StringComparison]::OrdinalIgnoreCase) })
+                if (-not $modules.Count -or $outside.Count -or (Test-Path (Join-Path $physicalCore '*\*\*\*\runtime\*'))) {
+                    throw 'The engine did not run from the package alone.'
+                }
+            }
             @{modelHash=$model.Hash;sample=$sample;runtime=$runtime}
         }
     } catch { $_.Exception.Message | Set-Content "$output/cold-start-error.txt" }

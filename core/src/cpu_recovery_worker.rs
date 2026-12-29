@@ -32,7 +32,7 @@ impl RecoveryWorker {
             &port.to_string(),
             Schedule::CpuRecovery,
         );
-        let child = spawn_owned(std::path::Path::new(&runtime.executable_path), args)?;
+        let child = spawn_owned(&crate::packaged_runtime::executable_for(runtime), args)?;
         info!(
             pid = child.id(),
             "Started single-thread CPU timeout recovery"

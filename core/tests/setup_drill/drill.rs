@@ -42,6 +42,8 @@ pub struct Drill {
     model: Arc<Vec<u8>>,
     pub server: Server,
     manifest: Value,
+    /// Set when Core runs from a package that carries its engine.
+    package: Option<PathBuf>,
 }
 
 impl Drill {
@@ -93,6 +95,7 @@ impl Drill {
             model,
             server,
             manifest,
+            package: None,
         }
     }
 
@@ -153,7 +156,44 @@ impl Drill {
     pub fn core(&self) -> Core {
         let manifest = self.folder.join("manifest.json");
         std::fs::write(&manifest, self.manifest.to_string()).unwrap();
-        Core::start(&manifest, &self.folder.join("engine-mode"), &self.storage())
+        let mut command = match &self.package {
+            Some(package) => {
+                let mut command = Command::new(package.join("meowcal-core.exe"));
+                command.env(
+                    "MEOWCAL_DRILL_PACKAGED_RUNTIMES",
+                    package.join("files.json"),
+                );
+                command
+            }
+            None => Command::new(env!("CARGO_BIN_EXE_meowcal-core")),
+        };
+        command
+            .env("MEOWCAL_DRILL_MANIFEST", manifest)
+            .env("MEOWCAL_DRILL_ENGINE", self.folder.join("engine-mode"));
+        Core::start(command, &self.storage())
+    }
+
+    /// Runs Core from a package folder that carries the engine, and returns
+    /// the packaged engine's path.
+    pub fn package_engine(&mut self) -> PathBuf {
+        let package = self.folder.join("package");
+        let engine = package
+            .join("runtime")
+            .join("drill")
+            .join("llama-server.exe");
+        std::fs::create_dir_all(engine.parent().unwrap()).unwrap();
+        // A copy keeps the executable bit on the development hosts that need it.
+        std::fs::copy(env!("CARGO_BIN_EXE_setup-drill-engine"), &engine).unwrap();
+        std::fs::copy(
+            env!("CARGO_BIN_EXE_meowcal-core"),
+            package.join("meowcal-core.exe"),
+        )
+        .unwrap();
+        let files = json!({"drill": [{"name": "llama-server.exe",
+            "sizeBytes": ENGINE.len(), "sha256": sha256(&ENGINE)}]});
+        self.put(&package.join("files.json"), files.to_string().as_bytes());
+        self.package = Some(package);
+        engine
     }
 
     pub fn install(&self) -> Outcome {
@@ -220,14 +260,11 @@ pub struct Core {
 }
 
 impl Core {
-    fn start(manifest: &Path, engine_mode: &Path, storage: &Path) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_meowcal-core"));
+    fn start(mut command: Command, storage: &Path) -> Self {
         for proxy in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
             command.env_remove(proxy).env_remove(proxy.to_lowercase());
         }
         let mut child = command
-            .env("MEOWCAL_DRILL_MANIFEST", manifest)
-            .env("MEOWCAL_DRILL_ENGINE", engine_mode)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -277,6 +314,12 @@ impl Core {
     pub fn install_until(&mut self, stop: impl Fn(&str) -> bool) -> Outcome {
         self.send("install", json!({}));
         self.follow(stop)
+    }
+
+    /// Starts the installed engine, as when the app begins a session.
+    pub fn ready(&mut self) -> Outcome {
+        self.send("ready", json!({}));
+        self.follow(|_| false)
     }
 
     /// Follows a setup that `install_until` left running.
