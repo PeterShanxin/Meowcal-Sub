@@ -41,6 +41,11 @@
     border-radius: 10px;
   }
 
+  & .language-panel [data-active] {
+    background: var(--accent-soft);
+    outline: none;
+  }
+
   & .language-panel [aria-selected="true"] {
     color: var(--accent);
     font-weight: 600;

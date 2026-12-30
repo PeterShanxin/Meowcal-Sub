@@ -29,14 +29,25 @@
     gap: 20px 40px;
     min-inline-size: 0;
     margin: 0;
-    padding: 0 4px;
+    padding: 0;
     border: 0;
   }
 
+  /* Both halves share their rows, so the names stand level. */
   & .style-column {
     display: grid;
-    align-content: start;
-    gap: 14px;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: start;
+    row-gap: 14px;
+  }
+
+  & .slider-control {
+    min-height: 30px;
+  }
+
+  & .segmented button {
+    height: 26px;
   }
 
   & .list-row {
