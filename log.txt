@@ -1,0 +1,367 @@
+
+Running 138 tests using 4 workers, shard 1 of 4
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (src/ui/settings-defaults.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (frontend-tests/subtitle-catalog.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/i18n/index.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/auto-area-limit.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/theme.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/languages.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/i18n/overlay-messages.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/scripts/island-motion.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (src/ui/settings-defaults.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (frontend-tests/subtitle-catalog.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/theme.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/auto-area-limit.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/ui/languages.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/i18n/index.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/scripts/island-motion.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/i18n/overlay-messages.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+4:48:52 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+4:48:53 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+  ok   4 [desktop] › frontend-tests\browser\audit-preview.spec.mjs:34:1 › the preview explains where to select a subtitle area (7.2s)
+  ok   1 [desktop] › frontend-tests\browser\automatic-profile.spec.mjs:69:1 › the current download message follows the app language without another update (8.2s)
+  ok   3 [desktop] › frontend-tests\browser\audit-preview.spec.mjs:17:1 › the audit preview keeps app language across a stale settings save and reload (8.9s)
+  ok   2 [desktop] › frontend-tests\browser\automatic-profile.spec.mjs:87:1 › Engine replaces the measured speed with a persistent download failure and opens repair (9.6s)
+  ok   5 [desktop] › frontend-tests\browser\automatic-profile.spec.mjs:110:1 › a saved GPU choice never overrides the reported CPU or fills in a missing processor (3.1s)
+  ok   8 [desktop] › frontend-tests\browser\band-gate.spec.mjs:10:3 › rapid-dialogue-30s plays without negative controls (1.4s)
+  ok   6 [desktop] › frontend-tests\browser\automatic-profile.spec.mjs:142:3 › first-start download failure preserves the repair action (4.1s)
+  ok   7 [desktop] › frontend-tests\browser\automatic-profile.spec.mjs:142:3 › first-start download failure preserves the Start error (3.9s)
+  ok  10 [desktop] › frontend-tests\browser\band-gate.spec.mjs:10:3 › paused-near-match-30s plays without negative controls (1.8s)
+  ok   9 [desktop] › frontend-tests\browser\band-gate.spec.mjs:10:3 › single-character-12s plays without negative controls (2.3s)
+  ok  13 [desktop] › frontend-tests\browser\check-repair.spec.mjs:97:1 › a skipped acceleration offer stays installable in Repair and retries without reinstalling other files (3.1s)
+  ok  12 [desktop] › frontend-tests\browser\check-repair.spec.mjs:40:1 › repair shows measured file progress, clears it during a trial, and reports elapsed time (3.6s)
+  ok  11 [desktop] › frontend-tests\browser\check-repair.spec.mjs:3:1 › repair checks locally, offers only needed downloads and retries a failed transfer (4.1s)
+  ok  17 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:159:3 › controls on Home stand out in classic (1.8s)
+  ok  15 [desktop] › frontend-tests\browser\check-repair.spec.mjs:227:1 › a failed repair says the next step and hands the problem to feedback (3.7s)
+  ok  18 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:165:3 › controls on Subtitle style stand out in classic (1.6s)
+  ok  19 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:159:3 › controls on Home stand out in sketch (1.4s)
+  ok  20 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:165:3 › controls on Subtitle style stand out in sketch (1.7s)
+  ok  21 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:159:3 › controls on Home stand out in minimal (1.7s)
+  ok  22 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:165:3 › controls on Subtitle style stand out in minimal (1.8s)
+  x   14 [desktop] › frontend-tests\browser\check-repair.spec.mjs:177:1 › installing a recognition language in Repair updates the language list used by Home (8.8s)
+  x   16 [desktop] › frontend-tests\browser\check-repair.spec.mjs:289:1 › one press on Home repairs an engine whose program is damaged (6.6s)
+  ok  24 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:197:1 › controls in the feedback dialog stand out in every theme (1.3s)
+  ok  23 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:173:1 › controls in the settings sections stand out in every theme (3.2s)
+  ok  25 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:64:3 › Recalibrate explains the running session (1.3s)
+  ok  26 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:64:3 › Download acceleration (1 MiB) explains the running session (1.5s)
+  ok  27 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:64:3 › Check & Repair explains the running session (1.4s)
+  ok  28 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:64:3 › Install explains the running session (1.6s)
+  ok  29 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:64:3 › Remove explains the running session (1.7s)
+  ok  31 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:79:1 › the engine state explains why Test waits (2.5s)
+  ok  30 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:207:1 › controls in setup stand out in every theme (3.0s)
+  ok  32 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:84:1 › a pack download explains the other disabled pack (3.8s)
+  ok  34 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:103:1 › removal keeps progress in its own row and explains both buttons once (3.1s)
+  ok  35 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:114:1 › the area limit explains how to enable it (3.9s)
+  ok  37 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:134:3 › source explains the language lock (2.0s)
+  ok  33 [desktop] › frontend-tests\browser\control-contrast.spec.mjs:213:1 › controls on the island stand out in every theme (4.2s)
+  ok  36 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:123:1 › alerts about moved subtitles step aside for automatic finding (3.5s)
+  ok  38 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:134:3 › target explains the language lock (2.4s)
+  ok  41 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:141:3 › .home-last-action explains calibration (2.9s)
+  ok  40 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:141:3 › .home-action explains calibration (2.9s)
+  ok  39 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:134:3 › swap explains the language lock (3.0s)
+  ok  42 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:147:1 › the reader offer explains a pending download (3.0s)
+  ok  43 [desktop] › frontend-tests\browser\disabled-reasons.spec.mjs:166:1 › a running download still explains the engine page after a page change (2.8s)
+  ok  44 [desktop] › frontend-tests\browser\display-notice.spec.mjs:4:1 › Home explains a screen change in Chinese and waits for a new selection (3.1s)
+  ok  45 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:7:5 › Moved engine on Home, en in midnight (4.5s)
+  ok  46 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:7:5 › Moved engine on Home, zh-CN in midnight (3.3s)
+  ok  47 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:7:5 › Moved engine on Home, en in porcelain (3.3s)
+  ok  48 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:7:5 › Moved engine on Home, zh-CN in porcelain (3.0s)
+  ok  49 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:118:1 › reopening Setup counts a model checked since the last visit (2.2s)
+  ok  51 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:59:1 › Home opens without a tour before the first translation (2.1s)
+  ok  53 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:88:1 › an app closed while it still translates shows both tours at the next start (3.3s)
+  ok  52 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:65:1 › after a translated session the two tours follow each other, once (4.5s)
+  ok  54 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:101:1 › an app closed before it returned to Home shows both tours at the next start (3.0s)
+  ok  56 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:134:1 › the finding tour opened from Home does not come back after a translation (2.2s)
+  ok  57 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:145:1 › someone who saw both tours in an earlier version sees neither again (2.1s)
+  ok  58 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:154:1 › trying automatic finding explains it on Home and can turn it on there (1.9s)
+  ok  55 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:116:1 › an app closed between the two tours shows only the second at the next start (4.8s)
+  ok  59 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:167:1 › skipping the finding tour goes on to its setting (2.4s)
+  ok  60 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:176:1 › closing the finding tour with Escape stays on Home (2.0s)
+  ok  61 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:186:3 › the sketch menu explains automatic finding the first time and turns it on (2.7s)
+  ok  62 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:186:3 › the minimal menu explains automatic finding the first time and turns it on (2.5s)
+  ok  63 [desktop] › frontend-tests\browser\feature-tour.spec.mjs:211:1 › skipping the introduction keeps what was picked in the menu (2.1s)
+  ok  64 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:75:1 › a report from before a restart is posted, and its issue can be opened (2.1s)
+  ok  65 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:86:3 › a waiting report can be cancelled from its message at 1080px (2.4s)
+  ok  66 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:86:3 › a waiting report can be cancelled from its message at 380px (2.1s)
+  ok  67 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:105:1 › My feedback lists a waiting report and can cancel it (2.8s)
+  ok  68 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:122:1 › a cancelled report that had already arrived still shows its issue (1.8s)
+  ok  70 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:154:1 › a rejected report ends without another automatic try (1.9s)
+  ok  71 [desktop] › frontend-tests\browser\feedback.spec.ts:319:3 › held Ctrl+Enter needs a fresh confirmation in en (2.4s)
+  ok  69 [desktop] › frontend-tests\browser\feedback-resume.spec.ts:133:1 › after the last try the reporter can try again or clear the report (4.3s)
+  ok  72 [desktop] › frontend-tests\browser\feedback.spec.ts:319:3 › held Ctrl+Enter needs a fresh confirmation in zh-CN (2.4s)
+  ok  73 [desktop] › frontend-tests\browser\feedback.spec.ts:346:1 › repeated review actions and edits need a fresh confirmation (3.9s)
+  x   50 [desktop] › frontend-tests\browser\engine-folder.spec.mjs:153:1 › checking a disconnected drive leaves Choose folder available and protects Core settings (11.0s)
+  ok  75 [desktop] › frontend-tests\browser\feedback.spec.ts:401:1 › a GitHub link failure does not discard a confirmed issue (4.6s)
+  ok  74 [desktop] › frontend-tests\browser\feedback.spec.ts:377:1 › successful feedback appears in history after reopening the dialog (5.9s)
+  ok  76 [desktop] › frontend-tests\browser\feedback.spec.ts:415:1 › a history storage error leaves the posted issue receipt available (3.9s)
+  ok  78 [desktop] › frontend-tests\browser\feedback.spec.ts:449:3 › feedback history fits at 380px and returns focus on Escape (3.9s)
+  ok  79 [desktop] › frontend-tests\browser\feedback.spec.ts:503:1 › task list items preview as checkboxes without bullets (2.7s)
+  ok  77 [desktop] › frontend-tests\browser\feedback.spec.ts:449:3 › feedback history fits at 1080px and returns focus on Escape (4.6s)
+  ok  82 [desktop] › frontend-tests\browser\feedback.spec.ts:617:1 › removed inline images stay local and remaining references are renumbered (5.8s)
+  ok  84 [desktop] › frontend-tests\browser\feedback.spec.ts:643:1 › body HTML is inert and preview links open via the external opener (1.8s)
+  ok  83 [desktop] › frontend-tests\browser\feedback.spec.ts:427:1 › opens and copies an issue, then removes only its local record (4.0s)
+  ok  86 [desktop] › frontend-tests\browser\feedback.spec.ts:687:1 › a capture error starts a fresh draft after an invalid body (3.1s)
+  ok  85 [desktop] › frontend-tests\browser\feedback.spec.ts:662:1 › size, count and reference limits keep the draft editable (4.0s)
+  ok  87 [desktop] › frontend-tests\browser\feedback.spec.ts:715:1 › removing a repeated image preserves its other references and code examples (2.2s)
+  ok  89 [desktop] › frontend-tests\browser\feedback.spec.ts:763:1 › public attachment total includes every file (2.2s)
+  ok  88 [desktop] › frontend-tests\browser\feedback.spec.ts:731:1 › keyboard formatting preserves selected words, and editing after a failed post starts a new request (5.2s)
+  ok  81 [desktop] › frontend-tests\browser\feedback.spec.ts:519:3 › narrow composer previews inline images and attachment visibility through to a receipt (17.5s)
+  ok  90 [desktop] › frontend-tests\browser\feedback.spec.ts:776:1 › sharing an attached image strips PNG metadata and encrypting preserves the original (2.8s)
+  ok  80 [desktop] › frontend-tests\browser\feedback.spec.ts:519:3 › wide composer previews inline images and attachment visibility through to a receipt (19.9s)
+  ok  91 [desktop] › frontend-tests\browser\feedback.spec.ts:839:3 › receiver limit counts the complete expanded issue for ASCII filenames (4.4s)
+  ok  92 [desktop] › frontend-tests\browser\feedback.spec.ts:839:3 › receiver limit counts the complete expanded issue for Chinese filenames (5.0s)
+  ok  93 [desktop] › frontend-tests\browser\feedback.spec.ts:839:3 › receiver limit counts the complete expanded issue for parentheses and spaces filenames (5.1s)
+  ok  94 [desktop] › frontend-tests\browser\feedback.spec.ts:887:3 › receiver FEEDBACK_DRAFT_CHANGED uses a fresh request ID on the next try (4.6s)
+  ok  95 [desktop] › frontend-tests\browser\feedback.spec.ts:887:3 › receiver FEEDBACK_DRAFT_EXPIRED uses a fresh request ID on the next try (4.0s)
+  ok  96 [desktop] › frontend-tests\browser\feedback.spec.ts:903:1 › receiver body rejection explains how to shorten the draft (3.9s)
+  ok  97 [desktop] › frontend-tests\browser\feedback.spec.ts:914:1 › a short interruption ends in a receipt without an error (4.3s)
+  ok  99 [desktop] › frontend-tests\browser\feedback.spec.ts:961:1 › feedback that was not confirmed is gone once the form closes (4.5s)
+  ok  98 [desktop] › frontend-tests\browser\feedback.spec.ts:932:1 › an unconfirmed post keeps its report when the draft changes and changes back (6.3s)
+  ok 100 [desktop] › frontend-tests\browser\feedback.spec.ts:981:1 › a confirmed report goes on after its form closed and creates one issue (7.1s)
+  ok 101 [desktop] › frontend-tests\browser\feedback.spec.ts:1036:3 › background posting ends with: Your feedback could not be posted. (5.9s)
+  ok 103 [desktop] › frontend-tests\browser\feedback.spec.ts:1056:1 › a dismissed failure clears its report (5.4s)
+  ok 102 [desktop] › frontend-tests\browser\feedback.spec.ts:1036:3 › background posting ends with: Could not confirm whether your feedback was posted. (6.0s)
+  ok 104 [desktop] › frontend-tests\browser\feedback.spec.ts:1079:1 › a report is withdrawn when its reporter goes back to the form (4.8s)
+  ok 107 [desktop] › frontend-tests\browser\feedback.spec.ts:1127:1 › Escape leaves a post in the background (3.5s)
+  ok 105 [desktop] › frontend-tests\browser\feedback.spec.ts:1092:1 › My feedback can cancel a report whose form was closed (6.6s)
+  ok 106 [desktop] › frontend-tests\browser\feedback.spec.ts:1108:1 › adding the same file again keeps the same report (5.1s)
+  ok 108 [desktop] › frontend-tests\browser\feedback.spec.ts:1150:3 › background posting fits in Chinese at 1080px (4.5s)
+  ok 110 [desktop] › frontend-tests\browser\feedback.spec.ts:1182:1 › receiver mentions match in URLs, titles, filenames and code (2.8s)
+  ok 111 [desktop] › frontend-tests\browser\feedback.spec.ts:1202:1 › files dropped or pasted while another file is processing are all kept in order (3.0s)
+  ok 109 [desktop] › frontend-tests\browser\feedback.spec.ts:1150:3 › background posting fits in Chinese at 380px (5.7s)
+  ok 112 [desktop] › frontend-tests\browser\feedback.spec.ts:1240:1 › zero encrypted items omit the private line in preview and confirmation (3.4s)
+  ok 114 [desktop] › frontend-tests\browser\feedback.spec.ts:1268:1 › toolbar uses stroke icons and exposes its supported keyboard shortcuts (3.1s)
+  ok 115 [desktop] › frontend-tests\browser\feedback.spec.ts:1286:1 › main window cancels file drops outside the composer and preserves text drag defaults (2.4s)
+  ok 113 [desktop] › frontend-tests\browser\feedback.spec.ts:1248:1 › posted attachment rows retain visibility without editing controls (5.4s)
+  ok 119 [desktop] › frontend-tests\browser\i18n.spec.ts:55:1 › an unsaved language remains explicit and can be retried (2.4s)
+  ok 117 [desktop] › frontend-tests\browser\feedback.spec.ts:1379:3 › Chinese interface › the runtime record is listed in Chinese (3.7s)
+  ok 118 [desktop] › frontend-tests\browser\i18n.spec.ts:33:1 › language changes immediately, saves, survives reload, and leaves the subtitle pair unchanged (4.6s)
+  ok 121 [desktop] › frontend-tests\browser\i18n.spec.ts:81:1 › setup failures and in-flight progress relocalize, while sample text stays untouched (2.0s)
+  ok 120 [desktop] › frontend-tests\browser\i18n.spec.ts:71:3 › Chinese system language › detects system language and honors an English override (2.5s)
+  ok 116 [desktop] › frontend-tests\browser\feedback.spec.ts:1323:1 › the runtime record is shown in plain words, sent by default and left out when cleared (8.3s)
+  ok 124 [desktop] › frontend-tests\browser\i18n.spec.ts:160:1 › Setup shows the failed mirror in either language (2.0s)
+  ok 122 [desktop] › frontend-tests\browser\i18n.spec.ts:139:3 › en screens fit the minimum window without horizontal clipping (3.2s)
+  ok 123 [desktop] › frontend-tests\browser\i18n.spec.ts:139:3 › zh-CN screens fit the minimum window without horizontal clipping (3.0s)
+  ok 128 [desktop] › frontend-tests\browser\island-farewell.spec.mjs:96:1 › reduced motion folds the island without a goodbye (882ms)
+  ok 129 [desktop] › frontend-tests\browser\island-farewell.spec.mjs:104:1 › Exit to Home after a failure skips the goodbye and asks for Home (988ms)
+  ok 127 [desktop] › frontend-tests\browser\island-farewell.spec.mjs:76:1 › the goodbye is placed for its own width beside a capture at the screen edge (2.7s)
+  ok 126 [desktop] › frontend-tests\browser\island-farewell.spec.mjs:51:1 › a session that opens during the goodbye gets its controls back (3.6s)
+  ok 125 [desktop] › frontend-tests\browser\island-farewell.spec.mjs:34:1 › exit says goodbye in place, rolls into a ball, and hides before native does (5.0s)
+  ok 133 [desktop] › frontend-tests\browser\island-glide.spec.mjs:103:1 › Minimal's languages keep their own ground through the change of a language (1.6s)
+  ok 130 [desktop] › frontend-tests\browser\island-glide.spec.mjs:38:1 › both ends of the island stay whole while the latency makes room for itself (3.3s)
+  ok 134 [desktop] › frontend-tests\browser\island-languages.spec.mjs:13:1 › language controls work immediately after the native session starts, before any line (950ms)
+  ok 132 [desktop] › frontend-tests\browser\island-glide.spec.mjs:94:1 › with reduced motion the island takes its new width at once (3.4s)
+  ok 131 [desktop] › frontend-tests\browser\island-glide.spec.mjs:64:1 › the island narrows smoothly after a language is chosen (4.6s)
+  ok 136 [desktop] › frontend-tests\browser\island-languages.spec.mjs:71:1 › the picker lists a language without its reader and offers no install (1.8s)
+  ok 138 [desktop] › frontend-tests\browser\island-languages.spec.mjs:126:1 › changes the language pair from the top island before finding subtitles (1.1s)
+  ok 135 [desktop] › frontend-tests\browser\island-languages.spec.mjs:35:1 › a language name width morphs instead of snapping, unless reduced motion is enabled (3.0s)
+  ok 137 [desktop] › frontend-tests\browser\island-languages.spec.mjs:82:1 › both sides apply immediately, swap on collision, and reset the plate and median (4.6s)
+
+
+  1) [desktop] › frontend-tests\browser\check-repair.spec.mjs:177:1 › installing a recognition language in Repair updates the language list used by Home 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('dialog', { name: 'Check & Repair' })
+    Timeout: 5000ms
+    - Expected substring  -  1
+    + Received string     + 53
+
+    - Check complete.
+    +
+    +       Check & Repair
+    +       
+    +         
+    +         
+    +                 
+    +                   
+    +                       Local translation
+    +                       
+    +                         
+    +                           Ready
+    +                           
+    +                         
+    +                         
+    +                       
+    +                     
+    +                       Text recognition
+    +                       
+    +                         
+    +                           Recognition language needed
+    +                           
+    +                         
+    +                         
+    +                       
+    +                     
+    +                       Hardware acceleration
+    +                       
+    +                         
+    +                           Ready
+    +                           
+    +                         
+    +                         
+    +                       
+    +                     
+    +                   
+    +                 
+    +         readerUnavailable
+    +         
+    +       
+    +       
+    +         
+    +           
+    +           
+    +           
+    +           
+    +           Install recognition language
+    +           
+    +           
+    +             Close
+    +           
+    +         
+    +       
+    +     
+
+    Call log:
+      - Expect "toContainText" getByRole('dialog', { name: 'Check & Repair' }) with timeout 5000ms
+      - waiting for getByRole('dialog', { name: 'Check & Repair' })
+        13 × locator resolved to <dialog open="" class="feedback-dialog" aria-labelledby="repair-title">…</dialog>
+           - unexpected value "
+          Check & Repair
+          
+            
+            
+                    
+                      
+                          Local translation
+                          
+                            
+                              Ready
+                              
+                            
+                            
+                          
+                        
+                          Text recognition
+                          
+                            
+                              Recognition language needed
+                              
+                            
+                            
+                          
+                        
+                          Hardware acceleration
+                          
+                            
+                              Ready
+                              
+                            
+                            
+                          
+                        
+                      
+                    
+            readerUnavailable
+            
+          
+          
+            
+              
+              
+              
+              
+              Install recognition language
+              
+              
+                Close
+              
+            
+          
+        "
+
+
+      212 |   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+      213 |   await dialog.getByRole("button", { name: "Install recognition language" }).click();
+    > 214 |   await expect(dialog).toContainText("Check complete.");
+          |                        ^
+      215 |   await dialog.getByRole("button", { name: "Close" }).click();
+      216 |   await page.getByRole("button", { name: "Home", exact: true }).click();
+      217 |   await expect
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\check-repair.spec.mjs:214:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-che-1a78b--language-list-used-by-Home-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-che-1a78b--language-list-used-by-Home-desktop\error-context.md
+
+  2) [desktop] › frontend-tests\browser\check-repair.spec.mjs:289:1 › one press on Home repairs an engine whose program is damaged 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('#home-description')
+    Expected: "Your settings are safe. Repair checks and restores the engine."
+    Received: "Couldn’t load settings. Check the app connection and try again."
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" locator('#home-description') with timeout 5000ms
+      - waiting for locator('#home-description')
+        14 × locator resolved to <p id="home-description" class="home-description">…</p>
+           - unexpected value "Couldn’t load settings. Check the app connection and try again."
+
+
+      326 |     document.querySelector("meowcal-app").controller.publish({ engine: { phase: "error" } });
+      327 |   });
+    > 328 |   await expect(page.locator("#home-description")).toHaveText(
+          |                                                   ^
+      329 |     "Your settings are safe. Repair checks and restores the engine.",
+      330 |   );
+      331 |   await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\check-repair.spec.mjs:328:51
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-che-0deba-ne-whose-program-is-damaged-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-che-0deba-ne-whose-program-is-damaged-desktop\error-context.md
+
+  3) [desktop] › frontend-tests\browser\engine-folder.spec.mjs:153:1 › checking a disconnected drive leaves Choose folder available and protects Core settings 
+
+    Error: expect(locator).toBeEnabled() failed
+
+    Locator: getByRole('button', { name: 'Remove', exact: true })
+    Expected: enabled
+    Timeout: 6500ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeEnabled" getByRole('button', { name: 'Remove', exact: true }) with timeout 6500ms
+      - waiting for getByRole('button', { name: 'Remove', exact: true })
+
+
+      201 |   connected = true;
+      202 |   await expect(cpu).toBeEnabled();
+    > 203 |   await expect(button("Remove")).toBeEnabled({ timeout: 6500 });
+          |                                  ^
+      204 | });
+      205 |
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\engine-folder.spec.mjs:203:34
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-eng-b289b--and-protects-Core-settings-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-eng-b289b--and-protects-Core-settings-desktop\error-context.md
+
+  3 failed
+    [desktop] › frontend-tests\browser\check-repair.spec.mjs:177:1 › installing a recognition language in Repair updates the language list used by Home 
+    [desktop] › frontend-tests\browser\check-repair.spec.mjs:289:1 › one press on Home repairs an engine whose program is damaged 
+    [desktop] › frontend-tests\browser\engine-folder.spec.mjs:153:1 › checking a disconnected drive leaves Choose folder available and protects Core settings 
+  135 passed (2.5m)
