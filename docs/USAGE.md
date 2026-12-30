@@ -579,6 +579,7 @@ screen captures, text on the island may be read as subtitles.
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
 The pair is also available while waiting for the first subtitle. Click it to open **Translation languages**.
+In the upcoming release, select either language directly on the island to open its searchable list as soon as the session starts, including while finding subtitles or when no area exists. Automatic finding restarts with the new source language. The swap button stays between the two languages.
 In the picker, open **From** or **To**, type a name or language tag,
 and press Enter to apply the highlighted choice. When both languages are supported
 sources, choose **Swap** or select the language on the other side to reverse the pair.

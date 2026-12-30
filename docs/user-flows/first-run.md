@@ -283,7 +283,7 @@ flowchart TB
 | `measuring` | Home during a speed test | 正在测速时的首页 | app | Only when setup could not finish the speed test, or after a Core update. Home names the option being tested. |
 | `npu-offer` | Snapdragon: use acceleration? | 骁龙电脑：要不要加速 | app | Asked at the first start when setup did not install the NPU files. |
 | `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
-| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. |
+| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. The language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
 | `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on Home after the first translated line, or at the next start if the app was closed first. |
 | `tour-areas-2` | Areas tour, page 2: keep translations together | 区域介绍，第 2 页：合并译文 | app | Explains how to combine two translations. |

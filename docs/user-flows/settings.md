@@ -216,7 +216,7 @@ flowchart TB
   feedback -->|"Closes the form"| about
   home_changed -->|"Starts a translation"| live
   live -->|"Clicks the gear"| island_style
-  live -->|"Clicks the language pair"| island_languages
+  live -->|"Clicks either language"| island_languages
   island_languages -.->|"Picks Russian"| island_failed
   home_changed -->|"Opens the window during a translation"| home_running
   home_running -->|"Opens Settings, Engine"| settings_running

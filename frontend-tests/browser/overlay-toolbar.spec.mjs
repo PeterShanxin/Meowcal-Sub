@@ -245,7 +245,11 @@ test("window activation reveals controls without a ring and Tab keeps them visib
   await page.clock.runFor(4700);
   await expect(settings).toBeHidden();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Japanese to Simplified Chinese" })).toBeFocused();
+  await expect(page.locator("#island-pair .language-source")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#island-pair .language-swap")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#island-pair .language-target")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("button", { name: "Add a subtitle area", exact: true }),

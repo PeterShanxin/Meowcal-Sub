@@ -870,8 +870,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session reports; `ui/session-status-controller.ts` filters stale reports and
   preserves actionable interruptions on Home. The translation island also waits
   for the first translated line. Later gaps use the 15-second activity threshold.
-  `translation-island.ts` presents preparation, the language pair for 2.4 seconds
-  from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
+  `translation-island.ts` presents preparation, the interactive language pair for 2.4 seconds
+  from session start, waiting, controls, interruption and failure. Language changes are available immediately once the native session starts. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`. A local-engine line also
   carries `acceleration` (`cpu`, `gpu` or `npu`) from Core's cached status; the
   island names the latest one beside the median.
@@ -920,20 +920,20 @@ Shared contracts have one owner before parallel decomposition begins:
   `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
   The island waits one second before showing recovery. Success clears the
   notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
-- Running language changes: the compact and waiting faces open the island picker. It keeps
+- Running language changes: the compact, waiting, finding and no-area faces expose the two searchable language triggers and the swap button. Lists open from the clicked trigger, without replacing the island. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. If the file cannot be written, the event says `saved: false` and the
+  monitor. The fresh recognizer and scout use the new source language; an empty automatic search starts its 30-second timer again. If the file cannot be written, the event says `saved: false` and the
   translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
   keeps the model loaded. The overlay clears the plate and latency samples;
   Home updates both selects and preserves the live pair on unrelated saves.
-  Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
+  Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade. The open list is included in capture exclusion surfaces. The island tooltip uses the native cursor sample from hit testing, with a 450 ms dwell; it never takes pointer input and its bounds are reported for capture exclusion.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. `complete_area_selection`
   resolves the pending `request_area_selection` call with its outcome. The

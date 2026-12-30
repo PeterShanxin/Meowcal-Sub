@@ -22,7 +22,7 @@ interface Areas {
   toggleAll(): void;
 }
 
-const ADD_FACES = ["controls", "waiting", "finding", "noAreas"];
+const ADD_FACES = ["started", "controls", "waiting", "finding", "noAreas"];
 
 export function suggestionMessage({
   suggestion,

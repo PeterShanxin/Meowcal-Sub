@@ -2206,8 +2206,8 @@
       "to": "island-languages",
       "kind": "option",
       "when": {
-        "en": "Clicks the language pair",
-        "zh": "点语言对"
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
       }
     },
     {

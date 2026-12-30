@@ -981,8 +981,8 @@
         "zh": "自动找字幕"
       },
       "note": {
-        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find.",
-        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。"
+        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. The language pair remains available.",
+        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。仍可切换语言对。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js"]

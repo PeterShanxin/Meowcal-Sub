@@ -113,7 +113,7 @@ flowchart TB
   watching -.->|"The downloaded reader fails"| reader_fallback
   watching -.->|"A screen is unplugged or changed"| display_changed
   watching -.->|"The translation task fails"| session_ended
-  nothing_read -->|"Clicks the language pair"| fix_language
+  nothing_read -->|"Clicks either language"| fix_language
   capture_compat -.->|"The older capture fails too"| capture_failed
   capture_failed -->|"Opens the app window"| capture_toast
   reader_fallback -.->|"The last reader fails too"| reader_stopped

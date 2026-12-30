@@ -1,0 +1,51 @@
+/* Sketch on the island: the palette, and one pencil line under the language that is open or
+   chosen. No drawings: the island sits over a film. */
+[data-family="sketch"] {
+  --pencil-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 5' preserveAspectRatio='none'%3E%3Cpath d='M1 3.4C18 1.7 40 1.3 98 2.2c1.2 0 1.2 1.3 0 1.3C62 2.9 30 3.2 1.600 4.7.5 4.8 0 3.5 1 3.4z'/%3E%3C/svg%3E");
+
+  & .language-name,
+  & [role="option"][aria-selected="true"] > span {
+    position: relative;
+  }
+
+  & .language-trigger[aria-expanded="true"] .language-name,
+  & [role="option"][aria-selected="true"] > span {
+    color: var(--accent);
+  }
+
+  & .language-trigger[aria-expanded="true"],
+  & .language-trigger:enabled:hover {
+    background: transparent;
+  }
+
+  & .language-trigger:is(:enabled:hover, [aria-expanded="true"])::after,
+  & [role="option"][aria-selected="true"] > span::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -3px;
+    height: 4px;
+    background: var(--accent);
+    mask: var(--pencil-line) center / 100% 100% no-repeat;
+  }
+
+  & .language-trigger {
+    position: relative;
+  }
+
+  & .language-trigger:is(:enabled:hover, [aria-expanded="true"])::after {
+    inset-inline: 7px 21px;
+    bottom: 3px;
+  }
+}
+
+/* Where the triggers lose their chevrons, the line runs under the whole name. */
+@media (max-width: 540px) {
+  [data-family="sketch"] .language-trigger:is(:enabled:hover, [aria-expanded="true"])::after {
+    inset-inline: 7px;
+  }
+}
+
+[data-family="sketch"] .narrow .language-trigger:is(:enabled:hover, [aria-expanded="true"])::after {
+  inset-inline: 3px;
+}

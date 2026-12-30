@@ -54,11 +54,16 @@
     const clamp = (value, maximum) => Math.round(Math.max(8, Math.min(value, maximum - 8)));
     const left = clamp(region.x + region.width - size.width - 22, viewport.width - size.width);
     const top = clamp(region.y + 14, viewport.height - size.height);
+    // Held off the screen's left edge, a wide island would lie over the frame's
+    // remove button, so it moves up past it.
+    const above = { left, top: Math.round(region.y - size.height - 10) };
+    const covers = left + size.width > region.x + region.width - 22;
     const candidates = [
-      { left, top: Math.round(region.y - size.height - 10) },
+      covers ? { left, top: above.top - 24 } : above,
       { left: Math.round(region.x + region.width + 14), top },
       { left: Math.round(region.x - size.width - 14), top },
       { left, top: Math.round(region.y + region.height + 14) },
+      above,
     ];
     // Clamping the separating edge can put the controls back into the GDI
     // capture. Leave the inside fallback to the caller that knows about plates.
