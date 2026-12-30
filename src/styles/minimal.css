@@ -279,6 +279,15 @@
   }
 }
 
+/* While the selector is open, its longer label leaves the languages their room. */
+@media (max-width: 619px) {
+  [data-family="minimal"] .home-screen[inert] .home-bar .home-action {
+    padding-inline: 12px;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+}
+
 /* Long names or labels take a second row, and the seam runs between the two. */
 @media (max-width: 760px) {
   [data-family="minimal"] .home-screen:has(.home-bar[data-fit="stacked"]) {
