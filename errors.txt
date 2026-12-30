@@ -1,0 +1,17 @@
+general midnight: ok
+general porcelain: ok
+{"family":"classic","mode":"system","theme":"aurora","reduceMotion":false,"origin":"kept","notice":"shown"}
+{"family":"classic","mode":"system","theme":"aurora","reduceMotion":false,"origin":"kept","notice":"explored"}
+{"family":"sketch","mode":"system","theme":"aurora","reduceMotion":false,"origin":"switched","notice":"explored"}
+{"family":"classic","mode":"system","theme":"aurora","reduceMotion":false,"origin":"returned","notice":"explored"}
+notice again: 0
+after restart: 0 aurora
+old user: ok
+setup sketch-light {"family":"sketch","mode":"system","theme":"midnight","reduceMotion":false,"origin":"default","notice":"none"}
+home sketch-light notice 0
+{"family":"minimal","mode":"system","theme":"midnight","reduceMotion":false,"origin":"chosen","notice":"none"}
+new user light: ok
+setup sketch-dark {"family":"sketch","mode":"system","theme":"midnight","reduceMotion":false,"origin":"default","notice":"none"}
+home sketch-dark notice 0
+{"family":"minimal","mode":"system","theme":"midnight","reduceMotion":false,"origin":"chosen","notice":"none"}
+new user dark: ok
