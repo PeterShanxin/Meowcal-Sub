@@ -39,8 +39,8 @@ export function renderThemeSettings(
                 <input
                   type="radio"
                   name="ui-theme"
-                  .checked=${appearance.theme === theme}
-                  @change=${() => onChange({ ...appearance, theme })}
+                  .checked=${appearance.family === "classic" && appearance.theme === theme}
+                  @change=${() => onChange({ ...appearance, family: "classic", theme })}
                 />
                 ${swatch(theme)}<span>${t(themeLabels[theme])}</span>
               </label>

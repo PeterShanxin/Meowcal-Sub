@@ -45,6 +45,11 @@ export function homeGreeting(): string {
   return t(current);
 }
 
+/** The source line behind the heading, which the drawing beside it follows. */
+export function greetingLine(): string {
+  return current;
+}
+
 /** Picks a new line, never the one just shown. */
 export function rollGreeting(now = new Date(), random = Math.random()): void {
   const pool = greetingPool(now.getHours()).filter((line) => line !== current);

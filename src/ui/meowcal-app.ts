@@ -201,6 +201,11 @@ export class MeowcalApp extends LitElement {
       onError: (error) => this.controller.publish({ error }),
       onStartSaved: () => void this.controller.start("last"),
       onChooseFinding: (event) => this.chooseFinding(event),
+      onFinding: (automatic, origin) => {
+        // The first time, the tour explains finding and turns it on.
+        if (automatic && !tourSeen("find")) void this.tour?.open("find", origin);
+        else void this.controller.updatePreference("findSubtitles", automatic);
+      },
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),
     });

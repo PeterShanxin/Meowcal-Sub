@@ -910,5 +910,8 @@
   "Active installations": "活跃设备",
   "A random code changes monthly. Each installation counts once per day and per month. After each day or month, only the counting records are removed; totals stay.": "每月更换随机编号。同一设备每天、每月分别只计一次。当天或当月结束后只删除去重记录，统计数字仍保留。",
   "When statistics are sent": "发送与保存",
-  "View raw summary and fields": "查看原始摘要与字段"
+  "View raw summary and fields": "查看原始摘要与字段",
+  "How to find subtitles": "字幕区域的确定方式",
+  "Draw the subtitle area": "手动框选字幕区域",
+  "You draw a box around the subtitles": "自己框出字幕的位置"
 }

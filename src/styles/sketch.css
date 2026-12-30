@@ -1,0 +1,668 @@
+/* Sketch: warm paper or night blue, pencil lines, and one drawing beside the greeting.
+   The palettes come first; the rest applies only while the theme is on. */
+
+[data-theme="sketch-light"] {
+  color-scheme: light;
+
+  --bg: #fcf9f3;
+  --surface: #fffdf9;
+  --surface-2: #efeae1;
+  --surface-raised: #fffdf9;
+  --surface-hover: rgba(58, 48, 32, 0.06);
+  --surface-menu: #fffdf9;
+  --line: rgba(58, 48, 32, 0.13);
+  --line-control: rgba(48, 42, 32, 0.55);
+
+  --text-1: #26272b;
+  --text-2: #55534e;
+  --text-3: #67645d;
+  --accent: #0e6a5f;
+  --accent-soft: rgba(14, 106, 95, 0.1);
+  --focus: #0e6a5f;
+
+  --success: #17794a;
+  --warning: #9a5c08;
+  --danger: #bf2c40;
+
+  --primary-fill: #0e6a5f;
+  --primary-fill-hover: #14796d;
+  --primary-ink: #ffffff;
+  --switch-on: #0e6a5f;
+  --switch-knob-on: #ffffff;
+  --logo-card: #fffdf9;
+  --confirm-fill: var(--primary-fill);
+  --confirm-fill-hover: var(--primary-fill-hover);
+  --confirm-ink: var(--primary-ink);
+  --confirm-line: transparent;
+  --pill: #e1ede8;
+  --pill-hover: #d3e4dd;
+
+  --scrollbar: rgba(103, 100, 93, 0.45);
+  --shadow-deep: rgba(58, 48, 32, 0.2);
+  --well: rgba(58, 48, 32, 0.05);
+  --segment-on: rgba(14, 106, 95, 0.1);
+  --track: rgba(58, 48, 32, 0.15);
+  --thumb: #ffffff;
+  --thumb-ring: rgba(48, 42, 32, 0.5);
+  --option-bg: #fffdf9;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355534e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #fdfaf5;
+  --backdrop: rgb(48 42 32 / 35%);
+  --link: #0e6a5f;
+  --float-bg: rgba(255, 253, 249, 0.95);
+  --float-ink: #26272b;
+  --success-soft: #17794a14;
+  --step-dot: rgba(58, 48, 32, 0.2);
+
+  --island-bg: #fffdf9;
+  --island-ring: rgb(58 48 32 / 14%);
+  --island-shadow: rgb(58 48 32 / 24%);
+
+  --art-ink: #26272b;
+  --art-paper: var(--bg);
+  --art-solid: #26272b;
+  --art-accent: #1f7a70;
+  --art-tint: #dcebe4;
+  --art-warm: #f2c95c;
+  --art-blush: #f0b9a6;
+  --art-pupil: #26272b;
+  --art-eye: #fffdf9;
+  --art-crease: #fcf9f3;
+  --art-caption: #fffdf9;
+}
+
+[data-theme="sketch-dark"] {
+  color-scheme: dark;
+
+  --bg: #232b3f;
+  --surface: #2a334a;
+  --surface-2: #3b455e;
+  --surface-raised: rgba(233, 226, 211, 0.06);
+  --surface-hover: rgba(233, 226, 211, 0.09);
+  --surface-menu: #2a334a;
+  --line: rgba(233, 226, 211, 0.13);
+  --line-control: rgba(233, 226, 211, 0.46);
+
+  --text-1: #f5efe2;
+  --text-2: #c9c8cd;
+  --text-3: #a9adbd;
+  --accent: #b6bff8;
+  --accent-soft: rgba(170, 180, 246, 0.16);
+  --focus: #b6bff8;
+
+  --success: #6cd9a5;
+  --warning: #f3c36b;
+  --danger: #ff93a1;
+
+  --primary-fill: #abb5f7;
+  --primary-fill-hover: #bcc4fa;
+  --primary-ink: #1b2236;
+  --switch-on: #abb5f7;
+  --switch-knob-on: #1b2236;
+  --logo-card: #232b3f;
+  --pill: #3b455e;
+  --pill-hover: #465170;
+
+  --scrollbar: rgba(169, 173, 189, 0.45);
+  --shadow-deep: rgba(8, 11, 20, 0.6);
+  --well: rgba(12, 16, 28, 0.28);
+  --segment-on: rgba(170, 180, 246, 0.16);
+  --track: rgba(233, 226, 211, 0.16);
+  --thumb: #f5efe2;
+  --thumb-ring: rgba(233, 226, 211, 0.45);
+  --option-bg: #2a334a;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9c8cd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #283148;
+  --backdrop: rgb(10 13 24 / 66%);
+  --link: #b6bff8;
+  --float-bg: #2a334aee;
+  --float-ink: #f5efe2;
+  --success-soft: #6cd9a514;
+  --step-dot: rgba(233, 226, 211, 0.24);
+
+  --island-bg: #1c2335;
+  --island-ring: rgb(233 226 211 / 16%);
+  --island-shadow: rgb(6 9 18 / 65%);
+
+  --art-ink: #e9e2d3;
+  --art-paper: var(--bg);
+  --art-solid: #161c2c;
+  --art-accent: #6573b4;
+  --art-tint: #3a4562;
+  --art-warm: #f0d58a;
+  --art-blush: #a9728a;
+  --art-pupil: #161c2c;
+  --art-eye: #e9e2d3;
+  --art-crease: #e9e2d3;
+  --art-caption: #f5efe2;
+}
+
+/* =============================================================================
+   DRAWINGS
+   ============================================================================= */
+
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.art-ink-fill {
+  fill: var(--art-ink);
+}
+.art-paper-fill {
+  fill: var(--art-paper);
+}
+.art-solid-fill {
+  fill: var(--art-solid);
+}
+.art-accent-fill {
+  fill: var(--art-accent);
+}
+.art-tint-fill {
+  fill: var(--art-tint);
+}
+.art-warm-fill {
+  fill: var(--art-warm);
+}
+.art-blush-fill {
+  fill: var(--art-blush);
+}
+.art-pupil-fill {
+  fill: var(--art-pupil);
+}
+.art-eye-fill {
+  fill: var(--art-eye);
+}
+.art-crease-fill {
+  fill: var(--art-crease);
+}
+.art-caption-fill {
+  fill: var(--art-caption);
+}
+
+/* Small movements with long rests between them. */
+.art g {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.art-moon {
+  animation: art-tilt 9s ease-in-out infinite;
+}
+.art-steam {
+  animation: art-steam 5.5s ease-in-out infinite;
+}
+.art-sparks {
+  animation: art-sparks 8s ease-in-out infinite;
+}
+.art-eyes {
+  animation: art-glance 7s ease-in-out infinite;
+}
+.art .art-tail {
+  transform-origin: 100% 100%;
+  animation: art-tail 6s ease-in-out infinite;
+}
+.art-reel-a,
+.art-reel-b {
+  animation: art-reel 14s linear infinite;
+}
+.art-beam {
+  animation: art-beam 6s ease-in-out infinite;
+}
+.art-say-a,
+.art-say-b {
+  animation: art-say 8s ease-in-out infinite;
+}
+.art-say-b {
+  animation-delay: 1.2s;
+}
+.art-subtitle {
+  animation: art-line 6s ease-in-out infinite;
+}
+.art .art-wheel {
+  transform-box: view-box;
+  transform-origin: 50% 49.4%;
+  animation: art-reel 5s linear infinite;
+}
+.art-runner {
+  animation: art-run 420ms ease-in-out infinite alternate;
+}
+
+@keyframes art-tilt {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes art-steam {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-5px) skewX(3deg);
+    opacity: 0.7;
+  }
+}
+@keyframes art-sparks {
+  0%,
+  74%,
+  90%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  82% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+}
+@keyframes art-glance {
+  0%,
+  62%,
+  84%,
+  100% {
+    transform: none;
+  }
+  66%,
+  80% {
+    transform: translate(-7px, 4px);
+  }
+}
+@keyframes art-tail {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: rotate(7deg);
+  }
+  85% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes art-reel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes art-beam {
+  0%,
+  80%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 0.55;
+  }
+}
+@keyframes art-say {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  86% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes art-line {
+  0%,
+  44%,
+  56%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes art-run {
+  from {
+    transform: translateY(2px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+
+/* =============================================================================
+   HOME
+   ============================================================================= */
+
+[data-family="sketch"] {
+  /* One unit scales type, controls and drawing together as the window grows. */
+  & .home-screen {
+    --u: 1;
+    --art: calc(236px * var(--u));
+    --heading: calc(96px * var(--u));
+    --stack: calc(var(--heading) + 176px * var(--u));
+    padding: max(16px, calc(50vh - 46px - var(--stack) / 2 - 14px * var(--u))) 28px 20px 44px;
+    scrollbar-gutter: auto;
+  }
+
+  & .home-content {
+    position: relative;
+    width: min(100%, calc(640px * var(--u)));
+    padding-inline-end: calc(var(--art) + 22px * var(--u));
+  }
+
+  & .home-heading {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-self: stretch;
+    height: var(--heading);
+  }
+
+  & meowcal-art {
+    display: block;
+    position: absolute;
+    top: calc(var(--stack) * 0.08);
+    right: 0;
+    width: var(--art);
+    aspect-ratio: 5 / 4;
+    pointer-events: none;
+  }
+
+  & .home-title,
+  & .home-description-slot {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  & h1 {
+    font-size: calc(29px * var(--u));
+    line-height: 1.24;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  & .home-description {
+    margin-top: calc(6px * var(--u));
+    max-width: 44ch;
+    font-size: calc(13.5px * var(--u));
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  & .session-panel {
+    margin-top: calc(18px * var(--u));
+    width: 100%;
+  }
+
+  & .session-panel .language-card {
+    display: flex;
+    align-items: center;
+    gap: calc(8px * var(--u));
+    width: max-content;
+    max-width: calc(100% + 30px * var(--u));
+  }
+
+  & .session-panel .language-trigger {
+    display: flex;
+    align-items: center;
+    gap: calc(10px * var(--u));
+    height: calc(38px * var(--u));
+    min-height: 0;
+    padding: 0 calc(14px * var(--u)) 0 calc(18px * var(--u));
+    background: var(--pill);
+    border: 0;
+    border-radius: 999px;
+  }
+
+  & .session-panel .language-trigger:enabled:hover,
+  & .session-panel .language-trigger[aria-expanded="true"] {
+    background: var(--pill-hover);
+  }
+
+  & .session-panel .language-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .session-panel .language-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: calc(15px * var(--u));
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The saved pair isn't known yet, so its place is kept without naming a language. */
+  & .session-panel[data-loading] :is(.language-name, .icon) {
+    visibility: hidden;
+  }
+
+  & .session-panel .language-trigger .icon {
+    flex: none;
+    width: calc(15px * var(--u));
+    height: calc(15px * var(--u));
+  }
+
+  & .session-panel .language-swap {
+    flex: none;
+    width: calc(34px * var(--u));
+    height: calc(34px * var(--u));
+  }
+
+  & .session-panel .language-swap .icon {
+    width: calc(22px * var(--u));
+    height: calc(22px * var(--u));
+  }
+
+  & .home-actions {
+    gap: calc(10px * var(--u));
+    margin-top: calc(22px * var(--u));
+  }
+
+  & .home-actions .primary-button {
+    flex: 1 1 0;
+    min-width: max-content;
+    max-width: calc(236px * var(--u));
+    height: calc(48px * var(--u));
+    padding-inline: calc(14px * var(--u));
+    gap: calc(8px * var(--u));
+    border-radius: calc(13px * var(--u));
+    font-size: calc(15px * var(--u));
+  }
+
+  & .home-actions .primary-button .icon {
+    width: calc(19px * var(--u));
+    height: calc(19px * var(--u));
+  }
+
+  /* The keys are in Settings and in the button's description. */
+  & .home-shortcut {
+    display: none;
+  }
+
+  & .home-finding {
+    position: relative;
+    margin-top: calc(12px * var(--u));
+    margin-inline-start: calc(-10px * var(--u));
+  }
+
+  & .home-finding > .icon {
+    position: absolute;
+    top: 50%;
+    left: calc(10px * var(--u));
+    width: calc(18px * var(--u));
+    height: calc(18px * var(--u));
+    color: var(--text-2);
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+
+  & .home-finding .choice-trigger {
+    min-height: calc(34px * var(--u));
+    padding: 0 calc(10px * var(--u)) 0 calc(37px * var(--u));
+    gap: calc(6px * var(--u));
+    color: var(--text-2);
+    background: transparent;
+    border: 0;
+    border-radius: calc(10px * var(--u));
+    font-size: calc(13.5px * var(--u));
+  }
+
+  & .home-finding .choice-trigger:enabled:hover,
+  & .home-finding .choice-trigger[aria-expanded="true"] {
+    color: var(--text-1);
+    background: var(--surface-hover);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Navigation: plain labels, the current one underlined in pencil
+     ------------------------------------------------------------------------- */
+
+  & .nav-track {
+    justify-content: space-around;
+    width: 100%;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  & .nav-button {
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  & .nav-button .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  & .nav-button.selected {
+    color: var(--accent);
+    background: none;
+    font-weight: 600;
+  }
+
+  & .nav-pill {
+    top: auto;
+    bottom: 0;
+    height: 7px;
+    border-radius: 0;
+    background: var(--accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 7' preserveAspectRatio='none'%3E%3Cpath d='M22 4.6C36 2.6 52 2.2 87 3.4c.9 0 .8 1.5-.1 1.5C62 4 44 4.300 22.400 6c-1 0-1.300-1.200-.4-1.400z'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 620px) {
+  [data-family="sketch"] .home-screen {
+    --u: 1.25;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 760px) {
+  [data-family="sketch"] .home-screen {
+    --u: 1.5;
+  }
+}
+
+/* Two long language names still read in full beside the drawing. */
+@media (min-width: 620px) and (min-height: 456px) {
+  [data-family="sketch"] .session-panel[data-long] {
+    & .language-card {
+      gap: calc(2px * var(--u));
+    }
+
+    & .language-trigger {
+      gap: calc(6px * var(--u));
+      padding: 0 calc(9px * var(--u)) 0 calc(11px * var(--u));
+    }
+
+    & .language-name {
+      font-size: calc(13px * var(--u));
+    }
+  }
+}
+
+/* Small windows: the drawing shrinks to the greeting's side and everything centres. */
+@media (max-width: 619px), (max-height: 455px) {
+  [data-family="sketch"] {
+    & .home-screen {
+      --heading: 90px;
+      --art: 106px;
+      --stack: 256px;
+      padding: max(8px, calc(50vh - 39px - var(--stack) / 2)) 16px 12px;
+    }
+
+    & .home-content {
+      align-items: center;
+      padding-inline-end: 0;
+    }
+
+    & .home-heading {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    & meowcal-art {
+      position: static;
+      flex: none;
+    }
+
+    /* The same drawing with a heavier pencil, so the lines survive the smaller size. */
+    & .art-ink-fill {
+      stroke: var(--art-ink);
+      stroke-width: 2.6;
+      stroke-linejoin: round;
+    }
+
+    & .home-copy {
+      min-width: 0;
+      max-width: 400px;
+    }
+
+    & h1 {
+      font-size: 26px;
+    }
+
+    & .home-description {
+      font-size: 13px;
+    }
+
+    & .session-panel {
+      width: auto;
+      margin-top: 14px;
+    }
+
+    & .home-actions {
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    & .home-actions .primary-button {
+      flex: 0 1 196px;
+    }
+
+    & .home-finding {
+      margin-inline-start: 0;
+      margin-top: 8px;
+    }
+
+    & .nav-pill {
+      bottom: 4px;
+    }
+  }
+}

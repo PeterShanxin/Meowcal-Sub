@@ -28,7 +28,10 @@ export class AppearanceController implements ReactiveController {
   hostConnected(): void {
     installMotionTokens();
     const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) applyAppearance(document.documentElement, normalizeAppearance(JSON.parse(cached)));
+    applyAppearance(
+      document.documentElement,
+      normalizeAppearance(cached ? JSON.parse(cached) : undefined),
+    );
     this.stopFollowing = followSystemTheme(() => this.apply());
   }
 

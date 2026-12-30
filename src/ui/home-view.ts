@@ -24,6 +24,10 @@ import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-
 import { renderSettingsRecovery } from "./settings-recovery";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import type { LanguageSide } from "./language-search";
+import "./choice-menu";
+import "./home-art";
+import { homeArt } from "./home-art";
+import { greetingLine } from "./home-greeting";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
   const error =
@@ -50,6 +54,7 @@ interface HomeActions {
   onLocate(): void;
   onStartSaved(): void;
   onChooseFinding(event: Event): void;
+  onFinding(automatic: boolean, origin: Element): void;
   onReport(): void;
   onStopAndRepair(): void;
 }
@@ -114,6 +119,40 @@ function readerOffer(snapshot: UiSnapshot, actions: HomeActions) {
   </dialog>`;
 }
 
+function findingLine(finds: boolean, actions: HomeActions) {
+  return html`<p class="home-mode">
+    ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
+    <span aria-hidden="true">·</span>
+    <button type="button" class="link-button" @click=${actions.onChooseFinding}>
+      ${finds ? t("Change") : t("Try automatic finding (Beta)")}
+    </button>
+  </p>`;
+}
+
+function findingMenu(finds: boolean, actions: HomeActions) {
+  return html`<div class="home-finding">
+    ${icon("area")}
+    <meowcal-choice-menu
+      .label=${t("How to find subtitles")}
+      .value=${finds ? "find" : "draw"}
+      .choices=${[
+        {
+          value: "find",
+          name: t("Find subtitles automatically"),
+          detail: t("Start looks over the screen and opens subtitle areas for you"),
+        },
+        {
+          value: "draw",
+          name: t("Draw the subtitle area"),
+          detail: t("You draw a box around the subtitles"),
+        },
+      ]}
+      .onPick=${(value: string) =>
+        actions.onFinding(value === "find", document.querySelector(".home-finding button")!)}
+    ></meowcal-choice-menu>
+  </div>`;
+}
+
 export function renderHome(
   snapshot: UiSnapshot,
   presentation: HomePresentation,
@@ -141,9 +180,15 @@ export function renderHome(
         : undefined;
 
   const { settings } = snapshot;
+  const loading = snapshot.settingsRead === "loading";
+  // Until settings arrive, the window already wears the last applied theme.
+  const family = loading ? document.documentElement.dataset.family : settings.appearance.family;
+  const sketch = family === "sketch";
   const hint = snapshot.running
     ? upgradeHint(settings.sourceLanguage, snapshot.readerSession)
     : undefined;
+  const { sourceLanguage, targetLanguage } = settings;
+  const longPair = `${languageLabel(sourceLanguage)}${languageLabel(targetLanguage)}`.length > 30;
   const readReason = settingsReadReason(snapshot);
   const languageReason =
     readReason ||
@@ -166,30 +211,49 @@ export function renderHome(
       : nothing;
   const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
+  const heading = html`
+    <div class="home-title">
+      <h1
+        id="home-title"
+        class=${presentation.action === "installOcr" ? "home-title-compact" : nothing}
+        tabindex="-1"
+        aria-live="polite"
+      >
+        ${presentation.title}
+      </h1>
+    </div>
+    <div class="home-description-slot">
+      ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
+      ${
+        description
+          ? html`<p class="home-description" id="home-description">${description}</p>`
+          : nothing
+      }
+    </div>
+  `;
+
   return html`
     <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
       <div class="home-content">
         ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
-        <div class="home-title">
-          <h1
-            id="home-title"
-            class=${presentation.action === "installOcr" ? "home-title-compact" : nothing}
-            tabindex="-1"
-            aria-live="polite"
-          >
-            ${presentation.title}
-          </h1>
-        </div>
-        <div class="home-description-slot">
-          ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
-          ${
-            description
-              ? html`<p class="home-description" id="home-description">${description}</p>`
-              : nothing
-          }
-        </div>
+        ${
+          sketch
+            ? html`<div class="home-heading">
+                <meowcal-art
+                  aria-hidden="true"
+                  .name=${homeArt(presentation.state, greetingLine())}
+                ></meowcal-art>
+                <div class="home-copy">${heading}</div>
+              </div>`
+            : heading
+        }
 
-        <section class="session-panel" aria-label=${t("Subtitle session")}>
+        <section
+          class="session-panel"
+          ?data-loading=${loading}
+          ?data-long=${longPair}
+          aria-label=${t("Subtitle session")}
+        >
           <meowcal-language-pair
             .sources=${sourceLanguages}
             .targets=${languages}
@@ -258,7 +322,7 @@ export function renderHome(
                   aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
                   ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
                 >
-                  ${icon("area")}<span>${t("Use last areas")}</span>
+                  ${icon(sketch ? "history" : "area")}<span>${t("Use last areas")}</span>
                   ${savedShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
                 </button>`
               : nothing
@@ -276,17 +340,7 @@ export function renderHome(
               : nothing
           }
         </div>
-        ${
-          starting
-            ? html`<p class="home-mode">
-                ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
-                <span aria-hidden="true">·</span>
-                <button type="button" class="link-button" @click=${actions.onChooseFinding}>
-                  ${finds ? t("Change") : t("Try automatic finding (Beta)")}
-                </button>
-              </p>`
-            : nothing
-        }
+        ${starting ? (sketch ? findingMenu(finds, actions) : findingLine(finds, actions)) : nothing}
         ${
           showsCaptureBorderHint(snapshot)
             ? html`<p class="support-line capture-border-hint" role="status">
