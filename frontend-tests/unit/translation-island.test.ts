@@ -423,13 +423,55 @@ describe("area suggestions and empty states", () => {
     expect(started().view(0).kind).toBe("waiting");
   });
 
+  it("changes the source and target before any area is found", async () => {
+    const island = started();
+    island.areas(0, true, 0);
+    island.openPicker(31_000);
+    expect(island.view(31_000).kind).toBe("picker");
+    const pair = { sourceLanguage: "en-US", targetLanguage: "fr-FR" };
+    const apply = vi.fn(async (id: number, next: typeof pair) => ({
+      ...session,
+      ...next,
+      sessionId: id + 1,
+    }));
+    await island.choose(pair, apply, (replacement) => island.replace(replacement, 31_000), vi.fn());
+    expect(apply).toHaveBeenCalledWith(1, pair);
+    island.closePanel();
+    expect(island.view(31_000)).toMatchObject({
+      kind: "finding",
+      source: "en-US",
+      target: "fr-FR",
+      eager: true,
+    });
+    expect(island.translation(line(2, 400, 1))).toBe(false);
+    island.areas(0, false, 32_000);
+    island.openPicker(32_000);
+    expect(island.view(32_000).kind).toBe("picker");
+    island.closePanel();
+    expect(island.view(32_000)).toMatchObject({
+      kind: "noAreas",
+      source: "en-US",
+      target: "fr-FR",
+    });
+    island.areas(1, true, 33_000);
+    expect(island.view(33_000)).toMatchObject({
+      kind: "waiting",
+      source: "en-US",
+      target: "fr-FR",
+    });
+  });
+
   it("explains an empty session by whether Meowcal is finding areas", () => {
     const island = started();
     island.areas(0, true, 0);
     expect(island.view(0).kind).toBe("finding");
     // The spinner stops once the search has gone on a while without an area.
     expect(island.view(29_000)).toMatchObject({ eager: true, nextTick: 1000 });
-    expect(island.view(30_000)).toEqual({ kind: "finding", eager: false, nextTick: undefined });
+    expect(island.view(30_000)).toMatchObject({
+      kind: "finding",
+      eager: false,
+      nextTick: undefined,
+    });
     island.areas(0, false, 0);
     expect(island.view(0).kind).toBe("noAreas");
     island.areas(1, false, 0);

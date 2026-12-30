@@ -4,14 +4,19 @@ import { describe, expect, it } from "vitest";
 
 const css = (file) =>
   readFileSync(fileURLToPath(new URL(`../../src/styles/${file}`, import.meta.url)), "utf8");
-const tokens = css("tokens.css");
+const tokens = ["tokens.css", "sketch-tokens.css", "minimal-tokens.css"].map(css).join("\n");
 
 /** The custom properties a theme's own block sets. */
 function theme(name) {
   const block = new RegExp(`\\[data-theme="${name}"\\] \\{([^}]*)\\}`).exec(tokens)[1];
-  return Object.fromEntries(
+  const values = Object.fromEntries(
     [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value]),
   );
+  for (const [key, value] of Object.entries(values)) {
+    const other = /^var\(--([\w-]+)\)$/.exec(value);
+    if (other) values[key] = values[other[1]];
+  }
+  return values;
 }
 
 function parse(color) {
@@ -45,23 +50,33 @@ describe("theme contrast", () => {
   const clear = "rgba(0, 0, 0, 0)";
 
   // WCAG 1.4.11. The selector's controls and any new one take these same tokens.
-  it.each(["midnight", "porcelain", "aurora", "cinema"])(
-    "%s draws control edges at 3:1 or more on every ground",
-    (name) => {
-      const values = theme(name);
-      for (const ground of grounds) {
-        for (const fill of ["clear", "well", "surface-raised"])
-          expect(
-            contrast(values[ground], values[fill] ?? clear, values["line-control"]),
-            `line-control over ${fill} on ${ground}`,
-          ).toBeGreaterThan(3);
+  const names = [...tokens.matchAll(/\[data-theme="([\w-]+)"\] \{/g)].map(([, name]) => name);
+
+  it("covers every palette", () => expect(names).toHaveLength(8));
+
+  it.each(names)("%s draws control edges at 3:1 or more on every ground", (name) => {
+    const values = theme(name);
+    for (const ground of grounds) {
+      for (const fill of ["clear", "well", "surface-raised"])
         expect(
-          contrast(values[ground], values["thumb-ring"]),
-          `thumb-ring on ${ground}`,
+          contrast(values[ground], values[fill] ?? clear, values["line-control"]),
+          `line-control over ${fill} on ${ground}`,
         ).toBeGreaterThan(3);
-      }
-    },
-  );
+      expect(
+        contrast(values[ground], values["thumb-ring"]),
+        `thumb-ring on ${ground}`,
+      ).toBeGreaterThan(3);
+    }
+  });
+
+  // WCAG 1.4.3. Text and the words on a filled button.
+  it.each(names)("%s writes text at 4.5:1 or more on every ground", (name) => {
+    const values = theme(name);
+    for (const ground of grounds)
+      for (const text of ["text-1", "text-2"])
+        expect(contrast(values[ground], values[text]), `${text} on ${ground}`).toBeGreaterThan(4.5);
+    expect(contrast(values["primary-fill"], values["primary-ink"])).toBeGreaterThan(4.5);
+  });
 
   // Some of these only show with a session, a capture or an update under way, so
   // the browser check of the painted edges can't reach them all.

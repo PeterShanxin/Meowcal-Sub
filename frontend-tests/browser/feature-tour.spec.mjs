@@ -1,13 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 
-async function openHome(page, seen = []) {
+/** `family`: Classic offers automatic finding as a line of text, the newer themes in a menu. */
+async function openHome(page, seen = [], family = "classic") {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/ocr/languages", (route) =>
     route.fulfill({ json: ["zh-Hans-CN", "en-US"] }),
   );
   await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase: "ready" } }));
-  await page.route("**/api/settings", (route) => route.fulfill({ json: defaultSettings }));
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({
+      json: {
+        ...defaultSettings,
+        appearance: { ...defaultSettings.appearance, family, origin: "chosen" },
+      },
+    }),
+  );
   await page.addInitScript((keys) => {
     if (sessionStorage.getItem("tour-test-seeded")) return;
     sessionStorage.setItem("tour-test-seeded", "1");
@@ -173,3 +181,29 @@ test("closing the finding tour with Escape stays on Home", async ({ page }) => {
   await expect(tourOf(page)).toBeHidden();
   await expect(tryFinding(page)).toBeFocused();
 });
+
+for (const family of ["sketch", "minimal"]) {
+  test(`the ${family} menu explains automatic finding the first time and turns it on`, async ({
+    page,
+  }) => {
+    await openHome(page, [], family);
+    const menu = page.locator(".home-finding button");
+    const find = page.getByRole("option", { name: /^Find subtitles automatically/ });
+    await expect(menu).toContainText("Draw the subtitle area");
+    await menu.click();
+    await find.click();
+    const tour = tourOf(page);
+    await expect(tour.getByRole("heading")).toHaveText(headings.finding);
+    await page.keyboard.press("Escape");
+    await expect(tour).toBeHidden();
+    await expect(menu).toBeFocused();
+    await expect(menu).toContainText("Draw the subtitle area");
+
+    // Seen once, so this time the pick alone does it.
+    await menu.click();
+    await find.click();
+    await expect(tour).toBeHidden();
+    await expect(menu).toContainText("Find subtitles automatically");
+    await expect(page.getByRole("button", { name: "Start translation" })).toBeVisible();
+  });
+}
