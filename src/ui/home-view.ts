@@ -38,6 +38,7 @@ import {
 } from "./languages";
 import { showModalFrom } from "./motion";
 import { renderSettingsRecovery } from "./settings-recovery";
+import { shownFamily } from "./theme";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
   const error =
@@ -99,11 +100,7 @@ export function renderHome(
 
   const { settings } = snapshot;
   const loading = snapshot.settingsRead === "loading";
-  // Until settings arrive, the window already wears the last applied theme.
-  const family =
-    snapshot.settingsRead === "ready"
-      ? settings.appearance.family
-      : document.documentElement.dataset.family;
+  const family = shownFamily(snapshot.settingsRead === "ready" ? settings.appearance : null);
   const sketch = family === "sketch";
   const { sourceLanguage, targetLanguage } = settings;
   const longPair = `${languageLabel(sourceLanguage)}${languageLabel(targetLanguage)}`.length > 30;

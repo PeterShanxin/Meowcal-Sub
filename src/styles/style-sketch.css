@@ -1,0 +1,141 @@
+/* Subtitle style in Sketch: the preview is a screen on the wall, watched from the front row. */
+
+.style-sketch {
+  & .style-cinema {
+    position: relative;
+    margin: 2px 4px 14px;
+  }
+
+  & .style-cinema::after {
+    inset: -5px;
+    -webkit-mask-box-image-width: 22px;
+  }
+
+  & .subtitle-preview {
+    min-height: clamp(128px, 100vh - 470px, 260px);
+    /* The audience never sits in front of the subtitle. */
+    padding-inline: 16px 128px;
+    border-radius: 9px;
+  }
+
+  & .style-cinema meowcal-art {
+    position: absolute;
+    right: 6px;
+    bottom: -16px;
+    z-index: 1;
+    width: 124px;
+    aspect-ratio: 300 / 184;
+    pointer-events: none;
+  }
+
+  & .style-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 40px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+  }
+
+  & .style-column {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+  }
+
+  & .list-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .slider {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .ink-choice,
+  & .segmented button {
+    flex: 1;
+  }
+
+  & .ink-sample {
+    min-width: 0;
+    padding: 0 4px;
+  }
+
+  & .place-row {
+    grid-column: 1 / -1;
+    padding-top: 16px;
+    background: linear-gradient(var(--line) 0 0) top / 100% 1px no-repeat;
+  }
+
+  & .place-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  & .place-choice {
+    --art-accent: var(--art-tint);
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    color: var(--text-2);
+    font-size: 13px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  & .place-choice:has(:checked) {
+    --art-accent: var(--art-chosen);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  & .place-picture,
+  & .place-picture meowcal-art {
+    display: block;
+    width: min(100%, 124px);
+    aspect-ratio: 200 / 124;
+  }
+
+  & .place-picture meowcal-art {
+    width: 100%;
+  }
+
+  & .place-choice > span:last-child {
+    position: relative;
+    padding-bottom: 5px;
+  }
+
+  & .place-choice:has(:checked) > span:last-child::after {
+    content: "";
+    position: absolute;
+    inset: auto -4px 0;
+    height: 5px;
+    background: var(--accent);
+    mask: url("../assets/sketch/line.svg") center / 100% 100% no-repeat;
+  }
+}
+
+.place-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.place-choice:has(:focus-visible) .place-picture {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+fieldset:disabled .place-choice {
+  opacity: 0.55;
+  cursor: default;
+}

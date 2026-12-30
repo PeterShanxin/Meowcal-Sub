@@ -1,0 +1,141 @@
+/* Minimal on the island: a straight bar in two tones, split where translation happens. The
+   languages stand on one, the tools on the other, and Exit closes its end. */
+
+#translation-island[data-family="minimal"] {
+  --island-corners: 7px;
+
+  & .island-face:is(
+      [data-kind="started"],
+      [data-kind="controls"],
+      [data-kind="waiting"],
+      [data-kind="finding"],
+      [data-kind="noAreas"]
+    ) {
+    padding: 0 0 0 0;
+  }
+
+  & .island-face:is(
+      [data-kind="started"],
+      [data-kind="controls"],
+      [data-kind="waiting"],
+      [data-kind="finding"],
+      [data-kind="noAreas"]
+    )
+    .island-row {
+    gap: 2px;
+    min-height: 40px;
+  }
+
+  & .island-divider {
+    display: none;
+  }
+
+  & .island-pair {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    margin-right: 8px;
+    padding: 0 6px;
+    background: var(--band);
+    border-radius: 0;
+  }
+
+  & .island-pair[hidden] {
+    display: none;
+  }
+
+  & .island-pair .language-name {
+    font-weight: 600;
+  }
+
+  & .island-pair .language-trigger,
+  & .overlay-tool-button {
+    border-radius: 4px;
+  }
+
+  & .overlay-tool-button svg,
+  & .island-pair .language-swap .icon {
+    stroke-width: 1.5;
+  }
+
+  & .island-face[data-kind="finding"] .island-orbit {
+    margin-left: 12px;
+    order: -1;
+  }
+
+  & .overlay-exit-button {
+    align-self: stretch;
+    width: 44px;
+    height: auto;
+    margin-left: 6px;
+    background: var(--band-running);
+    border-radius: 0;
+  }
+
+  & .overlay-exit-button:hover {
+    color: #ffffff;
+    background: var(--exit);
+  }
+
+  & .island-action,
+  & .island-home {
+    border-radius: 4px;
+  }
+
+  & .style-plates,
+  & .style-plates span,
+  & .ink-sample {
+    border-radius: 4px;
+  }
+
+  & .language-panel {
+    padding: 0;
+    border-color: transparent;
+    border-radius: 7px;
+    box-shadow:
+      0 0 0 1px var(--island-ring),
+      0 10px 28px -8px var(--island-shadow);
+  }
+
+  & .language-panel:popover-open {
+    gap: 0;
+  }
+
+  & .language-panel input {
+    padding: 12px 16px;
+    background: var(--band);
+    border: 0;
+    border-radius: 0;
+    font-size: 14px;
+  }
+
+  & .language-panel input:focus {
+    outline: none;
+    box-shadow: inset 0 -2px var(--focus);
+  }
+
+  & .language-panel [role="option"] {
+    min-height: 34px;
+    padding-inline: 16px;
+    border-radius: 0;
+  }
+
+  & .language-panel [data-active] {
+    outline: none;
+  }
+
+  & .language-panel [aria-selected="true"] {
+    color: var(--primary-ink);
+    background: var(--primary-fill);
+    font-weight: 600;
+  }
+
+  & .language-panel [aria-selected="true"][data-active] {
+    box-shadow: inset 0 0 0 2px var(--primary-ink);
+  }
+}
+
+:is(#display-notice, #island-tooltip)[data-family="minimal"],
+#area-proposal[data-family="minimal"] .island-action {
+  border-radius: 5px;
+}

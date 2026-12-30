@@ -4,10 +4,10 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { prefersReducedMotion } from "../scripts/island-motion";
 import type { HomePresentation } from "./contracts";
 
-const drawings = import.meta.glob<string>("../assets/sketch/*.svg", {
-  query: "?raw",
-  import: "default",
-});
+const drawings = import.meta.glob<string>(
+  ["../assets/sketch/*.svg", "!../assets/sketch/{frame,line,lookout}.svg"],
+  { query: "?raw", import: "default" },
+);
 
 /** Which drawing goes with which greeting, keyed by the English source line. */
 const greetingArt: Record<string, string> = {

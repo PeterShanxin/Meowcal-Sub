@@ -244,6 +244,7 @@
   "Subtitle preview": "字幕预览",
   "Preview": "预览",
   "Let’s not talk about the clock tower for now.": "我们先不谈钟楼的事。",
+  "Subtitle appearance": "字幕外观",
   "Text size": "文字大小",
   "Background": "背景",
   "Text color": "文字颜色",
@@ -918,6 +919,5 @@
   "Minimal": "极简",
   "Classic": "经典",
   "Two new themes: Sketch and Minimal": "新增绘影、极简两套主题",
-  "Explore themes": "探索主题",
-  "Subtitle text": "字幕文字"
+  "Explore themes": "探索主题"
 }

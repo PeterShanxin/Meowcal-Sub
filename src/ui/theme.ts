@@ -107,6 +107,12 @@ export function rememberAppearance(preferences: AppearancePreferences): void {
   localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(preferences));
 }
 
+/** The theme on screen. Until the settings arrive, that is the last one applied. */
+export function shownFamily(saved: AppearancePreferences | null): ThemeFamily {
+  const { family } = document.documentElement.dataset;
+  return saved?.family ?? themeFamilies.find((known) => known === family) ?? "classic";
+}
+
 export function resolveTheme(
   { family, mode, theme }: Pick<AppearancePreferences, "family" | "mode" | "theme">,
   systemLight: boolean,
