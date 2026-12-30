@@ -1,0 +1,18 @@
+general midnight: ok
+general porcelain: ok
+{"theme":"aurora","reduceMotion":false}
+old user: locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: '探索主题' })[22m
+
+setup midnight null
+home midnight notice 0
+new user light: locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('.family-card').nth(1)[22m
+
+setup midnight null
+home midnight notice 0
+new user dark: locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('.family-card').nth(1)[22m
