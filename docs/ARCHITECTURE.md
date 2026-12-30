@@ -596,8 +596,8 @@ The resolved name (`sketch-dark`, `minimal-light`, `midnight`, …) goes on
 `data-theme`, which picks one block of design tokens, and the family goes on
 `data-family` for the rules that differ in layout and shape. `appearance-parts.ts`
 holds the controls of the Subtitle style page once; `appearance-view.ts` lays them
-out for each family. `styles/pencil.css` draws Sketch’s frames, rings and sliders in
-the main window. The main window emits `ui-appearance-changed`, which the overlay uses
+out for each family. `styles/sketch-controls.css` gives Sketch’s controls the soft
+shapes of its Home. The main window emits `ui-appearance-changed`, which the overlay uses
 to theme the translation island. The island has one light and one dark look, those of
 Porcelain and Midnight, for Sketch and every Classic palette (`island-theme.ts`);
 Minimal has an island of its own, whose shapes are in `overlay-minimal.css`.

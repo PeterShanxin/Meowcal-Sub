@@ -181,15 +181,6 @@
     width: 100%;
   }
 
-  & .place-original {
-    stroke: currentColor;
-    stroke-width: 3;
-  }
-
-  & .place-plate {
-    fill: currentColor;
-  }
-
   & .place-choice:has(:checked) .place-plate {
     fill: var(--accent);
   }

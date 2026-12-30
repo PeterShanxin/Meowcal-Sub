@@ -148,7 +148,7 @@ export function appearanceParts(settings: AppSettings, disabled: boolean, onChan
     ></meowcal-choice-menu>`;
 
   /** The same choice as three pictures of a film. */
-  const positionPictures = (picture: (place: PlateInitialPosition) => TemplateResult) =>
+  const positionPictures = () =>
     html`<div class="list-row place-row">
       <strong id="place-title">${t("Where subtitles first appear")}</strong>
       <div class="place-choices" role="radiogroup" aria-labelledby="place-title">
@@ -161,7 +161,7 @@ export function appearanceParts(settings: AppSettings, disabled: boolean, onChan
                 .checked=${position === value}
                 @change=${() => onChange({ plateInitialPosition: value })}
               />
-              <span class="place-picture" aria-hidden="true">${picture(value)}</span>
+              <span class="place-picture" aria-hidden="true">${placeDiagram(value)}</span>
               <span>${name}</span>
             </label>`,
         )}
@@ -196,8 +196,8 @@ const lines: Record<PlateInitialPosition, [plate: number, original: number | nul
   cover: [28, null],
 };
 
-/** Minimal's picture of a place: the film's own line, and the translation as a bar. */
-export function placeDiagram(place: PlateInitialPosition): TemplateResult {
+/** A picture of a place: the film's own line, and the translation as a bar. */
+function placeDiagram(place: PlateInitialPosition): TemplateResult {
   const [plate, original] = lines[place];
   return html`<svg viewBox="0 0 88 52" fill="none" focusable="false">
     ${original === null ? null : svg`<path class="place-original" d="M27 ${original}h34" />`}

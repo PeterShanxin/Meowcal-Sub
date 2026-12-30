@@ -1,0 +1,62 @@
+/* Sketch's controls take after its Home: soft filled shapes and no drawn edges. The pencil is
+   kept for the drawings and the line under the current page. */
+[data-family="sketch"] {
+  & .segmented {
+    background: var(--well);
+    border-radius: 999px;
+  }
+
+  & .segmented button {
+    border-radius: 999px;
+  }
+
+  & .segmented button[aria-pressed="true"] {
+    background: var(--pill);
+    font-weight: 600;
+  }
+
+  & .ink-sample {
+    border-radius: 999px;
+  }
+
+  & .ink-choice input:checked + .ink-sample {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--accent);
+  }
+
+  & .language-panel {
+    padding: 10px;
+    border-color: var(--line);
+    border-radius: 18px;
+  }
+
+  & .language-panel input {
+    padding-inline: 12px;
+    background: var(--well);
+    border-radius: 999px;
+  }
+
+  & .language-panel [role="option"] {
+    border-radius: 10px;
+  }
+
+  & .language-panel [data-active] {
+    background: var(--accent-soft);
+    outline: none;
+  }
+
+  & .language-panel [aria-selected="true"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  & .language-panel [aria-selected="true"] small {
+    font-weight: 400;
+  }
+}
+
+[data-family="sketch"] .slider::-webkit-slider-thumb {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg);
+}
