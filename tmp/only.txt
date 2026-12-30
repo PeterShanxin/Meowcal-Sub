@@ -1,0 +1,1 @@
+^((tall-|compact-)?minimal-style|(tall-)?classic-style|classic-settings|minimal-settings|minimal-(light|dark))
