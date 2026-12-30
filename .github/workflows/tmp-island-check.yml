@@ -1,0 +1,45 @@
+name: Temporary island check
+on:
+  push:
+    branches: [tmp/island-check]
+permissions:
+  contents: write
+concurrency:
+  group: island-check
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [tests, after, before]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: |
+          grep -qw "${{ matrix.what }}" tmp/jobs.txt || echo "SKIP=1" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        if: env.SKIP != '1'
+        with: { node-version: 24, cache: npm }
+      - if: env.SKIP != '1'
+        run: |
+          if [ "${{ matrix.what }}" = before ]; then cp -r tmp ../keep; git checkout -q 484dd81e; cp -r ../keep tmp; fi
+          npm ci --ignore-scripts
+      - if: env.SKIP != '1'
+        run: |
+          mkdir -p shots
+          export FILM="$PWD/tmp/film.webp" OUT="$PWD/shots"
+          if [ "${{ matrix.what }}" = tests ]; then export SPECS="$(cat tmp/specs.txt)"; else export SPECS="tmp/island-shots.spec.mjs"; fi
+          [ "${{ matrix.what }}" = after ] && export AFTER=1
+          [ "${{ matrix.what }}" = tests ] && export CH=chrome || export CH=msedge
+          npx playwright test -c tmp/pw.config.mjs > shots/log.txt 2>&1 || true
+          tail -c 3000 shots/log.txt
+          mkdir -p out && mv shots "out/${{ matrix.what }}"
+          cd out; git init -q -b out .; git config user.name preview; git config user.email preview@users.noreply.github.com
+          git add -A; git commit -qm "chore: island check output"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:refs/heads/tmp/island-check-out-${{ matrix.what }}
