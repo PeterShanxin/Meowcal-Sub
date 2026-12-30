@@ -134,7 +134,7 @@ async function unsaved(c, answers) {
   await app.page.locator(".toast.warning").waitFor();
   return app;
 }
-const styleSlider = (app, index) => app.page.locator(".appearance-page .slider").nth(index);
+const styleSlider = (app, index) => app.page.locator("main .slider").nth(index);
 
 // Settings
 
@@ -388,7 +388,7 @@ export const screens = {
   },
   "style-color": async (c) => {
     const app = await style(c);
-    await app.page.locator(".appearance-page .ink-choice").nth(1).click();
+    await app.page.locator("main .ink-choice").nth(1).click();
     return app.picture();
   },
   "style-light": async (c) => {
@@ -403,9 +403,7 @@ export const screens = {
   },
   "style-position": async (c) => {
     const app = await style(c);
-    await app.page.locator("meowcal-choice-menu button").click();
-    await app.page.locator("meowcal-choice-menu [popover]:popover-open").waitFor();
-    await restPointer(app);
+    await app.page.locator(".appearance-reset").scrollIntoViewIfNeeded();
     return app.picture();
   },
   "style-cover": async (c) => {

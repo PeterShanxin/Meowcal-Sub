@@ -18,7 +18,9 @@ const folder =
   process.argv[2] ?? fileURLToPath(new URL("../../src/assets/sketch/", import.meta.url));
 await mkdir(folder, { recursive: true });
 const boxed = (drawings) =>
-  Object.fromEntries(Object.entries(drawings).map(([name, draw]) => [name, [[0, 0, 400, 320], draw]]));
+  Object.fromEntries(
+    Object.entries(drawings).map(([name, draw]) => [name, [[0, 0, 400, 320], draw]]),
+  );
 const all = { ...boxed({ ...greetings, ...moments }), ...marks };
 // A stylesheet slices these two, so they say how large they are.
 const sized = new Set(["frame", "line"]);

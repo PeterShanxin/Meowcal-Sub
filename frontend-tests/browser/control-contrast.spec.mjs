@@ -23,8 +23,10 @@ const THEMES = [
 function faintControls(page, theme, root = "body") {
   return page.evaluate(
     ({ theme, root }) => {
-      (document.querySelector("#translation-island") ?? document.documentElement).dataset.theme =
-        theme;
+      const themed = document.querySelector("#translation-island") ?? document.documentElement;
+      themed.dataset.theme = theme;
+      if (root === "#translation-island")
+        themed.dataset.family = /^(sketch|minimal)-/.exec(theme)?.[1] ?? "classic";
       const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
       const luminance = (layers) => {
         ctx.clearRect(0, 0, 1, 1);
@@ -50,18 +52,22 @@ function faintControls(page, theme, root = "body") {
           layers.unshift(getComputedStyle(el).backgroundColor);
         return ["#000", ...layers];
       };
-      // A slider knob's ring is not in any computed style, so read its rule.
-      const knobRing = (el) => {
+      // A slider knob is not in any computed style, so read its rules: its ring, and its fill.
+      const knob = (el) => {
         const part = "::-webkit-slider-thumb";
-        const shadow = [...document.styleSheets]
+        const rules = [...document.styleSheets]
           .flatMap((sheet) => [...sheet.cssRules])
-          .filter((rule) => rule.selectorText?.endsWith(part) && rule.style.boxShadow)
-          .findLast((rule) => el.matches(rule.selectorText.replace(part, ""))).style.boxShadow;
+          .filter((rule) => rule.selectorText?.endsWith(part))
+          .filter((rule) => el.matches(rule.selectorText.replace(part, "")));
         const probe = el.parentElement.appendChild(document.createElement("i"));
-        probe.style.boxShadow = shadow;
-        const colors = getComputedStyle(probe).boxShadow.match(/(?:rgba?|color)\([^)]*\)/g);
+        for (const { style } of rules) {
+          if (style.boxShadow) probe.style.boxShadow = style.boxShadow;
+          if (style.background) probe.style.background = style.background;
+        }
+        const { boxShadow, backgroundColor } = getComputedStyle(probe);
+        const ring = boxShadow.match(/(?:rgba?|color)\([^)]*\)/g).at(-1);
         probe.remove();
-        return colors.at(-1);
+        return [ring, backgroundColor];
       };
       const name = (el) =>
         `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${[...el.classList].map((c) => `.${c}`).join("")}`;
@@ -76,7 +82,8 @@ function faintControls(page, theme, root = "body") {
         if (el.matches(":disabled") || el.closest("fieldset:disabled")) continue;
         const style = getComputedStyle(el);
         let ratio;
-        if (el.matches(".slider")) ratio = contrast(ground(el), knobRing(el));
+        if (el.matches(".slider"))
+          ratio = Math.max(...knob(el).map((edge) => contrast(ground(el), edge)));
         else if (el.matches(".switch"))
           ratio = contrast(ground(el), getComputedStyle(el, "::before").backgroundColor);
         else if (parseFloat(style.borderTopWidth) && style.borderTopStyle !== "none") {
@@ -102,14 +109,14 @@ function faintControls(page, theme, root = "body") {
   );
 }
 
-async function checkThemes(page, wanted, root) {
+async function checkThemes(page, wanted, root, themes = THEMES) {
   // Measure settled colors, not one halfway through a theme change. The selector
   // has to outrank the app's own `.theme-fading *`.
   const still = "transition: none !important; animation: none !important;";
   await page.addStyleTag({
     content: `html:root, html:root *, html:root *::before { ${still} }`,
   });
-  for (const theme of THEMES) {
+  for (const theme of themes) {
     let faint;
     const measure = async () => {
       const result = await faintControls(page, theme, root);
@@ -121,11 +128,17 @@ async function checkThemes(page, wanted, root) {
   }
 }
 
-async function openPage(page, path = "/") {
+async function openPage(page, path = "/", family = defaultSettings.appearance.family) {
   await page.route("**/api/**", (route) => route.fulfill({ json: null }));
   await page.route("**/api/settings", (route) =>
     route.fulfill({
-      json: { ...defaultSettings, uiLanguage: "en", sourceLanguage: "en", targetLanguage: "zh-CN" },
+      json: {
+        ...defaultSettings,
+        appearance: { ...defaultSettings.appearance, family },
+        uiLanguage: "en",
+        sourceLanguage: "en",
+        targetLanguage: "zh-CN",
+      },
     }),
   );
   await page.route("**/api/subtitle-languages", (route) =>
@@ -138,15 +151,24 @@ async function openPage(page, path = "/") {
   await page.goto(path);
 }
 
-test("controls on Home and Subtitle style stand out in every theme", async ({ page }) => {
+test("controls on Home stand out in every theme", async ({ page }) => {
   await openPage(page);
   await page.locator(".language-target").click();
   await checkThemes(page, /language-source.*language-target.*input/);
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  await expect(page.getByRole("slider").first()).toBeEnabled();
-  await checkThemes(page, /slider.*choice-trigger/);
 });
+
+for (const [family, themes, wanted] of [
+  ["classic", THEMES.slice(0, 4), /slider.*choice-trigger/],
+  ["sketch", ["sketch-light", "sketch-dark"], /slider.*appearance-reset/],
+  ["minimal", ["minimal-light", "minimal-dark"], /slider.*appearance-reset/],
+]) {
+  test(`controls on Subtitle style stand out in ${family}`, async ({ page }) => {
+    await openPage(page, "/", family);
+    await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+    await expect(page.getByRole("slider").first()).toBeEnabled();
+    await checkThemes(page, wanted, "body", themes);
+  });
+}
 
 test("controls in the settings sections stand out in every theme", async ({ page }) => {
   await openPage(page);

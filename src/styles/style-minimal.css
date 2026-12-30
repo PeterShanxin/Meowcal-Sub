@@ -113,7 +113,7 @@
   & .slider-control {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 4px;
+    gap: 8px;
   }
 
   & .slider-control output {
@@ -126,20 +126,6 @@
 
   & .slider {
     width: 100%;
-  }
-
-  & .slider::-webkit-slider-runnable-track {
-    height: 2px;
-    border-radius: 0;
-  }
-
-  & .slider::-webkit-slider-thumb {
-    width: 6px;
-    height: 20px;
-    margin-top: -9px;
-    background: var(--accent);
-    border-radius: 2px;
-    box-shadow: 0 0 0 3px var(--band);
   }
 
   & .place-row {
@@ -214,14 +200,55 @@
   }
 }
 
+.style-minimal .slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 0;
+}
+
+.style-minimal .slider::-webkit-slider-thumb {
+  width: 6px;
+  height: 20px;
+  margin-top: -9px;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 3px var(--band);
+}
+
 @media (min-width: 900px) and (min-height: 620px) {
   .style-minimal {
     --pad: 72px;
+
+    & .subtitle-preview {
+      min-height: 44vh;
+    }
+
+    & .style-controls {
+      row-gap: 28px;
+    }
+
+    & .slider-control output {
+      font-size: 44px;
+    }
   }
 }
 
 @media (min-width: 1280px) and (min-height: 760px) {
   .style-minimal {
     --pad: 120px;
+  }
+}
+
+/* The colours name themselves, so a small window keeps the seam in one row. */
+@media (max-width: 619px) {
+  .style-minimal .style-seam .list-row:has(.ink-choices) {
+    padding-inline-start: 7px;
+
+    & strong {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 }

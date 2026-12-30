@@ -78,24 +78,23 @@
   & .style-plates input:not(:checked) + span::after {
     content: none;
   }
+}
 
-  & .slider::-webkit-slider-runnable-track {
-    height: 6px;
-    background:
-      var(--pencil-on) 0 0 / calc(7px + (100% - 14px) * var(--ratio, 0)) 100% no-repeat,
-      var(--pencil-off) 0 0 / 100% 100% no-repeat;
-    border-radius: 0;
-  }
+[data-family="sketch"] .slider::-webkit-slider-runnable-track {
+  height: 6px;
+  background:
+    var(--pencil-on) 0 0 / calc(7px + (100% - 14px) * var(--ratio, 0)) 100% no-repeat,
+    var(--pencil-off) 0 0 / 100% 100% no-repeat;
+  border-radius: 0;
+}
 
-  & .slider::-webkit-slider-thumb {
-    width: 15px;
-    height: 15px;
-    margin-top: -5px;
-    background: var(--thumb);
-    border: 2px solid var(--pencil);
-    border-radius: 47% 53% 55% 45% / 52% 46% 54% 48%;
-    box-shadow: none;
-  }
+[data-family="sketch"] .slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -3px;
+  background: var(--thumb);
+  border-radius: 47% 53% 55% 45% / 52% 46% 54% 48%;
+  box-shadow: 0 0 0 2px var(--pencil);
 }
 
 /* The language lists: a sheet of the same paper. */
@@ -135,6 +134,10 @@
   & [aria-selected="true"] {
     color: var(--accent);
     font-weight: 600;
+  }
+
+  & [aria-selected="true"] small {
+    font-weight: 400;
   }
 
   & [aria-selected="true"] > span {

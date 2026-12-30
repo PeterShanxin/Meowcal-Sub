@@ -123,6 +123,20 @@
   }
 }
 
+/* A small window gives the subtitle most of the screen. */
+@media (max-width: 619px) {
+  .style-sketch {
+    & .subtitle-preview {
+      padding-inline: 10px 84px;
+    }
+
+    & .style-cinema meowcal-art {
+      right: 2px;
+      width: 88px;
+    }
+  }
+}
+
 .place-choice input {
   position: absolute;
   opacity: 0;

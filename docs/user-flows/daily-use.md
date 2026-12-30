@@ -269,7 +269,7 @@ flowchart TB
 | `home-starting` | Home while translation starts | 启动时的首页 | app | The languages and the button are locked until the start ends. Only × on the island cancels it. |
 | `finding` | Looking for subtitles | 正在寻找字幕 | app | The app looks over the whole screen for text in the script of the original language. The island waits at the top; its language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | A dashed frame marks an area that the app found. If the first line stays on screen for 15 seconds, the area goes away. Once the line changes, the area stays when the film is paused. It goes away after 60 seconds without readable text or 10 minutes without a new line. Once the user moves its translation, it stays. |
-| `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The spinner stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search. |
+| `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The animation stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search. |
 | `started` | Translation starts | 翻译开始 | app | The language pair shows for about two seconds. Then the island waits for the first subtitle. |
 | `reading` | The film with its translation | 边看边翻 | app | The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area. |
 | `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player. |
