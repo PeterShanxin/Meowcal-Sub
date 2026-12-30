@@ -1,0 +1,35 @@
+name: Temporary browser tests
+on:
+  push:
+    branches: [tmp/bt-isl]
+permissions:
+  contents: write
+concurrency:
+  group: "bt-isl"
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          mkdir -p out
+          export SPECS="$(cat tmp/specs.txt)" CH=msedge FILM=$PWD/tmp/film.webp OUT=$PWD/out MEOWCAL_SMOKE_BACKEND_ORIGIN=http://127.0.0.1:9
+          npx playwright test -c tmp/pw.config.mjs --shard ${{ matrix.shard }}/1 $(cat tmp/args.txt) > out/log.txt 2>&1 || true
+          tail -c 1500 out/log.txt
+          cp -r test-results/tmp out/results || true
+          find out -name '*.zip' -delete
+          cd out; git init -q -b out .; git config user.name preview; git config user.email preview@users.noreply.github.com
+          git add -A; git commit -qm "chore: browser test output"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:refs/heads/tmp/bt-isl-out-${{ matrix.shard }}
