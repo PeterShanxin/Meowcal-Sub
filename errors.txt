@@ -1,0 +1,6 @@
+midnight-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"midnight","reduceMotion":false,"origin":"kept","notice":"shown"}, theme midnight
+porcelain-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"porcelain","reduceMotion":false,"origin":"kept","notice":"shown"}, theme porcelain
+aurora-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"aurora","reduceMotion":false,"origin":"kept","notice":"shown"}, theme aurora
+cinema-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"cinema","reduceMotion":false,"origin":"kept","notice":"shown"}, theme cinema
+system-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"system","reduceMotion":false,"origin":"kept","notice":"shown"}, theme midnight
+none-home: after close 0, after restart 0, saved {"family":"classic","mode":"system","theme":"midnight","reduceMotion":false,"origin":"kept","notice":"shown"}, theme midnight
