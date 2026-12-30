@@ -1,8 +1,7 @@
-/* Sketch's pencil, for every window: a frame that stretches around a box, a line under what is
+/* Sketch's pencil: a frame that stretches around a box, a line under what is
    chosen, and a slider drawn as one stroke. */
 
 [data-family="sketch"] :is(.language-panel, .style-cinema)::after,
-#translation-island[data-family="sketch"]::after,
 [data-family="sketch"] .ink-choice input:checked + .ink-sample::after,
 [data-family="sketch"] :is(.segmented button, .style-plates span)::after {
   content: "";

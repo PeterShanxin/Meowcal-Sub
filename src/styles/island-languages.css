@@ -62,10 +62,10 @@
 }
 @keyframes island-pair-flash {
   from {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--band, transparent));
   }
   to {
-    background: transparent;
+    background: var(--band, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {

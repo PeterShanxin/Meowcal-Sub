@@ -1,4 +1,3 @@
-import { arc, oval } from "./pencil.mjs";
 
 // Small pictures for the Subtitle style page and the translation island. Each names its own box.
 export const marks = {};
@@ -34,18 +33,6 @@ const place = (translated, original) => [[0, 0, 200, 124], (s) => {
 marks["place-below"] = place([76, 98], 58);
 marks["place-above"] = place([36, 58], 82);
 marks["place-cover"] = place([66, 90], 0);
-
-/** The cat on the island. It dozes until there is something to translate. */
-marks.lookout = [[4, 8, 92, 84], (s) => {
-  const head = [[18,64],[13,46],[16,30],[18,10,1],[37,25,1],[50,23],[63,25,1],[82,10,1],[84,30],[87,46],[82,64],[68,79],[50,83],[32,79]];
-  s.fill(head, { color: "solid", edge: 0.3 }).line(head, { w: 5, closed: true, dry: 0 });
-  s.group("open", () => {
-    for (const x of [35, 65]) s.fill(oval(x, 48, 10.5, 11), { color: "eye", edge: 0.2 });
-    s.group("eyes", () => { for (const x of [36, 64]) s.fill(oval(x, 49, 5, 6.5), { color: "pupil", edge: 0.1 }); });
-  });
-  s.group("shut", () => { for (const x of [35, 65]) s.line(arc(x, 45, 9, 7, 15, 165), { w: 5, color: "crease", dry: 0 }); });
-  s.fill([[45,63],[50,61.5],[55,63],[50,68]], { color: "crease", edge: 0.1 });
-}];
 
 /** A pencil frame in nine slices: its corners keep their size and its sides stretch. */
 marks.frame = [[0, 0, 320, 160], (s) => {

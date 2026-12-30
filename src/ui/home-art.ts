@@ -5,7 +5,7 @@ import { prefersReducedMotion } from "../scripts/island-motion";
 import type { HomePresentation } from "./contracts";
 
 const drawings = import.meta.glob<string>(
-  ["../assets/sketch/*.svg", "!../assets/sketch/{frame,line,lookout}.svg"],
+  ["../assets/sketch/*.svg", "!../assets/sketch/{frame,line}.svg"],
   { query: "?raw", import: "default" },
 );
 

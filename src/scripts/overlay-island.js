@@ -14,6 +14,7 @@ import {
   islandTiming,
   prefersReducedMotion,
 } from "./island-motion";
+import { followSize, glide, keepsPair, restingSize, sharesRow } from "./island-glide";
 import { playFarewell } from "./island-farewell";
 import { anchor, anchorTop } from "./island-anchor";
 import { paintLatency } from "./island-latency";
@@ -101,7 +102,6 @@ export async function setupIsland({
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
     face.classList.toggle("compact", slow && view.compact);
-    face.classList.toggle("eager", Boolean(view.eager));
     find(".island-orbit").style.display = kind === "preparing" || view.eager ? "" : "none";
     find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
@@ -153,13 +153,8 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
-    const pairFaces = ["started", "controls", "waiting", "finding", "noAreas", "slow"];
-    const crossfade = changed && !(pairFaces.includes(previous) && pairFaces.includes(kind));
-    const still =
-      prefersReducedMotion() ||
-      kind === "recovering" ||
-      previous === "recovering" ||
-      Boolean(face.querySelector("[data-language-width-morph]"));
+    const crossfade = changed && !keepsPair(previous, kind);
+    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
 
     if (kind === "hidden") paintPanels[0](view);
     if (kind === "hidden" && !changed) return;
@@ -186,7 +181,7 @@ export async function setupIsland({
         }
       }
       fitSlowNotice();
-      next = { width: face.offsetWidth, height: face.offsetHeight };
+      next = restingSize(face);
       place(
         next,
         kind === "picker" || kind === "style" || face.classList.contains("stacked") ? face : null,
@@ -225,12 +220,15 @@ export async function setupIsland({
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
       const motion = islandTiming(still, face.hidden);
+      glide(face, motion.duration > 0 && sharesRow(previous, kind) ? next.width : 0);
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
         resize.onfinish = () => {
+          glide(face, 0);
           surface.hidden = face.hidden;
           void refreshHitTest();
+          render();
         };
       } else surface.hidden = face.hidden;
       size = next;
@@ -331,7 +329,7 @@ export async function setupIsland({
     attributes: true,
     attributeFilter: ["class", "style"],
   });
-  new ResizeObserver(render).observe(face);
+  followSize([face, find("#island-pair")], render);
   window.addEventListener("resize", render);
   reduced.addEventListener("change", () => {
     surface
@@ -384,6 +382,7 @@ export async function setupIsland({
       }
       if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
+        glide(face, 0);
         paintAreas({ kind: "hidden" });
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
