@@ -1,0 +1,15 @@
+name: Temporary PR text
+on:
+  push:
+    branches: [tmp/pr-body]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  body:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: jq -Rs '{body: .}' tmp/pr.md | gh api -X PATCH "repos/${{ github.repository }}/pulls/741" --input - --jq '.body[-80:]'
