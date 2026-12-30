@@ -36,7 +36,7 @@ export default {
       words: ["看日剧的", "看韩剧的", "看美剧的", "看番剧的", "看网课的", "看直播的"],
       fixed: "翻译神器",
     },
-    promise: "圈出画面里的字幕，译文就在下面。",
+    promise: "圈出画面里的字幕，译文就在下面。免费，在你电脑上翻译。",
     actions: {
       x64: { label: "下载 x64 版", hint: "Intel / AMD 电脑" },
       arm64: { label: "下载 ARM64 版", hint: "骁龙等 ARM 电脑" },

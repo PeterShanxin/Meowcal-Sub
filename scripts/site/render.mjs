@@ -158,6 +158,14 @@ function fill(text, values) {
   return text.replace(/\{(\w+)\}/g, (placeholder, key) => values[key] ?? placeholder);
 }
 
+/** Parts that stay together where the line has room for them. */
+function clauses(text, border) {
+  const parts = text.split(border);
+  return parts.length > 1
+    ? parts.map((part) => `<span class="clause">${part}</span>`).join("")
+    : text;
+}
+
 function pageContext(pageId, locale, release) {
   const product = pageId === "sub2" ? "sub2" : "sub1";
   const path = pagePath(pageId, locale);
@@ -190,15 +198,9 @@ function pageContext(pageId, locale, release) {
           /\[([^\]]+)\]\(([^)\s]+)\)/g,
           (_, label, target) => `<a href="${context.href(target)}">${label}</a>`,
         ),
-    // A Chinese heading turns the line after its punctuation, not inside a word.
-    heading: (text) =>
-      context
-        .text(text)
-        .split(/(?<=[，：])/)
-        .map((clause, _, all) =>
-          all.length > 1 ? `<span class="clause">${clause}</span>` : clause,
-        )
-        .join(""),
+    // Chinese turns the line after its punctuation, not inside a word.
+    heading: (text) => clauses(context.text(text), /(?<=[，：])/),
+    sentences: (text) => clauses(context.text(text), /(?<=。)(?!$)/),
     fill: (text) => fill(text, values),
   };
   return context;
@@ -598,7 +600,7 @@ ${renderHeader(context)}
 <div class="wrap hero-layout">
 <div class="hero-copy">
 <h1><span class="name">${context.text(page.name)}</span>${renderTagline(page.tagline, context)}</h1>
-<p class="promise">${context.text(page.promise)}</p>
+<p class="promise">${context.sentences(page.promise)}</p>
 <div class="hero-actions">
 <a class="button primary" href="#download">${context.text(copy.downloadLabel)}</a>
 <a class="button" href="#how-it-works">${context.text(copy.howLabel)}</a>

@@ -47,7 +47,8 @@ export default {
       ],
       fixed: "subtitle translator",
     },
-    promise: "Draw a box around the subtitles. Read them in your language right below.",
+    promise:
+      "Box the subtitles and read them in your language right below. Free, and translated on your own PC.",
     actions: {
       x64: { label: "Download x64", hint: "Intel or AMD PC" },
       arm64: { label: "Download ARM64", hint: "Snapdragon or other ARM PC" },

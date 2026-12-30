@@ -258,7 +258,6 @@ img,
 /* On a holiday the scene stands on the ground under the copy. */
 body:has(> [data-holiday]) .hero-copy {
   align-self: start;
-  padding-top: 0.5rem;
 }
 
 .clause {
@@ -267,7 +266,7 @@ body:has(> [data-holiday]) .hero-copy {
 
 .tagline {
   display: block;
-  font-size: clamp(2.5rem, 4.7vw, 4.125rem);
+  font-size: clamp(2.5rem, 4.6vw, 4rem);
   font-weight: 750;
   line-height: 1.18;
   letter-spacing: -0.035em;
@@ -300,7 +299,7 @@ body:has(> [data-holiday]) .hero-copy {
 }
 
 .promise {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   font-size: 1.25rem;
   line-height: 1.6;
 }
@@ -313,7 +312,7 @@ body:has(> [data-holiday]) .hero-copy {
 }
 
 .hero-actions {
-  margin-top: 1.75rem;
+  margin-top: 1.5rem;
 }
 
 .button {
