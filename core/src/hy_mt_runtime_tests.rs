@@ -37,7 +37,6 @@ fn release_asset_matches_current_windows_architecture() {
         .runtime_for_current_arch()
         .expect("current architecture should be supported");
     assert!(package.archive.file_name.ends_with(".zip"));
-    assert!(package.archive.url.contains(&package.archive.file_name));
     assert!(package.executable.relative_path.ends_with(".exe"));
     assert_eq!(package.gpu_layers, 99);
 }

@@ -63,10 +63,6 @@ async fn a_paused_model_stream_reports_waiting_then_returns_to_progress() {
 async fn interrupted_download_resumes_without_fetching_completed_bytes() {
     for (kind, expected) in [
         (
-            ArtifactKind::Runtime,
-            &["Runtime: 50%", "Runtime: 100%"][..],
-        ),
-        (
             ArtifactKind::Model,
             &[
                 "Model: 0%",

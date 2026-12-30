@@ -136,7 +136,9 @@ function Install-OrRepair {
     $paths = Get-EnginePaths $runtime
     Restore-PendingAsset $paths.RuntimeRoot
     Restore-PendingAsset $paths.Model
-    $runtimeValid = Test-Artifact $paths.Executable $runtime.executable.sizeBytes $runtime.executable.sha256
+    # The program can be the same in two archives whose libraries differ.
+    $runtimeValid = (Test-Artifact $paths.RuntimeArchive $runtime.archive.sizeBytes $runtime.archive.sha256) -and
+        (Test-Artifact $paths.Executable $runtime.executable.sizeBytes $runtime.executable.sha256)
     $modelValid = Test-Artifact $paths.Model $manifest.model.artifact.sizeBytes $manifest.model.artifact.sha256
     if (-not ($runtimeValid -and $modelValid)) { Assert-Preflight }
     New-Item -ItemType Directory -Path $paths.RuntimeRoot, $paths.ModelRoot -Force | Out-Null
@@ -144,9 +146,9 @@ function Install-OrRepair {
     $runtimeCandidate = "$($paths.RuntimeRoot).candidate"
     $modelCandidate = "$($paths.Model).candidate"
     if (-not $runtimeValid) {
-        if (-not (Test-Artifact $paths.RuntimeArchive $runtime.archive.sizeBytes $runtime.archive.sha256)) {
-            Save-Artifact $runtime.archive $paths.RuntimeArchive "runtime"
-        }
+        & (Join-Path $PSScriptRoot "core-runtime-bundle.ps1") `
+            -Architecture $(if ($runtime.architecture -eq "aarch64") { "arm64" } else { "x64" }) `
+            -Directory (Split-Path -Parent $paths.RuntimeArchive) | Out-Null
         Remove-Item -LiteralPath $runtimeCandidate -Recurse -Force -ErrorAction SilentlyContinue
         Expand-Archive -LiteralPath $paths.RuntimeArchive -DestinationPath $runtimeCandidate -Force
         $candidateExecutable = Join-Path $runtimeCandidate $runtime.executable.relativePath

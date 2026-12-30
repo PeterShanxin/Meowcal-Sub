@@ -39,7 +39,6 @@ if (-not $BinaryPath) {
     $buildArguments = @{
         Architecture = $Architecture
         Configuration = "Release"
-        BundleRuntime = $true
     }
     if ($CargoTargetDir) {
         $buildArguments.CargoTargetDir = $CargoTargetDir
@@ -109,14 +108,15 @@ try {
     if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
         throw "Missing Core distribution license: $licensePath"
     }
-    # The package embeds PP-OCRv6 and the base llama.cpp runtime.
+    # The package embeds PP-OCRv6 and the base llama.cpp runtime with LLVM OpenMP.
     # Their licenses and notices travel in the archive's LICENSE.
     $modelLicenseDirectory = Join-Path $repositoryRoot "licenses\paddleocr"
     $licenseParts = @(
         $licensePath,
         (Join-Path $modelLicenseDirectory "Notice.txt"),
         (Join-Path $modelLicenseDirectory "LICENSE"),
-        (Join-Path $repositoryRoot "licenses/llama.cpp/LICENSE")
+        (Join-Path $repositoryRoot "licenses/llama.cpp/LICENSE"),
+        (Join-Path $repositoryRoot "licenses/llvm-openmp/LICENSE.TXT")
     )
     foreach ($part in $licenseParts) {
         if (-not (Test-Path -LiteralPath $part -PathType Leaf)) {

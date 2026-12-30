@@ -23,7 +23,6 @@ const MODEL_STALL_NOTICE: Duration = limit(Duration::from_secs(5));
 
 #[derive(Clone, Copy)]
 pub(crate) enum ArtifactKind {
-    Runtime,
     Model,
     #[cfg(feature = "ppocr")]
     RecognitionPack,
@@ -44,16 +43,11 @@ impl ArtifactKind {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Runtime => "Runtime",
             Self::Model => "Model",
             #[cfg(feature = "ppocr")]
             Self::RecognitionPack => "Recognition pack",
             Self::Acceleration { .. } => "Acceleration",
         }
-    }
-
-    fn reports_estimate(self) -> bool {
-        !matches!(self, Self::Runtime)
     }
 
     fn progress_line(self, percent: u64, eta: Option<u64>) -> String {
@@ -159,9 +153,7 @@ async fn download_part(
                 } else {
                     return Err(DownloadError::Retry(message));
                 }
-                if kind.reports_estimate() {
-                    progress(format!("{label} download reconnecting."));
-                }
+                progress(format!("{label} download reconnecting."));
                 tokio::time::sleep(Duration::from_millis(500 * attempt.max(1) as u64)).await;
             }
             result => return result,
@@ -249,16 +241,13 @@ async fn download_attempt(
         .map_err(|error| DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_OPEN", &error)))?;
     let flush_failed = |error| DownloadError::file("ENGINE_DOWNLOAD_FLUSH", label, error);
     let mut written = existing;
-    let with_estimate = kind.reports_estimate();
     let mut estimate = DownloadEstimate::new(written, Instant::now());
     let mut last_activity = None;
-    if with_estimate {
-        *last_bucket = None;
-        report_progress(kind, progress, total, written, None, last_bucket, true);
-    }
+    *last_bucket = None;
+    report_progress(kind, progress, total, written, None, last_bucket, true);
     loop {
         let mut stalled = false;
-        let next = if with_estimate {
+        let next = {
             let chunk = response.chunk();
             tokio::pin!(chunk);
             tokio::select! {
@@ -269,8 +258,6 @@ async fn download_attempt(
                     chunk.await
                 }
             }
-        } else {
-            response.chunk().await
         };
         let chunk = match next {
             Ok(Some(chunk)) => chunk,
@@ -293,31 +280,27 @@ async fn download_attempt(
         if !chunk.is_empty()
             && matches!(
                 kind,
-                ArtifactKind::Model | ArtifactKind::Runtime | ArtifactKind::Acceleration { .. }
+                ArtifactKind::Model | ArtifactKind::Acceleration { .. }
             )
             && last_activity.is_none_or(|at| now.duration_since(at) >= Duration::from_secs(2))
         {
             progress(crate::protocol::install_transferred(chunk.len()));
             last_activity = Some(now);
         }
-        if with_estimate {
-            if stalled {
-                estimate = DownloadEstimate::new(written, now);
-                *last_bucket = None;
-            }
-            let sampled = estimate.sample(written, now);
-            report_progress(
-                kind,
-                progress,
-                total,
-                written,
-                estimate.remaining_seconds(total, written),
-                last_bucket,
-                stalled || sampled,
-            );
-        } else {
-            report_progress(kind, progress, total, written, None, last_bucket, false);
+        if stalled {
+            estimate = DownloadEstimate::new(written, now);
+            *last_bucket = None;
         }
+        let sampled = estimate.sample(written, now);
+        report_progress(
+            kind,
+            progress,
+            total,
+            written,
+            estimate.remaining_seconds(total, written),
+            last_bucket,
+            stalled || sampled,
+        );
     }
     file.flush().await.map_err(flush_failed)?;
     if let Some(total) = total.filter(|&total| written != total) {

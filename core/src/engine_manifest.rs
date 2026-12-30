@@ -63,6 +63,17 @@ pub struct DownloadArtifact {
     pub license_id: String,
 }
 
+/// Core embeds this archive. `scripts/core-runtime-bundle.ps1` assembles it from
+/// the downloads in `core/config/runtime-sources.v1.json`, so it has no URL.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RuntimeArchive {
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+    pub license_ids: Vec<String>,
+}
+
 // Unknown fields are rejected so a typo'd key cannot silently drop a policy
 // field (e.g. `launchArg` leaving launch_args empty). Compatible with the
 // authenticity model: the manifest is embedded per Core release, so no older
@@ -81,7 +92,7 @@ pub struct RuntimeSpec {
     #[serde(default)]
     pub launch_args: Vec<String>,
     pub install_directory: String,
-    pub archive: DownloadArtifact,
+    pub archive: RuntimeArchive,
     pub executable: InstalledExecutable,
 }
 
@@ -246,7 +257,8 @@ impl EngineManifest {
                 return invalid("duplicate or empty runtime id");
             }
             validate_relative_path(&runtime.install_directory)?;
-            validate_artifact(&runtime.archive)?;
+            validate_relative_path(&runtime.archive.file_name)?;
+            validate_size_hash(runtime.archive.size_bytes, &runtime.archive.sha256)?;
             validate_relative_path(&runtime.executable.relative_path)?;
             validate_size_hash(runtime.executable.size_bytes, &runtime.executable.sha256)?;
             crate::engine_launch::validate_runtime_launch_policy(runtime)
@@ -288,16 +300,12 @@ impl EngineManifest {
         {
             return invalid("launch policy overrides Core-owned launch configuration");
         }
-        let license_ids: HashSet<&str> = self
-            .licenses
-            .iter()
-            .map(|license| license.id.as_str())
-            .collect();
-        if !license_ids.contains(self.model.artifact.license_id.as_str())
-            || self
-                .runtimes
-                .iter()
-                .any(|runtime| !license_ids.contains(runtime.archive.license_id.as_str()))
+        let license_ids: HashSet<_> = self.licenses.iter().map(|license| &license.id).collect();
+        if !license_ids.contains(&self.model.artifact.license_id)
+            || self.runtimes.iter().any(|runtime| {
+                let ids = &runtime.archive.license_ids;
+                ids.is_empty() || ids.iter().any(|id| !license_ids.contains(id))
+            })
             || self.licenses.iter().any(|license| {
                 license.name.trim().is_empty()
                     || !license.url.starts_with("https://")

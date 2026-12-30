@@ -25,24 +25,24 @@ pub fn bundled_runtime_sha256() -> Result<Option<String>, String> {
         .transpose()
 }
 
+/// Whether this Core brings its translation runtime, in its package folder or
+/// embedded. Only a plain `cargo build` of the source does not.
+pub(crate) fn carries_runtime() -> bool {
+    crate::packaged_runtime::current().is_some() || runtime_archive::bundled().is_some()
+}
+
 /// What `install` would fetch, from the shipped manifest, so Setup can list
-/// each item with its exact size before any download starts. A bundled
-/// runtime needs no download; acceleration is `null` where it is skipped.
+/// each item with its exact size before any download starts. The runtime is
+/// never downloaded; acceleration is `null` where it is skipped.
 pub(crate) async fn setup_downloads(
     manifest: &EngineManifest,
     paths: &HyMtInstallPaths,
     installed: bool,
 ) -> serde_json::Value {
-    let bundled =
-        runtime_archive::BUNDLED.is_some() || crate::packaged_runtime::current().is_some();
-    let runtime_bytes = match manifest.runtime_for_current_arch() {
-        Ok(runtime) if !bundled => Some(runtime.archive.size_bytes),
-        _ => None,
-    };
     serde_json::json!({
         "modelBytes": manifest.model.artifact.size_bytes,
-        "runtimeBundled": bundled,
-        "runtimeBytes": runtime_bytes,
+        "runtimeBundled": carries_runtime(),
+        "runtimeBytes": null,
         "verified": installed,
         "accelerationBytes": crate::snapdragon::pending_download(paths).await,
     })
@@ -165,8 +165,7 @@ async fn install_candidate(
             progress,
             &runtime.archive,
             &paths.runtime_archive,
-            runtime_archive::BUNDLED,
-            allow_download,
+            runtime_archive::bundled(),
         )
         .await?;
         emit_progress(

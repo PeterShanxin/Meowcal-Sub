@@ -13,8 +13,8 @@ fn offline_assets_are_found_in_a_previous_core_install() {
     let manifest = EngineManifest::parse(
         &include_str!("../config/engine-manifest.v1.json")
             .replacen("\"sizeBytes\": 1133080512", "\"sizeBytes\": 5", 1)
-            .replacen("\"sizeBytes\": 12868798", "\"sizeBytes\": 3", 1)
-            .replacen("\"sizeBytes\": 33576473", "\"sizeBytes\": 3", 1),
+            .replacen("\"sizeBytes\": 13390589", "\"sizeBytes\": 3", 1)
+            .replacen("\"sizeBytes\": 34056806", "\"sizeBytes\": 3", 1),
     )
     .unwrap();
     let runtime = manifest.runtime_for_current_arch().unwrap();

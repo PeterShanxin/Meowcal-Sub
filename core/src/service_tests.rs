@@ -81,15 +81,7 @@ async fn status_lists_setup_downloads_from_the_shipped_manifest() {
     assert_eq!(downloads["verified"], false);
     let bundled = cfg!(meowcal_bundled_runtime);
     assert_eq!(downloads["runtimeBundled"], bundled);
-    let archive = manifest
-        .runtime_for_current_arch()
-        .unwrap()
-        .archive
-        .size_bytes;
-    assert_eq!(
-        downloads["runtimeBytes"],
-        if bundled { json!(null) } else { json!(archive) }
-    );
+    assert_eq!(downloads["runtimeBytes"], json!(null));
     // Only a qualified Snapdragon X1 lists the NPU runtime; CI hosts have none.
     if !cfg!(all(windows, target_arch = "aarch64")) {
         assert_eq!(downloads["accelerationBytes"], json!(null));

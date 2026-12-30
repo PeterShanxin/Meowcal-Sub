@@ -201,3 +201,17 @@ fn acceleration_label_and_layer_count_must_agree() {
         Err(ManifestError::Invalid(_))
     ));
 }
+#[test]
+fn runtime_archives_are_embedded_and_name_their_licenses() {
+    let ids = "\"licenseIds\": [\"llama-cpp-mit\", \"llvm-openmp\"]";
+    for changed in [
+        "\"licenseIds\": []",
+        "\"licenseIds\": [\"llama-cpp-mit\", \"unknown\"]",
+        // Core brings the archive, so no address may come back unnoticed.
+        "\"licenseIds\": [\"llama-cpp-mit\"], \"url\": \"https://example.invalid/runtime.zip\"",
+    ] {
+        let manifest = SHIPPED_MANIFEST.replacen(ids, changed, 1);
+        assert_ne!(manifest, SHIPPED_MANIFEST);
+        assert!(EngineManifest::parse(&manifest).is_err(), "{changed}");
+    }
+}

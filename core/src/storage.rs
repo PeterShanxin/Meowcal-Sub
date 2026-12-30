@@ -286,7 +286,9 @@ pub async fn import_legacy(
             break;
         }
     }
-    if require_complete && ((!packaged && archive.is_none()) || model.is_none()) {
+    // An earlier Core's archive can differ from the one that this Core carries.
+    let has_runtime = archive.is_some() || crate::installer::carries_runtime();
+    if require_complete && (!has_runtime || model.is_none()) {
         return Err("CORE_ASSETS_UNVERIFIED: verified local archive and model are required; run install or repair".into());
     }
     let imports = [

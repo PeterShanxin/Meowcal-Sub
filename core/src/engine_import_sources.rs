@@ -40,8 +40,9 @@ pub(crate) fn import_candidates(
 }
 
 /// Whether `storage::import_legacy` would find a runtime archive and a model to
-/// install from without a download. Sizes only: the import hashes both before
-/// copying.
+/// install from without a download. An archive that this Core carries counts, so
+/// an update that replaces the runtime does not ask for setup again. Sizes only:
+/// the import hashes both before copying.
 pub fn assets_available_offline(
     paths: &HyMtInstallPaths,
     roots: &[PathBuf],
@@ -52,7 +53,7 @@ pub fn assets_available_offline(
     };
     let candidates = import_candidates(paths, roots, manifest, runtime);
     let sized = |path: &Path, size: u64| path.metadata().is_ok_and(|file| file.len() == size);
-    (crate::packaged_runtime::current().is_some()
+    (crate::installer::carries_runtime()
         || candidates
             .iter()
             .any(|candidate| sized(&candidate.paths.runtime_archive, runtime.archive.size_bytes)))

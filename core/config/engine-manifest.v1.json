@@ -31,11 +31,10 @@
       "launchArgs": ["--no-kv-offload"],
       "installDirectory": "llama-b10155-opencl-adreno-arm64",
       "archive": {
-        "fileName": "llama-b10155-bin-win-opencl-adreno-arm64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10155/llama-b10155-bin-win-opencl-adreno-arm64.zip",
-        "sizeBytes": 12868798,
-        "sha256": "1b0ead2eec5489574dd6889390ee24c6c0cd8bd20d68cd4f6a28930c7ada9b07",
-        "licenseId": "llama-cpp-mit"
+        "fileName": "llama-b10155-bin-win-opencl-adreno-arm64-llvm-openmp.zip",
+        "sizeBytes": 13390589,
+        "sha256": "ad4162f492b4088a9c57857912879e19345d7a17c9e418685c09fe4c85f6c84a",
+        "licenseIds": ["llama-cpp-mit", "llvm-openmp"]
       },
       "executable": {
         "relativePath": "llama-server.exe",
@@ -50,11 +49,10 @@
       "gpuLayers": 99,
       "installDirectory": "llama-b10155-vulkan-x64",
       "archive": {
-        "fileName": "llama-b10155-bin-win-vulkan-x64.zip",
-        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10155/llama-b10155-bin-win-vulkan-x64.zip",
-        "sizeBytes": 33576473,
-        "sha256": "d9d6c72ab8922123b7fb040b4178105e96f15e296cc4b6c3153b938a1c7ff0b4",
-        "licenseId": "llama-cpp-mit"
+        "fileName": "llama-b10155-bin-win-vulkan-x64-llvm-openmp.zip",
+        "sizeBytes": 34056806,
+        "sha256": "a38aac21084b12650d16ad1f3abcce7458125a225215313921199a1c3d4113e8",
+        "licenseIds": ["llama-cpp-mit", "llvm-openmp"]
       },
       "executable": {
         "relativePath": "llama-server.exe",
@@ -91,6 +89,12 @@
       "id": "llama-cpp-mit",
       "name": "llama.cpp MIT License",
       "url": "https://github.com/ggml-org/llama.cpp/blob/master/LICENSE",
+      "distributionReview": "recorded"
+    },
+    {
+      "id": "llvm-openmp",
+      "name": "Apache License 2.0 with LLVM Exceptions",
+      "url": "https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/openmp/LICENSE.TXT",
       "distributionReview": "recorded"
     }
   ],

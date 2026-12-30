@@ -4,6 +4,7 @@ param()
 $ErrorActionPreference = "Stop"
 $repositoryRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 & (Join-Path $PSScriptRoot "core-package-workflow.Tests.ps1")
+& (Join-Path $PSScriptRoot "core-runtime-bundle.Tests.ps1")
 $packageScript = Join-Path $repositoryRoot "scripts\package-core.ps1"
 $verifyScript = Join-Path $repositoryRoot "scripts\verify-core-package.ps1"
 $verifyReleaseScript = Join-Path $repositoryRoot "scripts\verify-core-release-assets.ps1"
@@ -123,6 +124,10 @@ try {
         -DestinationPath $destination `
         -MetadataDestinationPath $metadataDestination `
         -LicenseDestinationPath $licenseDestination
+    foreach ($license in @("licenses/llama.cpp/LICENSE", "licenses/llvm-openmp/LICENSE.TXT")) {
+        $text = [IO.File]::ReadAllText((Join-Path $repositoryRoot $license)).TrimEnd()
+        if (-not [IO.File]::ReadAllText($licenseDestination).Contains($text)) { throw "The Core package lacks $license." }
+    }
     if ($verified.ArchiveSha256 -ne $checksumHash) {
         throw "Verifier returned an unexpected archive digest."
     }

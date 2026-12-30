@@ -42,6 +42,13 @@ the [upstream b10155 release](https://github.com/ggml-org/llama.cpp/blob/b10155/
 Unreleased Core packages include the matching Windows architecture’s archive and
 carry the MIT terms in the Core package license.
 
+In that archive, LLVM's OpenMP runtime 20.1.8 replaces Microsoft's build of the
+same library. It is licensed under the
+[Apache License 2.0 with LLVM Exceptions](licenses/llvm-openmp/LICENSE.TXT). Its
+unmodified license text comes from the
+[upstream 20.1.8 release](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/openmp/LICENSE.TXT)
+and also travels in the Core package license.
+
 ## Word lists for the name table
 
 `src-tauri/data/names/zh-common.txt` and `zh-place.txt` are derived from the

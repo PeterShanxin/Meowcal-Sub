@@ -130,8 +130,14 @@ pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> 
     let root = lock_or_recover(&state.setup_model_source).clone()?;
     let runtime = manifest.runtime_for_current_arch().ok()?;
     let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
-    let checked =
-        super::search::remembered(root.clone(), paths.model, &manifest.model.artifact).await;
+    let artifact = &manifest.model.artifact;
+    let checked = super::search::remembered(
+        root.clone(),
+        paths.model,
+        artifact.size_bytes,
+        &artifact.sha256,
+    )
+    .await;
     if checked.is_none() {
         let mut source = lock_or_recover(&state.setup_model_source);
         if source.as_ref() == Some(&root) {
@@ -145,7 +151,14 @@ pub(super) async fn chosen_archive(state: &AppState, manifest: &EngineManifest) 
     let root = lock_or_recover(&state.recovery.chosen_archive).clone()?;
     let runtime = manifest.runtime_for_current_arch().ok()?;
     let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
-    super::search::remembered(root, paths.runtime_archive, &runtime.archive).await
+    let archive = &runtime.archive;
+    super::search::remembered(
+        root,
+        paths.runtime_archive,
+        archive.size_bytes,
+        &archive.sha256,
+    )
+    .await
 }
 
 async fn verify(

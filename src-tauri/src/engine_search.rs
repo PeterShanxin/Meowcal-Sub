@@ -159,9 +159,10 @@ fn read_lock(root: &Path) -> std::io::Result<Option<std::fs::File>> {
 pub(super) async fn remembered(
     root: PathBuf,
     path: PathBuf,
-    artifact: &meowcal_core::engine_manifest::DownloadArtifact,
+    size: u64,
+    sha256: &str,
 ) -> Option<PathBuf> {
-    let (size, hash) = (artifact.size_bytes, artifact.sha256.clone());
+    let hash = sha256.to_owned();
     // A cancelled caller can return while this read finishes with its lock.
     tokio::task::spawn_blocking(move || {
         let _lock = read_lock(&root).ok()??;

@@ -121,6 +121,7 @@
       "../licenses/tencent-hy/License.txt",
       "../licenses/tencent-hy/Notice.txt",
       "../licenses/llama.cpp/LICENSE",
+      "../licenses/llvm-openmp/LICENSE.TXT",
       "../licenses/paddleocr/LICENSE",
       "../licenses/paddleocr/Notice.txt"
     ],
