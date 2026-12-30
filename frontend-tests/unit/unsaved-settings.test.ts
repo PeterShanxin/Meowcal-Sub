@@ -12,10 +12,10 @@ it("names an edit by its label in Settings, and never drops one it does not know
     changedSettings(defaultSettings, {
       ...defaultSettings,
       targetLanguage: "ko-KR",
-      appearance: { ...appearance, theme: "aurora" },
+      appearance: { ...appearance, family: "minimal", mode: "dark", theme: "aurora" },
       translation: { ...translation, translateAllOcrText: true },
     }),
-  ).toEqual(["Languages", "Translate any text", "Theme"]);
+  ).toEqual(["Languages", "Translate any text", "Theme", "Light or dark", "Palette"]);
   expect(changedSettings(defaultSettings, { ...defaultSettings, minimizeToTray: false })).toEqual([
     "Settings",
   ]);

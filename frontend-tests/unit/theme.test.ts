@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAppearance,
+  chooseFamily,
+  defaultAppearance,
   followAppAppearance,
   followSystemTheme,
   installMotionTokens,
   normalizeAppearance,
   resolveTheme,
+  savedAppearance,
+  uiThemes,
 } from "../../src/ui/theme";
 
 function element() {
@@ -26,6 +30,7 @@ function element() {
 let root: ReturnType<typeof element>;
 let systemLight = false;
 let reducedBySystem = false;
+const stored = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 beforeEach(() => {
@@ -35,6 +40,11 @@ beforeEach(() => {
   reducedBySystem = false;
   listeners.clear();
   vi.stubGlobal("document", { documentElement: root });
+  stored.clear();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  });
   vi.stubGlobal("window", {
     setTimeout,
     matchMedia: (query: string) => ({
@@ -54,22 +64,93 @@ const paint = (target: ReturnType<typeof element>, theme: string, reduceMotion =
   applyAppearance(target as unknown as HTMLElement, normalizeAppearance({ theme, reduceMotion }));
 
 describe("appearance preferences", () => {
-  it("keeps a known theme and falls back to Midnight for anything else", () => {
-    expect(normalizeAppearance({ theme: "aurora", reduceMotion: true })).toEqual({
-      theme: "aurora",
-      reduceMotion: true,
+  it("gives a new user Sketch, following Windows", () => {
+    expect(normalizeAppearance(undefined)).toEqual(defaultAppearance);
+    expect(defaultAppearance).toMatchObject({
+      family: "sketch",
+      mode: "system",
+      origin: "default",
     });
-    expect(normalizeAppearance({ theme: "neon", reduceMotion: "yes" })).toEqual({
-      theme: "midnight",
-      reduceMotion: false,
-    });
-    expect(normalizeAppearance(undefined)).toEqual({ theme: "midnight", reduceMotion: false });
   });
 
-  it("follows Windows only for the system choice", () => {
-    expect(resolveTheme("system", true)).toBe("porcelain");
-    expect(resolveTheme("system", false)).toBe("midnight");
-    expect(resolveTheme("cinema", true)).toBe("cinema");
+  it.each(uiThemes)("keeps the %s look saved before there were several themes", (theme) => {
+    const kept = normalizeAppearance({ theme, reduceMotion: true });
+    expect(kept).toMatchObject({ family: "classic", theme, reduceMotion: true, origin: "kept" });
+    for (const light of [true, false])
+      expect(resolveTheme(kept, light)).toBe(
+        theme === "system" ? (light ? "porcelain" : "midnight") : theme,
+      );
+  });
+
+  it("falls back for a value this version does not know", () => {
+    expect(
+      normalizeAppearance({
+        family: "neon",
+        mode: "dusk",
+        theme: "neon",
+        origin: 1,
+        notice: null,
+        reduceMotion: "yes",
+      }),
+    ).toEqual(defaultAppearance);
+  });
+
+  it("follows Windows only when asked to", () => {
+    const of = (family: "sketch" | "minimal", mode: "system" | "light" | "dark", light: boolean) =>
+      resolveTheme({ family, mode, theme: "aurora" }, light);
+    expect(of("sketch", "system", true)).toBe("sketch-light");
+    expect(of("sketch", "system", false)).toBe("sketch-dark");
+    expect(of("minimal", "light", false)).toBe("minimal-light");
+    expect(of("minimal", "dark", true)).toBe("minimal-dark");
+  });
+});
+
+describe("settings from an earlier version", () => {
+  const engine = { translation: { localEngine: { model: "hy-mt" } } };
+  const paintedBefore = (value: unknown) => stored.set("meowcal.appearance", JSON.stringify(value));
+
+  it("keeps the saved palette", () => {
+    expect(savedAppearance({ ...engine, appearance: { theme: "cinema" } })).toMatchObject({
+      family: "classic",
+      theme: "cinema",
+      origin: "kept",
+      notice: "none",
+    });
+  });
+
+  it("keeps Midnight for someone who never opened the theme choices", () => {
+    expect(savedAppearance(engine)).toMatchObject({ family: "classic", theme: "midnight" });
+  });
+
+  it("keeps the last look painted when the settings hold none", () => {
+    paintedBefore({ theme: "aurora", reduceMotion: false });
+    expect(savedAppearance(engine)).toMatchObject({ family: "classic", theme: "aurora" });
+  });
+
+  it("does not take a new user for an earlier one after setup", () => {
+    expect(savedAppearance({ translation: { localEngine: { model: null } } })).toEqual(
+      defaultAppearance,
+    );
+    paintedBefore(defaultAppearance);
+    expect(savedAppearance(engine)).toEqual(defaultAppearance);
+  });
+});
+
+describe("choosing a theme", () => {
+  it("tells a new user's pick from an earlier user's move and return", () => {
+    const picked = chooseFamily(defaultAppearance, "classic");
+    expect(picked).toMatchObject({ family: "classic", origin: "chosen" });
+    expect(chooseFamily(picked, "sketch").origin).toBe("chosen");
+
+    const moved = chooseFamily(normalizeAppearance({ theme: "aurora" }), "sketch");
+    expect(moved).toMatchObject({ family: "sketch", theme: "aurora", origin: "switched" });
+    const back = chooseFamily(moved, "classic");
+    expect(back).toMatchObject({ family: "classic", theme: "aurora", origin: "returned" });
+    expect(chooseFamily(back, "minimal").origin).toBe("switched");
+  });
+
+  it("changes nothing when the theme is already the current one", () => {
+    expect(chooseFamily(defaultAppearance, "sketch")).toBe(defaultAppearance);
   });
 });
 
@@ -165,5 +246,6 @@ describe("following the main window's appearance", () => {
     tauri.answer({ appearance: { theme: "cinema", reduceMotion: false } });
     await following;
     expect(island.dataset.theme).toBe("cinema");
+    expect(JSON.parse(stored.get("meowcal.appearance")!)).toMatchObject({ theme: "cinema" });
   });
 });
