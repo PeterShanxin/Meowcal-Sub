@@ -1,0 +1,21 @@
+
+Running 8 tests using 4 workers, shard 1 of 1
+
+light now {"x":259,"y":348,"width":469,"height":42}
+light 3 {"x":259,"y":348,"width":469,"height":42}
+light 2 {"x":259,"y":348,"width":469,"height":42}
+light 1 {"x":259,"y":348,"width":469,"height":42}
+  ok 3 [desktop] › tmp\island-look.spec.mjs:30:88 › light now (16.5s)
+  ok 1 [desktop] › tmp\island-look.spec.mjs:30:88 › light 3 (16.7s)
+  ok 4 [desktop] › tmp\island-look.spec.mjs:30:88 › light 2 (16.6s)
+  ok 2 [desktop] › tmp\island-look.spec.mjs:30:88 › light 1 (16.8s)
+dark 1 {"x":259,"y":348,"width":469,"height":42}
+dark 2 {"x":259,"y":348,"width":469,"height":42}
+dark now {"x":259,"y":348,"width":469,"height":42}
+dark 3 {"x":259,"y":348,"width":469,"height":42}
+  ok 5 [desktop] › tmp\island-look.spec.mjs:30:88 › dark 1 (6.7s)
+  ok 6 [desktop] › tmp\island-look.spec.mjs:30:88 › dark 2 (6.8s)
+  ok 8 [desktop] › tmp\island-look.spec.mjs:30:88 › dark now (7.0s)
+  ok 7 [desktop] › tmp\island-look.spec.mjs:30:88 › dark 3 (7.0s)
+
+  8 passed (26.9s)
