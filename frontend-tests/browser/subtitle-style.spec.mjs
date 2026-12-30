@@ -224,8 +224,7 @@ test("a language swap clears the old subtitle from the live region", async ({ pa
   await page.evaluate(() => window.overlayTest.line(1, 800, "cpu", 1, "等一下。"));
   const live = page.locator("#subtitle-announcer");
   await expect(live).toHaveText("等一下。");
-  await page.locator("#island-pair").click();
-  await page.locator("#island-picker .language-swap").click();
+  await page.locator("#island-pair .language-swap").click();
   await expect(page.locator(".subtitle-text")).toBeHidden();
   await expect(live).toHaveText("");
 });
@@ -244,8 +243,7 @@ test("only a successful swap or interruption clears both announcements", async (
       throw new Error("OCR_UNAVAILABLE");
     };
   });
-  await page.locator("#island-pair").click();
-  const swap = page.locator("#island-picker .language-swap");
+  const swap = page.locator("#island-pair .language-swap");
   await swap.click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(live).toHaveText(["First", "Second"]);

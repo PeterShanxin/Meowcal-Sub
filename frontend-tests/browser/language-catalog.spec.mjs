@@ -56,7 +56,7 @@ async function openMixedPair(page) {
       ocrEngine: "ppOcrV6",
     }),
   );
-  await page.locator("#island-pair").click();
+  await expect(page.locator("#island-pair")).toBeVisible();
 }
 
 test("the island recognizes mixed tags and swaps using the released values", async ({ page }) => {

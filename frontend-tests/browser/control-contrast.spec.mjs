@@ -3,7 +3,16 @@ import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
 import { openOverlay, test } from "./overlay-fixture.mjs";
 
-const THEMES = ["midnight", "porcelain", "aurora", "cinema"];
+const THEMES = [
+  "midnight",
+  "porcelain",
+  "aurora",
+  "cinema",
+  "sketch-light",
+  "sketch-dark",
+  "minimal-light",
+  "minimal-dark",
+];
 
 /**
  * The visible controls whose edge stands out less than 3:1 from what is around
@@ -76,9 +85,16 @@ function faintControls(page, theme, root = "body") {
           if (/,\s*0\)$|\/\s*0\)$/.test(edge) && !el.matches(".primary-button")) continue;
           // A border is painted over the control's own fill.
           ratio = contrast(ground(el.parentElement), style.backgroundColor, edge);
+        } else if (el.matches("#island-pair .language-trigger, .session-panel .language-trigger")) {
+          ratio = contrast(ground(el), style.color);
         } else continue;
         result.seen.push(name(el));
-        if (ratio < 3) result.faint.push(`${name(el)} ${ratio.toFixed(2)}`);
+        const threshold = el.matches(
+          "#island-pair .language-trigger, .session-panel .language-trigger",
+        )
+          ? 4.5
+          : 3;
+        if (ratio < threshold) result.faint.push(`${name(el)} ${ratio.toFixed(2)}`);
       }
       return result;
     },
@@ -179,7 +195,6 @@ test("controls on the island stand out in every theme", async ({ page }) => {
   await expect(page.locator("#island-font-size")).toBeVisible();
   await checkThemes(page, /island-font-size.*island-plate-opacity/, "#translation-island");
   await page.keyboard.press("Escape");
-  await page.locator("#island-pair").click();
-  await expect(page.locator("#island-picker .language-target")).toBeVisible();
+  await expect(page.locator("#island-pair .language-target")).toBeVisible();
   await checkThemes(page, /language-source.*language-target/, "#translation-island");
 });

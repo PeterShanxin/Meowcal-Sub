@@ -373,16 +373,17 @@ test("a redrawn plate starts above the box when Subtitle style says above", asyn
   });
   await found(page, THERE);
   await page.getByRole("button", { name: "Redraw" }).click();
-  await page.mouse.move(140, 390);
+  // Clear of the island, whose lower edge springs around 390 as the question opens.
+  await page.mouse.move(140, 396);
   await page.mouse.down();
   await page.mouse.move(390, 450);
   await page.mouse.up();
-  await expect(frame(page, 1)).toHaveCSS("top", "390px");
+  await expect(frame(page, 1)).toHaveCSS("top", "396px");
   await expect(plate(page, 1).locator(".subtitle-text")).toHaveText("");
   await say(page, 1, "Next line", 3);
   await expect(plate(page, 1)).toBeVisible();
   const box = await plate(page, 1).boundingBox();
-  expect(box.y + box.height).toBeCloseTo(380, 0);
+  expect(box.y + box.height).toBeCloseTo(386, 0);
 });
 
 test("redrawing a quiet area leaves the other area and its line in place", async ({ page }) => {

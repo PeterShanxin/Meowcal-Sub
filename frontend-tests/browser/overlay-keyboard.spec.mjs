@@ -24,7 +24,9 @@ test("select shortcut reaches the island during translation with the pointer out
   await page.clock.runFor(5100);
   await expect.poll(() => clickThrough(page)).toBe(true);
   for (const id of [
-    "island-pair",
+    "island-pair .language-source",
+    "island-pair .language-swap",
+    "island-pair .language-target",
     "island-add-area",
     "settings-button",
     "exit-translation-button",
@@ -39,9 +41,13 @@ test("select shortcut reaches the island during translation with the pointer out
       await expect(page.locator("#area-draw")).toBeHidden();
       expect(await returns(page)).toBe(0);
     }
-    if (id === "island-pair" || id === "settings-button") {
+    if (
+      id.includes("language-source") ||
+      id.includes("language-target") ||
+      id === "settings-button"
+    ) {
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByRole(id === "settings-button" ? "dialog" : "listbox")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(button).toBeFocused();
       expect(await returns(page)).toBe(0);
@@ -69,8 +75,14 @@ test("a screen-sized area keeps the island and the plate within keyboard reach",
   const pair = page.locator("#island-pair");
   await expect(pair).toBeVisible();
   await select(page);
-  await expect(pair).toBeFocused();
-  for (const id of ["island-add-area", "settings-button", "exit-translation-button"]) {
+  await expect(pair.locator(".language-source")).toBeFocused();
+  for (const id of [
+    "island-pair .language-swap",
+    "island-pair .language-target",
+    "island-add-area",
+    "settings-button",
+    "exit-translation-button",
+  ]) {
     await page.keyboard.press("Tab");
     await expect(page.locator("#" + id)).toBeFocused();
   }
@@ -119,6 +131,8 @@ test("Tab reaches both plates and switching away cancels the return", async ({ p
   await expect(page.locator("#island-pair")).toBeVisible();
   await select(page);
   for (const selector of [
+    "#island-pair .language-swap",
+    "#island-pair .language-target",
     "#island-add-area",
     "#island-areas",
     "#settings-button",
@@ -127,7 +141,7 @@ test("Tab reaches both plates and switching away cancels the return", async ({ p
     '[data-plate="1"] .plate-merge',
     '[data-plate="2"]',
     '[data-plate="2"] .plate-merge',
-    "#island-pair",
+    "#island-pair .language-source",
   ]) {
     await page.keyboard.press("Tab");
     await expect(page.locator(selector)).toBeFocused();
@@ -143,9 +157,18 @@ test("preparation offers Cancel and exit gives focus back once", async ({ page }
   await select(page);
   await expect(page.locator("#island-cancel")).toBeFocused();
   await page.evaluate(() => window.overlayTest.start(1, "warm"));
-  await expect(page.locator("#settings-button")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.locator("#exit-translation-button")).toBeFocused();
+  // Cancel is gone, so the focus moves to the first control: the languages work at once.
+  await expect(page.locator("#island-pair .language-source")).toBeFocused();
+  for (const selector of [
+    "#island-pair .language-swap",
+    "#island-pair .language-target",
+    "#island-add-area",
+    "#settings-button",
+    "#exit-translation-button",
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(page.locator(selector)).toBeFocused();
+  }
   await page.keyboard.press("Enter");
   await expect(page.locator("#exit-translation-button")).toBeDisabled();
   await page.evaluate(() => {
