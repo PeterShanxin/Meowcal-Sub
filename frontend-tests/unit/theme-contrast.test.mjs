@@ -45,7 +45,9 @@ function contrast(ground, ...layers) {
 }
 
 describe("theme contrast", () => {
-  const grounds = ["bg", "surface", "surface-2", "surface-menu", "dialog-bg", "island-bg"];
+  const grounds = ["bg", "surface", "surface-2", "surface-menu", "dialog-bg"];
+  // Sketch wears the shared island, so it has no ground of its own for one.
+  const groundsOf = (name) => (name.startsWith("sketch") ? grounds : [...grounds, "island-bg"]);
 
   const clear = "rgba(0, 0, 0, 0)";
 
@@ -56,7 +58,7 @@ describe("theme contrast", () => {
 
   it.each(names)("%s draws control edges at 3:1 or more on every ground", (name) => {
     const values = theme(name);
-    for (const ground of grounds) {
+    for (const ground of groundsOf(name)) {
       for (const fill of ["clear", "well", "surface-raised"])
         expect(
           contrast(values[ground], values[fill] ?? clear, values["line-control"]),
@@ -72,7 +74,7 @@ describe("theme contrast", () => {
   // WCAG 1.4.3. Text and the words on a filled button.
   it.each(names)("%s writes text at 4.5:1 or more on every ground", (name) => {
     const values = theme(name);
-    for (const ground of grounds)
+    for (const ground of groundsOf(name))
       for (const text of ["text-1", "text-2"])
         expect(contrast(values[ground], values[text]), `${text} on ${ground}`).toBeGreaterThan(4.5);
     expect(contrast(values["primary-fill"], values["primary-ink"])).toBeGreaterThan(4.5);

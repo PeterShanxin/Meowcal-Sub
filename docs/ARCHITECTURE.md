@@ -597,9 +597,10 @@ The resolved name (`sketch-dark`, `minimal-light`, `midnight`, …) goes on
 `data-family` for the rules that differ in layout and shape. `appearance-parts.ts`
 holds the controls of the Subtitle style page once; `appearance-view.ts` lays them
 out for each family. `styles/pencil.css` draws Sketch’s frames, rings and sliders in
-the main window and on the island, whose own shapes are in `overlay-sketch.css` and
-`overlay-minimal.css`. The main window emits
-`ui-appearance-changed`, which the overlay uses to theme the translation island.
+the main window. The main window emits `ui-appearance-changed`, which the overlay uses
+to theme the translation island. The island has one light and one dark look, those of
+Porcelain and Midnight, for Sketch and every Classic palette (`island-theme.ts`);
+Minimal has an island of its own, whose shapes are in `overlay-minimal.css`.
 Subtitle plates use the overlay's style fields, including `textColor` and
 `plateOpacity`. `home-art.ts` holds Sketch’s drawings; `home-lines.ts` holds the
 example lines of Minimal's Home.

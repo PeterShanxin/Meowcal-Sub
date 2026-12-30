@@ -450,9 +450,9 @@ you to the top of the selected section.
 **Unreleased — themes.** **Settings → General → Theme** has three themes.
 **Sketch** puts a small drawing beside the greeting, and some of the drawings
 move now and then. **Minimal** shows an example line in both of your languages.
-Each has its own **Subtitle style** page and its own translation island: in Sketch,
-a small cat on the island dozes until there is a subtitle to translate.
-Both come in light and dark, and follow Windows unless you choose one. **Classic**
+Each has its own **Subtitle style** page. Both come in light and dark, and follow
+Windows unless you choose one. The translation island is light or dark to match,
+and Minimal gives it a shape of its own. **Classic**
 keeps Midnight, Porcelain, Aurora, and Cinema. New users start with Sketch. If you
 used the app before, it keeps the look you had, and Home tells you once about the
 new themes: **Explore themes** takes you to them, **×** closes the message.

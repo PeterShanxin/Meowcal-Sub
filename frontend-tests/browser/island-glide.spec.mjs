@@ -95,3 +95,32 @@ test("with reduced motion the island takes its new width at once", async ({ page
   await expect(page.locator(".island-face")).not.toHaveClass(/gliding/);
   expect(await island.evaluate((el) => el.getAnimations().length)).toBe(0);
 });
+
+test("Minimal's languages keep their own ground through the change of a language", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    window.overlayTest.emit("ui-appearance-changed", {
+      family: "minimal",
+      mode: "light",
+      theme: "midnight",
+      reduceMotion: false,
+    }),
+  );
+  const pair = page.locator("#island-pair");
+  const ground = () => pair.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(page.locator("#translation-island")).toHaveAttribute("data-theme", "minimal-light");
+  const own = await ground();
+  await page.evaluate(() => {
+    const pair = document.querySelector("#island-pair");
+    pair.addEventListener("animationstart", () => {
+      const flash = pair.getAnimations().find((one) => one.animationName);
+      flash.pause();
+      flash.currentTime = flash.effect.getComputedTiming().endTime - 0.01;
+    });
+  });
+  await pair.locator(".language-target").click();
+  await page.getByRole("listbox").getByRole("option", { name: "German", exact: true }).click();
+  await expect(pair).toHaveClass(/flash/);
+  await expect.poll(ground).toBe(own);
+});

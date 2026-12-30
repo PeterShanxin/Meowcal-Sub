@@ -146,14 +146,18 @@ export function applyAppearance(target: HTMLElement, preferences: AppearancePref
 /**
  * Keeps `target` in the main window's theme from a window of its own: reads the
  * saved choice, then follows the main window's changes and Windows light/dark.
+ * `adapt` lets the target wear a look of its own for that choice.
  */
-export async function followAppAppearance(target: HTMLElement): Promise<void> {
+export async function followAppAppearance(
+  target: HTMLElement,
+  adapt = (chosen: AppearancePreferences) => chosen,
+): Promise<void> {
   let current = normalizeAppearance(cachedAppearance());
-  applyAppearance(target, current);
   const paint = (next: AppearancePreferences) => {
     current = next;
-    applyAppearance(target, next);
+    applyAppearance(target, adapt(next));
   };
+  paint(current);
   let changes = 0;
   followSystemTheme(() => paint(current));
   await window.TauriBridge.event.listen(APPEARANCE_EVENT, (event) => {

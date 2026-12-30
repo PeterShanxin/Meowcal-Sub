@@ -1,58 +1,61 @@
 import { expect } from "@playwright/test";
 import { openOverlay, test } from "./overlay-fixture.mjs";
 
-const wear = (page, family) =>
+const wear = (page, appearance) =>
   page.evaluate(
-    (family) =>
-      window.overlayTest.emit("ui-appearance-changed", {
-        family,
-        mode: "dark",
-        theme: "midnight",
-        reduceMotion: true,
-      }),
-    family,
+    (appearance) =>
+      window.overlayTest.emit("ui-appearance-changed", { ...appearance, reduceMotion: true }),
+    appearance,
   );
-const waiting = (page) =>
-  page.evaluate(() =>
-    window.overlayTest.emit("subtitle-activity", {
-      sessionId: window.overlayTest.sessionId,
-      captureId: 9,
-      state: "waiting",
-    }),
-  );
+const looks = (page, selector) =>
+  page.locator(selector).evaluate((element) => {
+    const { backgroundColor, borderTopLeftRadius } = getComputedStyle(element);
+    return { backgroundColor, borderTopLeftRadius };
+  });
 
-test("the cat on Sketch's island opens its eyes for a subtitle and closes them without one", async ({
-  page,
-}) => {
-  await openOverlay(page);
-  await wear(page, "sketch");
-  const cat = page.locator(".island-cat");
-  await page.evaluate(() => window.overlayTest.line());
-  await expect(page.locator(".island-face")).toHaveAttribute("data-kind", "controls");
-  await expect(cat.locator(".art-open")).toBeVisible();
-  await expect(cat.locator(".art-shut")).toBeHidden();
-  await waiting(page);
-  await expect(page.locator(".island-face")).toHaveAttribute("data-kind", "waiting");
-  await expect(cat.locator(".art-shut")).toBeVisible();
-  await expect(cat.locator(".art-open")).toBeHidden();
-});
-
-test("each theme cuts the island its own corners, and only Sketch has the cat", async ({
-  page,
-}) => {
+test("every theme but Minimal shares one light and one dark island", async ({ page }) => {
   await openOverlay(page);
   await page.evaluate(() => window.overlayTest.line());
   const island = page.locator("#translation-island");
-  for (const [family, corner] of [
-    ["minimal", "7px"],
-    ["sketch", "13px 15px"],
-    ["classic", "20px"],
+  await expect(island).toHaveAttribute("data-state", "controls", { timeout: 5000 });
+  const classic = (theme) => ({ family: "classic", mode: "system", theme });
+  const sketch = (mode) => ({ family: "sketch", mode, theme: "aurora" });
+  for (const [theme, others] of [
+    ["porcelain", [sketch("light")]],
+    ["midnight", [sketch("dark"), classic("aurora"), classic("cinema")]],
   ]) {
-    await wear(page, family);
-    await expect(island).toHaveAttribute("data-family", family);
-    const cut = () => island.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-    if (family !== "classic") await expect.poll(cut).toBe(corner);
-    else expect(parseFloat(await cut())).toBeGreaterThan(15);
-    await expect(page.locator(".island-cat")).toBeVisible({ visible: family === "sketch" });
+    await wear(page, classic(theme));
+    await expect(island).toHaveAttribute("data-theme", theme);
+    const own = await looks(page, "#translation-island");
+    for (const other of others) {
+      await wear(page, other);
+      await expect(island).toHaveAttribute("data-family", "classic");
+      await expect(island).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("#island-tooltip")).toHaveAttribute("data-theme", theme);
+      expect(await looks(page, "#translation-island")).toEqual(own);
+    }
+  }
+});
+
+test("the shared island follows Windows between light and dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openOverlay(page);
+  const island = page.locator("#translation-island");
+  await wear(page, { family: "sketch", mode: "system", theme: "midnight" });
+  await expect(island).toHaveAttribute("data-theme", "porcelain");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(island).toHaveAttribute("data-theme", "midnight");
+});
+
+test("Minimal keeps an island of its own, light and dark", async ({ page }) => {
+  await openOverlay(page);
+  await page.evaluate(() => window.overlayTest.line());
+  const island = page.locator("#translation-island");
+  for (const mode of ["light", "dark"]) {
+    await wear(page, { family: "minimal", mode, theme: "midnight" });
+    await expect(island).toHaveAttribute("data-theme", `minimal-${mode}`);
+    await expect
+      .poll(async () => (await looks(page, "#translation-island")).borderTopLeftRadius)
+      .toBe("7px");
   }
 });
