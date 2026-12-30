@@ -7,7 +7,14 @@ import { visibleSupportCode } from "./error-copy";
 import "./home-art";
 import { homeArt } from "./home-art";
 import { greetingLine } from "./home-greeting";
-import { barFit, homeLines, stacksButtons, subtitleHeading, subtitleLine } from "./home-lines";
+import {
+  barFit,
+  homeLines,
+  SMALL_BAR,
+  stacksButtons,
+  subtitleHeading,
+  subtitleLine,
+} from "./home-lines";
 import {
   findingLine,
   findingMenu,
@@ -228,6 +235,14 @@ export function renderHome(
   `;
   const startLabel = t(finds ? "Start translation" : "Select subtitle area");
   const stacked = sketch && hasLastAreas && stacksButtons(startLabel, t("Use last areas"));
+  const fit = (room?: number) =>
+    barFit(
+      [languageLabel(sourceLanguage), languageLabel(targetLanguage)],
+      // While the selector is open, the button squeezes its longer label in.
+      selecting ? [startLabel] : [startLabel, presentation.actionLabel],
+      snapshot.lastAreas ? t("Use last areas") : "",
+      room,
+    );
   const lines = family === "minimal" && starting ? homeLines(sourceLanguage, targetLanguage) : null;
 
   return html`
@@ -244,10 +259,7 @@ export function renderHome(
                 ${notices(snapshot, presentation, actions)}${lines && subtitleLine(lines.source)}
               </div>
               <div class="home-target">
-                <div
-                  class="home-bar"
-                  data-fit=${barFit([languageLabel(sourceLanguage), languageLabel(targetLanguage)], [startLabel, presentation.actionLabel], snapshot.lastAreas ? t("Use last areas") : "")}
-                >
+                <div class="home-bar" data-fit=${fit()} data-small=${fit(SMALL_BAR)}>
                   ${pair}
                   <div class=${actionsClass}>${buttons}</div>
                 </div>

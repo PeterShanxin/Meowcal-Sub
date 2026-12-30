@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { barFit, homeLines, lastTrain, stacksButtons } from "../../src/ui/home-lines";
+import { barFit, homeLines, lastTrain, SMALL_BAR, stacksButtons } from "../../src/ui/home-lines";
 import { loadLanguageCatalog } from "../../src/ui/languages";
 import { subtitleCatalog } from "../subtitle-catalog";
 
@@ -36,6 +36,13 @@ describe("room for the controls on the seam", () => {
     ],
   ])("%s with %s and %s is %s", (names, action, last, fit) => {
     expect(barFit(names, [action], last)).toBe(fit);
+  });
+
+  it("takes a second row sooner in the smallest window", () => {
+    const names = ["Simplified Chinese", "English"];
+    expect(barFit(names, ["Select subtitle area"], "")).toBe("wide");
+    expect(barFit(names, ["Select subtitle area"], "", SMALL_BAR)).toBe("stacked");
+    expect(barFit(["日语", "中文（简体）"], ["开始翻译"], "使用上次区域", SMALL_BAR)).toBe("tight");
   });
 
   it("stacks the buttons when their labels don't fit beside the drawing", () => {

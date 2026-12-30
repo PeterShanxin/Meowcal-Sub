@@ -315,6 +315,33 @@
   }
 }
 
+/* The same in a small window, where fewer names and labels fit in one row. */
+@media (max-width: 619px) {
+  [data-family="minimal"] .home-screen:has(.home-bar[data-small="stacked"]) {
+    --bar: 48px;
+    --rows: 104px;
+    grid-template-rows: minmax(max-content, 44fr) minmax(max-content, 56fr);
+
+    & .home-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      min-height: var(--rows);
+    }
+
+    & .home-actions {
+      align-self: flex-end;
+    }
+
+    & .home-source {
+      padding-bottom: calc(var(--rows) / 2 + var(--size) * 0.2);
+    }
+
+    & .home-target {
+      padding-top: calc(var(--rows) / 2 + var(--size) * 0.24);
+    }
+  }
+}
+
 /* At high zoom the longest thing the main button says still fits beside its icon. */
 @media (max-width: 450px) {
   [data-family="minimal"] .home-bar .home-action {

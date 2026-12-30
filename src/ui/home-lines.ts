@@ -89,18 +89,20 @@ const labelWidth = (text: string, latin: number) =>
 export const stacksButtons = (action: string, lastAreas: string) =>
   labelWidth(action + lastAreas, 7.9) > 230;
 
+/** What the bar measures in the smallest window. */
+export const SMALL_BAR = 502;
+
 /**
  * How much of the bar its controls need. "wide" fits every label in the default
  * window, "tight" leaves the last-areas button its icon there, and "stacked"
  * needs a second row in small windows. `actions` holds what the main button says now
- * and at rest, so the bar keeps its rows from one state to the next.
+ * and at rest, so the bar keeps its rows from one state to the next. `room` is what the
+ * bar measures, by default in the 680px window.
  */
-export function barFit(languageNames: string[], actions: string[], lastAreas: string) {
+export function barFit(languageNames: string[], actions: string[], lastAreas: string, room = 612) {
   const width = (text: string) => labelWidth(text, 7.2);
   const need = width(languageNames.join("")) + Math.max(...actions.map(width)) + 246;
   const last = lastAreas ? 58 : 0;
-  // What the bar measures in the 680px default window.
-  const room = 612;
   if (need + last + 18 + width(lastAreas) <= room) return "wide";
   return need + last <= room ? "tight" : "stacked";
 }
