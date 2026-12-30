@@ -1,0 +1,17 @@
+/* Setup's drawings belong to Sketch, and give way when the window is short. */
+.wizard-content > meowcal-art {
+  display: none;
+}
+
+@media (min-height: 560px) {
+  [data-family="sketch"] .wizard-content > meowcal-art {
+    display: block;
+    width: 190px;
+    aspect-ratio: 5 / 4;
+    margin-bottom: 10px;
+  }
+
+  [data-family="sketch"] .wizard-content > meowcal-art + .finish-mark {
+    display: none;
+  }
+}

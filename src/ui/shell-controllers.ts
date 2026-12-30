@@ -1,25 +1,22 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { rollGreeting } from "./home-greeting";
 import {
-  APPEARANCE_CACHE_KEY,
   applyAppearance,
   followSystemTheme,
   installMotionTokens,
-  normalizeAppearance,
+  rememberAppearance,
+  savedAppearance,
   type AppearancePreferences,
 } from "./theme";
 
 type Host = ReactiveControllerHost & HTMLElement;
-
-// Settings arrive after the first paint; the last applied choice paints it instead.
-const CACHE_KEY = APPEARANCE_CACHE_KEY;
 
 /** Keeps the window's theme and motion preference in step with settings. */
 export class AppearanceController implements ReactiveController {
   private stopFollowing?: () => void;
 
   constructor(
-    host: Host,
+    private readonly host: Host,
     private readonly read: () => AppearancePreferences | null,
   ) {
     host.addController(this);
@@ -27,9 +24,12 @@ export class AppearanceController implements ReactiveController {
 
   hostConnected(): void {
     installMotionTokens();
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) applyAppearance(document.documentElement, normalizeAppearance(JSON.parse(cached)));
-    this.stopFollowing = followSystemTheme(() => this.apply());
+    // Settings arrive after the first paint; the last applied choice paints it instead.
+    applyAppearance(document.documentElement, savedAppearance(null));
+    this.stopFollowing = followSystemTheme(() => {
+      this.apply();
+      this.host.requestUpdate();
+    });
   }
 
   hostUpdated(): void {
@@ -44,7 +44,7 @@ export class AppearanceController implements ReactiveController {
     const preferences = this.read();
     if (!preferences) return;
     applyAppearance(document.documentElement, preferences);
-    localStorage.setItem(CACHE_KEY, JSON.stringify(preferences));
+    rememberAppearance(preferences);
   }
 }
 

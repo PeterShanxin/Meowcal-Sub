@@ -19,6 +19,7 @@ import {
 } from "./setup-plan";
 import { downloadList, installRow, overallProgress } from "./setup-items-view";
 import type { Overall } from "./setup-overall";
+import { drawing, heading } from "./setup-heading";
 import "./language-pair-picker";
 import "./usage-statistics";
 
@@ -78,11 +79,6 @@ const copyLabels: Record<CopyState, string> = {
   failed: "Couldn’t copy",
 };
 
-function heading(title: string, lead?: string): TemplateResult {
-  return html`<h1 tabindex="-1">${title}</h1>
-    ${lead ? html`<p class="wizard-lead">${lead}</p>` : nothing}`;
-}
-
 /** The raw message behind a code stays out of the text; an install keeps it in the copied details. */
 function setupErrorText({ error, supportCode: code, stage }: SetupView): string {
   const message = error ?? "";
@@ -118,6 +114,7 @@ function welcome(view: SetupView): TemplateResult {
     [t("Install and test"), t("Setup checks the engine with a sample translation.")],
   ];
   return html`<section class="wizard-content">
+    ${drawing("birds")}
     ${heading(
       t("Welcome to Meowcal Sub"),
       t("Meowcal Sub reads subtitles on your screen and translates them on this PC."),
@@ -252,7 +249,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
 
 function finish(view: SetupView): TemplateResult {
   return html`<section class="wizard-content">
-    ${icon("check-circle", "finish-mark")}
+    ${drawing("popcorn")}${icon("check-circle", "finish-mark")}
     ${
       view.existingEngine
         ? heading(t("Existing setup detected"))
