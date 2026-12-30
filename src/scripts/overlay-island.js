@@ -4,7 +4,7 @@ import { t, subscribeLocale } from "../i18n/index";
 import { isStore, windowsRepair } from "../ui/store-repair";
 import { startFailure } from "../ui/repair-next-step";
 import { describeError } from "../ui/error-copy";
-import { languageLabel, resolveLanguage } from "../ui/languages";
+import { resolveLanguage } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
 import * as session from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
@@ -17,6 +17,7 @@ import {
 import { playFarewell } from "./island-farewell";
 import { anchor, anchorTop } from "./island-anchor";
 import { paintLatency } from "./island-latency";
+import { setupIslandTooltip } from "./island-tooltip";
 
 const dot = { width: 12, height: 12 };
 
@@ -40,6 +41,7 @@ export async function setupIsland({
 }) {
   const model = new TranslationIsland();
   const surface = document.getElementById("translation-island");
+  const tooltip = setupIslandTooltip(surface);
   const face = surface.querySelector(".island-face");
   const note = surface.querySelector(".island-farewell");
   const find = (selector) => face.querySelector(selector);
@@ -54,7 +56,6 @@ export async function setupIsland({
     return region ? anchor(surface, region, size, areas, panel) : anchorTop(surface, size);
   };
   const message = find(".island-message"),
-    target = find(".island-target"),
     time = find(".island-time"),
     backend = find(".island-backend");
   const error = find("#island-exit-error");
@@ -101,7 +102,6 @@ export async function setupIsland({
     face.classList.toggle("stacked", stacked);
     face.classList.toggle("compact", slow && view.compact);
     find(".island-orbit").style.display = kind === "preparing" || view.eager ? "" : "none";
-    find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
     find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
@@ -109,23 +109,13 @@ export async function setupIsland({
     const failure = kind === "failed" ? startFailure(view.message) : null;
     if (stacked) setText(home, failure?.action.label ?? session.exitLabel(view));
     home.disabled = exit.disabled = exiting;
-    exit.title = t(exiting ? "overlay.exiting" : "overlay.exit");
+    exit.dataset.islandTooltip = t(exiting ? "overlay.exiting" : "overlay.exit");
     exit.removeAttribute("data-i18n-title");
-    target.hidden = kind !== "started";
-    message.hidden = kind === "controls";
+    message.hidden = kind === "controls" || kind === "started";
     message.setAttribute("role", stacked ? "alert" : "status");
-    if (kind !== "started") message.removeAttribute("aria-label");
-    if (kind === "started") {
-      const source = languageLabel(view.source);
-      setText(target, languageLabel(view.target));
-      setText(message, source);
-      message.setAttribute(
-        "aria-label",
-        t("overlay.languagePair", { source, target: target.textContent }),
-      );
-    } else if (kind === "suggestion") {
+    if (kind === "suggestion") {
       setText(message, suggestionMessage(view));
-    } else if (kind !== "controls" && kind !== "picker") {
+    } else if (kind !== "controls" && kind !== "picker" && kind !== "started") {
       setText(message, failure?.text ?? t(`overlay.${kind}`));
     }
     paintLatency(time, backend, view);
@@ -162,15 +152,23 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
-    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
+    const pairFaces = ["started", "controls", "waiting", "finding", "noAreas", "slow"];
+    const crossfade = changed && !(pairFaces.includes(previous) && pairFaces.includes(kind));
+    const still =
+      prefersReducedMotion() ||
+      kind === "recovering" ||
+      previous === "recovering" ||
+      Boolean(face.querySelector("[data-language-width-morph]"));
 
+    if (kind === "hidden") paintPanels[0](view);
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
     const focused =
       previous !== "picker" && document.hasFocus() && face.contains(document.activeElement)
         ? document.activeElement
         : null;
-    const old = changed && !surface.hidden && !face.hidden && !still ? face.cloneNode(true) : null;
+    const old =
+      crossfade && !surface.hidden && !face.hidden && !still ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
     // The marks on the areas lie outside the face, so they also leave when it hides.
     paintAreas(view);
@@ -211,7 +209,7 @@ export async function setupIsland({
         () => old.remove(),
       );
     }
-    if (changed && !face.hidden && !still) {
+    if (crossfade && !face.hidden && !still) {
       face.getAnimations().forEach((a) => a.cancel());
       face.animate(
         [
@@ -293,6 +291,7 @@ export async function setupIsland({
     "overlay-exit-requested": () => displayNotice.dismiss() || leave(),
     "translation-shortcut-invoked": keyboard.shortcut,
     "overlay-focus-lost": () => {
+      paintPanels[0]({ kind: "hidden" });
       keyboard.clear();
       model.closePanel();
     },
@@ -368,6 +367,7 @@ export async function setupIsland({
     canAdjustRegion: () => model.canAdjustRegion(),
     hit(x, y) {
       const element = document.elementFromPoint(x, y);
+      tooltip.hover(element);
       return Boolean(element?.closest("#translation-island, #area-proposal button"));
     },
     visibility(visible) {

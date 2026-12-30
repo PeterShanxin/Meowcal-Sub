@@ -51,6 +51,7 @@ body.display-stopped > :not(#display-notice) {
   pointer-events: none;
 }
 .island-face:is(
+  [data-kind="started"],
   [data-kind="controls"],
   [data-kind="waiting"],
   [data-kind="finding"],
@@ -73,6 +74,7 @@ body.display-stopped > :not(#display-notice) {
   text-wrap: balance;
 }
 .island-face:is(
+    [data-kind="started"],
     [data-kind="controls"],
     [data-kind="waiting"],
     [data-kind="finding"],
@@ -124,11 +126,6 @@ body.display-stopped > :not(#display-notice) {
   to {
     transform: rotate(360deg);
   }
-}
-.island-arrow {
-  width: 14px;
-  height: 14px;
-  color: var(--text-3);
 }
 .island-face.stacked {
   width: 268px;
@@ -190,6 +187,12 @@ body.display-stopped > :not(#display-notice) {
 .island-face[data-kind="slow"].narrow .island-meta {
   display: none;
 }
+.island-face[data-kind="slow"].narrow .language-trigger {
+  padding: 0 3px;
+}
+.island-face[data-kind="slow"].narrow .language-trigger .icon {
+  display: none;
+}
 .island-face[data-kind="slow"].stack .island-row {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -205,6 +208,13 @@ body.display-stopped > :not(#display-notice) {
 }
 .island-face[data-kind="slow"].compact .island-message {
   margin-right: 0;
+}
+/* On a very small screen the names of the languages come before the latency. */
+@media (max-width: 540px) {
+  .island-face:is([data-kind="controls"], [data-kind="slow"]) .island-meta,
+  .island-pair .language-trigger .icon {
+    display: none;
+  }
 }
 .island-home {
   display: block;
@@ -254,69 +264,12 @@ body.display-stopped > :not(#display-notice) {
   animation: none;
 }
 
-.island-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  color: var(--text-1);
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
-  cursor: pointer;
-}
-.island-pair:hover {
-  background: var(--accent-soft);
-}
-.island-pair:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-.island-pair.flash {
-  animation: island-pair-flash 0.9s ease;
-}
-@keyframes island-pair-flash {
-  from {
-    background: color-mix(in srgb, var(--accent) 28%, transparent);
-  }
-  to {
-    background: transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .island-pair.flash {
-    animation: none;
-  }
-}
-[data-reduce-motion="true"] .island-pair.flash {
-  animation: none;
-}
-.island-face[data-kind="picker"] {
-  padding: 10px 10px 12px 14px;
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-}
 .picker-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
 }
-.island-picker .overlay-tool-button {
-  width: 26px;
-  height: 26px;
-}
-.island-picker .overlay-tool-button svg {
-  width: 14px;
-  height: 14px;
-}
-.island-picker meowcal-language-pair {
-  width: min(330px, 83vw);
-}
-.island-picker .language-caption,
-.island-picker .language-name,
 .picker-head strong {
   min-width: 0;
   overflow: hidden;

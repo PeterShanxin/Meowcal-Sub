@@ -8,7 +8,11 @@ export function localizeOverlayDocument() {
   }
   for (const attribute of ["title", "aria-label"]) {
     for (const element of document.querySelectorAll(`[data-i18n-${attribute}]`)) {
-      element.setAttribute(attribute, t(element.getAttribute(`data-i18n-${attribute}`)));
+      const value = t(element.getAttribute(`data-i18n-${attribute}`));
+      if (attribute === "title" && element.closest("#translation-island")) {
+        element.dataset.islandTooltip = value;
+        element.removeAttribute("title");
+      } else element.setAttribute(attribute, value);
     }
   }
 }
