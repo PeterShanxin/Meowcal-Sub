@@ -291,7 +291,7 @@
         "zh": "可以放在原字幕下方、上方，或者直接盖住。拖动过的译文不受影响。"
       },
       "shot": "app",
-      "code": ["src/ui/appearance-view.ts", "src/ui/choice-menu.ts"]
+      "code": ["src/ui/appearance-view.ts", "src/ui/appearance-parts.ts"]
     },
     {
       "id": "style-opacity",
@@ -599,7 +599,11 @@
         "zh": "查看引擎状态和测速后选中的硬件。「CPU 兼容模式」让引擎改用 CPU 重启，暂停 GPU 文字检测。"
       },
       "shot": "app",
-      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts", "src/ui/acceleration-row.ts"]
+      "code": [
+        "src/ui/engine-settings-view.ts",
+        "src/ui/automatic-settings-view.ts",
+        "src/ui/acceleration-row.ts"
+      ]
     },
     {
       "id": "packs",
@@ -1324,8 +1328,8 @@
       "to": "style-position",
       "kind": "main",
       "when": {
-        "en": "Opens Where subtitles first appear",
-        "zh": "点开「翻译浮窗初始位置」"
+        "en": "Scrolls to Where subtitles first appear",
+        "zh": "往下翻到「翻译浮窗初始位置」"
       }
     },
     {

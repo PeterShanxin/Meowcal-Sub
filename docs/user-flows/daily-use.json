@@ -441,8 +441,8 @@
         "zh": "30 秒还没找到"
       },
       "note": {
-        "en": "The spinner stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search.",
-        "zh": "转圈停了，文字没变。妙影还在找，只是没那么勤了。切换语言会重新开始寻找。"
+        "en": "The animation stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search.",
+        "zh": "动画停了，文字没变。妙影还在找，只是没那么勤了。切换语言会重新开始寻找。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/capture_scan.rs"]

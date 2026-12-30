@@ -19,6 +19,7 @@ import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
 import { dueTour, type TourName } from "./feature-tour-state";
+import { shownFamily } from "./theme";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -121,6 +122,7 @@ export class MeowcalApp extends LitElement {
       const locked = snapshot.settingsRead !== "ready";
       return renderAppearance(
         snapshot.settings,
+        shownFamily(locked ? null : snapshot.settings.appearance),
         locked,
         (patch) => void this.controller.updateOverlay(patch),
       );

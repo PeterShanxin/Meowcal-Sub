@@ -1,0 +1,159 @@
+/* Sketch's pencil, for every window: a frame that stretches around a box, a line under what is
+   chosen, and a slider drawn as one stroke. */
+
+[data-family="sketch"] :is(.language-panel, .style-cinema)::after,
+#translation-island[data-family="sketch"]::after,
+[data-family="sketch"] .ink-choice input:checked + .ink-sample::after,
+[data-family="sketch"] :is(.segmented button, .style-plates span)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pencil);
+  pointer-events: none;
+  -webkit-mask-box-image: url("../assets/sketch/frame.svg") 40 / 14px stretch;
+}
+
+[data-family="sketch"] {
+  /* The swatches are cut by hand, and a ring is drawn around the chosen one. */
+  & .ink-choices {
+    gap: 12px;
+  }
+
+  & .ink-sample,
+  & :is(.segmented button, .style-plates span) {
+    position: relative;
+    border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px;
+  }
+
+  & .ink-choice input:checked + .ink-sample {
+    box-shadow: 0 0 0 1px var(--line-control);
+  }
+
+  & .ink-choice input:checked + .ink-sample::after,
+  & :is(.segmented button, .style-plates span)::after {
+    inset: -6px;
+    background: var(--accent);
+  }
+
+  & :is(.segmented, .style-plates) {
+    gap: 12px;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  & :is(.segmented button, .style-plates span) {
+    box-shadow: 0 0 0 1px var(--line-control);
+    font-weight: 600;
+  }
+
+  & :is([data-shade="dark"], [value="dark"] + span),
+  & [data-shade="dark"]:is(:hover, [aria-pressed="true"]),
+  & .style-plates input[value="dark"]:checked + span {
+    color: #ffffff;
+    background: #0b0b0b;
+  }
+
+  & :is([data-shade="light"], [value="light"] + span),
+  & [data-shade="light"]:is(:hover, [aria-pressed="true"]),
+  & .style-plates input[value="light"]:checked + span {
+    color: #17191e;
+    background: #f5f7fa;
+  }
+
+  /* On night paper a whole white swatch would glare. */
+  &[data-theme="sketch-dark"]
+    :is(
+      [data-shade="light"]:not([aria-pressed="true"]),
+      .style-plates input:not(:checked)[value="light"] + span
+    ) {
+    background: #c3c7d0;
+  }
+
+  & .segmented button:not([data-shade]) {
+    box-shadow: none;
+  }
+
+  & .segmented button:not([aria-pressed="true"])::after,
+  & .style-plates input:not(:checked) + span::after {
+    content: none;
+  }
+}
+
+[data-family="sketch"] .slider::-webkit-slider-runnable-track {
+  height: 6px;
+  background:
+    var(--pencil-on) 0 0 / calc(7px + (100% - 14px) * var(--ratio, 0)) 100% no-repeat,
+    var(--pencil-off) 0 0 / 100% 100% no-repeat;
+  border-radius: 0;
+}
+
+[data-family="sketch"] .slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -3px;
+  background: var(--thumb);
+  border-radius: 47% 53% 55% 45% / 52% 46% 54% 48%;
+  box-shadow: 0 0 0 2px var(--pencil);
+}
+
+/* The language lists: a sheet of the same paper. */
+[data-family="sketch"] .language-panel {
+  padding: 13px;
+  border-color: transparent;
+  border-radius: 13px 16px 12px 15px / 15px 12px 16px 13px;
+
+  &::after {
+    inset: 2px;
+    opacity: 0.85;
+  }
+
+  & input {
+    padding-inline: 6px;
+    background: transparent;
+    border-color: transparent;
+    border-radius: 0;
+    background: var(--pencil-off) bottom / 100% 5px no-repeat;
+  }
+
+  & input:focus {
+    outline: none;
+    background-image: var(--pencil-on);
+  }
+
+  & [role="option"] {
+    padding-inline: 8px;
+    border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px;
+  }
+
+  & [data-active] {
+    outline: none;
+    background: var(--accent-soft);
+  }
+
+  & [aria-selected="true"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  & [aria-selected="true"] small {
+    font-weight: 400;
+  }
+
+  & [aria-selected="true"] > span {
+    position: relative;
+  }
+
+  & [aria-selected="true"] > span:not(.choice-text)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -3px;
+    height: 5px;
+    background: var(--accent);
+    mask: url("../assets/sketch/line.svg") center / 100% 100% no-repeat;
+  }
+
+  & .icon path {
+    d: path("M4.6 12.800c1.7 1.3 3.1 2.7 4.4 4.5 2.6-4.3 6-7.9 10.7-11.1");
+  }
+}

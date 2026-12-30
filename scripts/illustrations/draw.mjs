@@ -11,14 +11,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { drawings as greetings } from "./drawings-greetings.mjs";
 import { drawings as moments } from "./drawings-moments.mjs";
+import { marks } from "./drawings-marks.mjs";
 import { Sketch } from "./pencil.mjs";
 
 const folder =
   process.argv[2] ?? fileURLToPath(new URL("../../src/assets/sketch/", import.meta.url));
 await mkdir(folder, { recursive: true });
-for (const [name, draw] of Object.entries({ ...greetings, ...moments })) {
+const boxed = (drawings) =>
+  Object.fromEntries(
+    Object.entries(drawings).map(([name, draw]) => [name, [[0, 0, 400, 320], draw]]),
+  );
+const all = { ...boxed({ ...greetings, ...moments }), ...marks };
+// A stylesheet slices these two, so they say how large they are.
+const sized = new Set(["frame", "line"]);
+for (const [name, [box, draw]] of Object.entries(all)) {
   const seed = [...name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7);
   const sketch = new Sketch(seed);
   draw(sketch);
-  await writeFile(path.join(folder, `${name}.svg`), `${sketch.svg([0, 0, 400, 320])}\n`);
+  await writeFile(path.join(folder, `${name}.svg`), `${sketch.svg(box, sized.has(name))}\n`);
 }

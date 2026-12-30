@@ -118,7 +118,7 @@ flowchart TB
   home_pair ==>|"Clicks Subtitle style"| style
   style ==>|"Drags Text size"| style_size
   style_size ==>|"Clicks Light"| style_light
-  style_light ==>|"Opens Where subtitles first appear"| style_position
+  style_light ==>|"Scrolls to Where subtitles first appear"| style_position
   style_size -->|"Picks a color"| style_color
   style_color -->|"Clicks Light"| style_light
   style_size -.->|"The settings file cannot be written"| save_failed

@@ -148,3 +148,37 @@ test("the drawings stand still when motion is reduced", async ({ page }) => {
   await expect(page.locator(".home-heading meowcal-art svg")).toBeVisible();
   await expect.poll(moving).toBe(0);
 });
+
+for (const family of ["sketch", "minimal"]) {
+  test(`${family} has a Subtitle style page of its own that changes the same settings`, async ({
+    page,
+  }) => {
+    const saved = await openHome(page, { family, origin: "chosen" });
+    await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+    await expect(page.locator("meowcal-choice-menu")).toHaveCount(0);
+    const text = page.locator(".subtitle-preview .subtitle-text");
+    await page.locator('.ink-choice[title="Yellow"]').click();
+    await expect(text).toHaveCSS("color", "rgb(255, 226, 122)");
+    await page.getByRole("button", { name: "Light", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Brown" })).toBeChecked();
+    const places = page.getByRole("radiogroup", { name: "Where subtitles first appear" });
+    await expect(places.getByRole("radio", { name: "Below the subtitle area" })).toBeChecked();
+    await places.getByText("Over the subtitle area").click();
+    // The arrow keys move through the pictures as through any other choice.
+    await page.keyboard.press("ArrowUp");
+    await expect(places.getByRole("radio", { name: "Above the subtitle area" })).toBeChecked();
+    await expect
+      .poll(() => saved.current.overlay)
+      .toMatchObject({
+        textColor: "#FFE27A",
+        lightBackground: true,
+        plateInitialPosition: "above",
+      });
+    await page.getByRole("button", { name: "Reset to defaults" }).click();
+    await expect(places.getByRole("radio", { name: "Below the subtitle area" })).toBeChecked();
+    // At high zoom nothing runs off the side.
+    await page.setViewportSize({ width: 320, height: 500 });
+    const spare = () => page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect.poll(spare).toBe(0);
+  });
+}

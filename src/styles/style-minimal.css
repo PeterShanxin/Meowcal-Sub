@@ -1,0 +1,270 @@
+/* Subtitle style in Minimal: the film fills the top of the window edge to edge. What paints the
+   subtitle sits on the seam, and its measures stand large below, as the lines do on Home. */
+
+.screen:has(> .style-minimal) {
+  scrollbar-gutter: auto;
+}
+
+.style-minimal {
+  --pad: 34px;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  position: relative;
+  min-height: 100%;
+  background: var(--band);
+
+  & > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  & .subtitle-preview {
+    min-height: clamp(168px, 36vh, 480px);
+    padding: 20px var(--pad) 44px;
+    border-radius: 0;
+  }
+
+  & .style-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 18px 48px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0 var(--pad) 18px;
+    border: 0;
+  }
+
+  & .style-seam {
+    grid-column: 1 / -1;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: -22px;
+  }
+
+  & .style-seam .list-row {
+    display: flex;
+    gap: 12px;
+    min-height: 44px;
+    padding: 5px 7px 5px 18px;
+    background: var(--pill);
+    border: 0;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  & .style-seam strong {
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  & .ink-choices {
+    gap: 8px;
+  }
+
+  & .ink-sample {
+    min-width: 46px;
+    border-radius: 999px;
+  }
+
+  & .ink-choice input:checked + .ink-sample {
+    box-shadow:
+      0 0 0 2px var(--pill),
+      0 0 0 3.5px var(--accent);
+  }
+
+  & .segmented {
+    padding: 0;
+    background: none;
+  }
+
+  & .segmented button {
+    min-width: 0;
+    padding: 0 14px;
+    border-radius: 999px;
+  }
+
+  & .segmented button[aria-pressed="true"] {
+    color: var(--primary-ink);
+    background: var(--primary-fill);
+  }
+
+  & .style-controls > label.list-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .style-controls > .list-row > strong {
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  & .slider-control {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  & .slider-control output {
+    color: var(--text-1);
+    font-size: 34px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: start;
+  }
+
+  & .slider {
+    width: 100%;
+  }
+
+  & .place-row {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .place-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  & .place-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px 8px 8px;
+    color: var(--text-2);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+
+  & .place-choice:hover {
+    background: var(--surface-hover);
+  }
+
+  & .place-choice:has(:checked) {
+    color: var(--text-1);
+    background: var(--pill);
+    font-weight: 600;
+  }
+
+  & .place-picture {
+    flex: none;
+    width: 62px;
+    height: 37px;
+    overflow: hidden;
+    color: var(--text-3);
+    background: var(--bg);
+    border-radius: 4px;
+  }
+
+  & .place-picture svg {
+    display: block;
+    width: 100%;
+  }
+
+  & .place-original {
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+
+  & .place-plate {
+    fill: currentColor;
+  }
+
+  & .place-choice:has(:checked) .place-plate {
+    fill: var(--accent);
+  }
+
+  & .appearance-reset {
+    align-self: start;
+    margin: 0 var(--pad) 18px;
+  }
+}
+
+.style-minimal .slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 0;
+}
+
+.style-minimal .slider::-webkit-slider-thumb {
+  width: 6px;
+  height: 20px;
+  margin-top: -9px;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 3px var(--band);
+}
+
+@media (min-width: 900px) and (min-height: 620px) {
+  .style-minimal {
+    --pad: 72px;
+
+    & .subtitle-preview {
+      min-height: 44vh;
+    }
+
+    & .style-controls {
+      row-gap: 28px;
+    }
+
+    & .slider-control output {
+      font-size: 44px;
+    }
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 760px) {
+  .style-minimal {
+    --pad: 120px;
+  }
+}
+
+/* At high zoom every control takes the whole width. */
+@media (max-width: 450px) {
+  .style-minimal {
+    --pad: 16px;
+
+    & .style-controls,
+    & .place-choices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    & .ink-sample {
+      min-width: 0;
+    }
+  }
+}
+
+/* The colours name themselves, so a small window keeps the seam in one row. */
+@media (max-width: 619px) {
+  .style-minimal .style-seam .list-row:has(.ink-choices) {
+    padding-inline-start: 7px;
+
+    & strong {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}

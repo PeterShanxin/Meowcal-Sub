@@ -23,7 +23,8 @@ export function islandDimensions({ width, height }: { width: number; height: num
   return {
     width: `${width}px`,
     height: `${height}px`,
-    borderRadius: `${Math.min(height / 2, 20)}px`,
+    // A theme may cut the island its own corners.
+    borderRadius: `var(--island-corners, ${Math.min(height / 2, 20)}px)`,
   };
 }
 

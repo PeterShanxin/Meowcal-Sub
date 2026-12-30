@@ -107,7 +107,8 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       expect(geometry.filter).toBe("none");
       expect(geometry.buttons.length).toBeGreaterThanOrEqual(2);
       expect(geometry.buttons.every((width) => width >= 32)).toBe(true);
-      expect(geometry.radius).toBe(Math.min(20, geometry.height / 2));
+      // Sketch, the default, cuts its own corners.
+      expect(geometry.radius).toBe(13);
       await moveCursor(page, {
         x: geometry.x + geometry.width / 2,
         y: geometry.y + geometry.height / 2,
@@ -996,9 +997,10 @@ for (const [recovery, expected] of [
         }),
       );
     }, recovery);
-    await page.reload();
+    // The first look below comes half a second before the notice, so nothing here may wait longer.
+    await page.reload({ waitUntil: "domcontentloaded" });
     const island = page.locator("#translation-island");
-    await expect(island).toBeVisible();
+    await page.waitForFunction(() => !document.querySelector("#translation-island").hidden);
     await page.evaluate(() => {
       window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "engine_recovery_failed" });
       window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "ready" });
