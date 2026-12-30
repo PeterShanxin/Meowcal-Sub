@@ -39,6 +39,15 @@ contains SHA-256 and expected size for each downloaded archive, the installed
 runtime executable, and the HY-MT model. Installation code consumes the parsed
 manifest rather than duplicating artifact constants.
 
+### 2026-12-30: assembled runtime archive
+
+The base runtime archive is no longer an upstream download. A build script
+assembles it from two pinned upstream archives, because the llama.cpp release
+carries an OpenMP library that may not be redistributed. The manifest pins the
+assembled archive, and Core embeds it, so the runtime entry has no URL and Core
+cannot fetch a replacement. `core/config/runtime-sources.v1.json` pins the inputs
+for the build only; Core never reads it.
+
 ## Consequences
 
 - an unsigned remote response cannot redirect executable installation;

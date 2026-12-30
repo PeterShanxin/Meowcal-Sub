@@ -130,9 +130,10 @@ packaged Core to confirm them. The files add about 32 MB to the x64 package and
 This starts with the first pinned Core that reports `packagedRuntime` in
 `--version-json`. Core 0.3.9 does not, and its package carries no engine files.
 
-The list includes `libomp140.<architecture>.dll` from the pinned archive. Review
-Microsoft's redistribution terms for it before a submission. Core's embedded
-archive already contains the same file.
+`libomp140.<architecture>.dll` in this list is LLVM's OpenMP runtime under the name
+that the engine imports, as in Core's embedded archive. LLVM does not sign it, so
+test the engine from a signed package with Smart App Control on before a
+submission.
 
 The optional Snapdragon runtime is still downloaded to Core's storage. Where
 Windows blocks it, Core uses the packaged engine.

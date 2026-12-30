@@ -4,8 +4,7 @@ param(
     [string]$Architecture = "auto",
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
-    [string]$CargoTargetDir,
-    [switch]$BundleRuntime
+    [string]$CargoTargetDir
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,13 +57,10 @@ if ($Configuration -eq "Release") {
 
 $runtimeEnv = 'MEOWCAL_BUNDLED_RUNTIME_ARCHIVE'
 $previousRuntime = [Environment]::GetEnvironmentVariable($runtimeEnv, 'Process')
-$runtime = $null
+$runtime = & (Join-Path $PSScriptRoot 'core-runtime-bundle.ps1') `
+    -Architecture $Architecture -Directory (Join-Path $CargoTargetDir 'bundled-runtime')
 try {
-    if ($BundleRuntime) {
-        $runtime = & (Join-Path $PSScriptRoot 'core-runtime-bundle.ps1') `
-            -Architecture $Architecture -Directory (Join-Path $CargoTargetDir 'bundled-runtime')
-    }
-    [Environment]::SetEnvironmentVariable($runtimeEnv, $(if ($runtime) { $runtime.Path }), 'Process')
+    [Environment]::SetEnvironmentVariable($runtimeEnv, $runtime.Path, 'Process')
     & cargo @arguments
     if ($LASTEXITCODE -ne 0) {
         throw "Meowcal Core $Configuration build failed for $Architecture."
@@ -90,6 +86,6 @@ if (-not $versionMatch.Success) {
 & (Join-Path $PSScriptRoot "test-core-executable.ps1") `
     -BinaryPath $binaryPath `
     -ExpectedVersion $versionMatch.Groups["version"].Value `
-    -ExpectedBundledRuntimeSha256 $(if ($runtime) { $runtime.Sha256 }) | Out-Null
+    -ExpectedBundledRuntimeSha256 $runtime.Sha256 | Out-Null
 
 Write-Output $binaryPath

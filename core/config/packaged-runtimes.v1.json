@@ -22,8 +22,8 @@
     },
     {
       "name": "libomp140.aarch64.dll",
-      "sizeBytes": 641280,
-      "sha256": "f87c3f333de0b09eda4e76096ad642a82f7ef8da350b22b7fc10b7b34ec51a23"
+      "sizeBytes": 764928,
+      "sha256": "26caae17f29aaf2238f664375b663cd306d596bc9e36e780fa88356c51fe876a"
     },
     {
       "name": "llama-common.dll",
@@ -139,8 +139,8 @@
     },
     {
       "name": "libomp140.x86_64.dll",
-      "sizeBytes": 661856,
-      "sha256": "4a20c1e5c115c29771a12324513eb109badac72180f79481527ad79d996ffb33"
+      "sizeBytes": 768000,
+      "sha256": "a12116ba72d1d6820407cf30be23da04ce79d6bb8a71a5ee71759c5a1faa6f1c"
     },
     {
       "name": "llama-common.dll",

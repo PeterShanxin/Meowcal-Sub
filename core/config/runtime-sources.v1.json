@@ -1,0 +1,30 @@
+{
+  "llama-b10155-opencl-adreno-arm64": {
+    "archive": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10155/llama-b10155-bin-win-opencl-adreno-arm64.zip",
+      "sizeBytes": 12868798,
+      "sha256": "1b0ead2eec5489574dd6889390ee24c6c0cd8bd20d68cd4f6a28930c7ada9b07"
+    },
+    "openmp": {
+      "replaces": "libomp140.aarch64.dll",
+      "entry": "libomp.dll",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10538/llama-b10538-bin-win-cpu-arm64.zip",
+      "sizeBytes": 12339124,
+      "sha256": "840396f900fbe9c452df77b3a4f76ae16c30e38e99714082e1738408c304291a"
+    }
+  },
+  "llama-b10155-vulkan-x64": {
+    "archive": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10155/llama-b10155-bin-win-vulkan-x64.zip",
+      "sizeBytes": 33576473,
+      "sha256": "d9d6c72ab8922123b7fb040b4178105e96f15e296cc4b6c3153b938a1c7ff0b4"
+    },
+    "openmp": {
+      "replaces": "libomp140.x86_64.dll",
+      "entry": "libomp.dll",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10538/llama-b10538-bin-win-cpu-x64.zip",
+      "sizeBytes": 18581006,
+      "sha256": "4438a3ccea23ffa53091647a5666b946e237e882d22639af52e319768f86e4f4"
+    }
+  }
+}

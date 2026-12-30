@@ -83,7 +83,7 @@ pub async fn verify_executable(
     .await
 }
 
-async fn verify_file(
+pub(crate) async fn verify_file(
     path: &Path,
     expected_size: u64,
     expected_hash: &str,

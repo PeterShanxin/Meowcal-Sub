@@ -15,19 +15,11 @@ pub const MIRROR: &str = "/mirror/model.gguf";
 pub const MODEL_BYTES: usize = 256 * 1024;
 /// Large enough for Core to sample both sources and choose one.
 pub const SAMPLED_MODEL_BYTES: usize = 4 * 1024 * 1024;
-const RUNTIME: &str = "/runtime.zip";
 const MODEL_FILE: &str = "drill-model.gguf";
+const LIBRARY: &str = "openmp.dll";
 
 static ENGINE: LazyLock<Vec<u8>> =
     LazyLock::new(|| std::fs::read(env!("CARGO_BIN_EXE_setup-drill-engine")).unwrap());
-static RUNTIME_ZIP: LazyLock<Arc<Vec<u8>>> = LazyLock::new(|| {
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options =
-        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    zip.start_file("llama-server.exe", options).unwrap();
-    zip.write_all(&ENGINE).unwrap();
-    Arc::new(zip.finish().unwrap().into_inner())
-});
 
 fn sha256(mut bytes: &[u8]) -> String {
     encode_hex(&digest_reader(&mut bytes).unwrap())
@@ -76,13 +68,11 @@ impl Drill {
         artifact["fallbackUrl"] = json!(server.route(MIRROR, &model, mirror));
         artifact["sizeBytes"] = json!(model.len());
         artifact["sha256"] = json!(sha256(&model));
-        let archive = server.route(RUNTIME, &RUNTIME_ZIP, &[Reply::File]);
         for (index, architecture) in ["aarch64", "x86_64"].into_iter().enumerate() {
             manifest["runtimes"][index] = json!({
                 "id": "drill", "architecture": architecture, "acceleration": "cpu",
                 "gpuLayers": 0, "installDirectory": "drill",
-                "archive": {"fileName": "drill.zip", "url": archive, "licenseId": "test",
-                    "sizeBytes": RUNTIME_ZIP.len(), "sha256": sha256(&RUNTIME_ZIP)},
+                "archive": {"fileName": "drill.zip", "licenseIds": ["test"]},
                 "executable": {"relativePath": "llama-server.exe",
                     "sizeBytes": ENGINE.len(), "sha256": sha256(&ENGINE)},
             });
@@ -90,13 +80,40 @@ impl Drill {
         manifest["requirements"] = json!({
             "minimumWindowsBuild": 0, "minimumRamBytes": 0, "minimumFreeDiskBytes": 0});
         manifest["launch"]["preferredPort"] = json!(unused_port());
-        Self {
+        let mut drill = Self {
             folder,
             model,
             server,
             manifest,
             package: None,
+        };
+        drill.bundle_library(b"library");
+        drill
+    }
+
+    /// Builds the archive that Core embeds: the engine and one library.
+    pub fn bundle_library(&mut self, library: &[u8]) {
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (name, bytes) in [("llama-server.exe", ENGINE.as_slice()), (LIBRARY, library)] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(bytes).unwrap();
         }
+        let archive = zip.finish().unwrap().into_inner();
+        self.put(&self.bundled_runtime(), &archive);
+        for runtime in self.manifest["runtimes"].as_array_mut().unwrap() {
+            runtime["archive"]["sizeBytes"] = json!(archive.len());
+            runtime["archive"]["sha256"] = json!(sha256(&archive));
+        }
+    }
+
+    fn bundled_runtime(&self) -> PathBuf {
+        self.folder.join("bundled-runtime.zip")
+    }
+
+    pub fn installed_library(&self) -> PathBuf {
+        self.root().join("runtime").join("drill").join(LIBRARY)
     }
 
     /// Replaces both scripts, as when the network or a source changes.
@@ -169,6 +186,7 @@ impl Drill {
         };
         command
             .env("MEOWCAL_DRILL_MANIFEST", manifest)
+            .env("MEOWCAL_DRILL_BUNDLED_RUNTIME", self.bundled_runtime())
             .env("MEOWCAL_DRILL_ENGINE", self.folder.join("engine-mode"));
         Core::start(command, &self.storage())
     }
@@ -314,6 +332,11 @@ impl Core {
     pub fn install_until(&mut self, stop: impl Fn(&str) -> bool) -> Outcome {
         self.send("install", json!({}));
         self.follow(stop)
+    }
+
+    pub fn status(&mut self) -> Value {
+        self.send("status", json!({}));
+        self.follow(|_| false).result.unwrap()
     }
 
     /// Starts the installed engine, as when the app begins a session.

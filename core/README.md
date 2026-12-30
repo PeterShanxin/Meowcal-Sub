@@ -36,12 +36,21 @@ files and shortens the network and engine start limits to a tenth. Never enable
 it in a package. Add a scenario under `core/tests/setup_drill/` for each new way
 that first setup can fail.
 
-Unreleased: release packages embed only their architecture’s pinned base
-llama.cpp archive. Packaging checks its size and SHA-256 before building, then
-compares the executable’s reported embedded hash to the manifest. Setup verifies
-the archive again before extracting it. Plain source builds without the archive
-retain the verified download path. The model and optional Snapdragon files are
-not bundled.
+Unreleased: `build-core.ps1` and release packages embed only their architecture’s
+pinned base llama.cpp archive. Packaging checks its size and SHA-256 before
+building, then compares the executable’s reported embedded hash to the manifest.
+Setup verifies the archive again before extracting it. A plain `cargo build` has
+no translation runtime, and its setup stops with `CORE_ASSETS_UNVERIFIED`. The
+model and optional Snapdragon files are not bundled.
+
+Unreleased: the archive is not the upstream one. llama.cpp b10155 carries
+Microsoft's `libomp140.<architecture>.dll` from `debug_nonredist`, which Microsoft
+does not allow others to redistribute. `scripts/core-runtime-bundle.ps1` downloads
+the two archives pinned in `config/runtime-sources.v1.json`, stores LLVM's
+`libomp.dll` under the name that the engine imports, and copies every other byte.
+The result must match the hash in `config/engine-manifest.v1.json`, and an OpenMP
+library other than the pinned LLVM build stops packaging. To change either
+download, run the script, then update that hash and `config/packaged-runtimes.v1.json`.
 
 ## API 1
 
@@ -77,7 +86,7 @@ byte count. Core advertises `installTransferActivity` and emits
 `CORE_INSTALL_BYTES: 1024` only after writing or verifying data, including
 optional acceleration files. Consumers use these frames to renew the install
 inactivity budget, not as UI copy.
-Runtime archives report `Runtime: 42%`. Optional acceleration files report
+Core 0.3.9 and earlier report `Runtime: 42%` for a downloaded runtime archive. Optional acceleration files report
 `Acceleration 2/3: 42%` with the same optional ETA suffix as the model.
 The sample uses only bytes written during the current uninterrupted transfer.
 `Model download waiting for data.`, `Model download reconnecting.`,
@@ -89,8 +98,8 @@ The API 1 status field `acceleration` reports `cpu`, `gpu`, or `npu` for
 the running translation worker. It is `null` when Core has no running worker.
 Unreleased: the status field `downloads` says what `install` would fetch, from
 the shipped manifest, so a first-run screen can list sizes before downloading:
-`modelBytes`; `runtimeBundled` and `runtimeBytes` (`null` when the runtime is
-bundled or packaged); `verified` (the installed state); and `accelerationBytes`, the
+`modelBytes`; `runtimeBundled` and `runtimeBytes` (always `null`: Core brings its
+runtime); `verified` (the installed state); and `accelerationBytes`, the
 Snapdragon runtime bytes `install` adds (`0` when already installed, `null`
 where it is skipped: no qualified NPU, or CPU-only mode). Older Cores omit it.
 Consumers verify version, API, required capabilities, IDs, and reply shape.

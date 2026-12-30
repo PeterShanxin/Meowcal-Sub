@@ -34,6 +34,17 @@ pub(crate) fn packaged_runtimes() -> Option<String> {
     Some(std::fs::read_to_string(path).expect("drill file list should be readable"))
 }
 
+/// The archive that the drill's Core embeds.
+#[cfg(feature = "setup-drill")]
+pub(crate) fn bundled_runtime() -> Option<&'static [u8]> {
+    static ARCHIVE: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+    let read = || {
+        let path = std::env::var_os("MEOWCAL_DRILL_BUNDLED_RUNTIME")?;
+        Some(std::fs::read(path).expect("drill runtime should be readable"))
+    };
+    ARCHIVE.get_or_init(read).as_deref()
+}
+
 /// Whether Core may start the engine on this host.
 pub(crate) const fn engine_supported() -> bool {
     cfg!(any(windows, feature = "setup-drill"))
