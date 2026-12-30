@@ -61,6 +61,15 @@
     background: #f5f7fa;
   }
 
+  /* On night paper a whole white swatch would glare. */
+  &[data-theme="sketch-dark"]
+    :is(
+      [data-shade="light"]:not([aria-pressed="true"]),
+      .style-plates input:not(:checked)[value="light"] + span
+    ) {
+    background: #c3c7d0;
+  }
+
   & .segmented button:not([data-shade]) {
     box-shadow: none;
   }

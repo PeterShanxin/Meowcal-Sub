@@ -373,7 +373,7 @@ export class Sketch {
             : `<path class="art-${p.color}-fill" d="${p.d}"/>`,
         )
         .join("");
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(" ")}"${sized ? ` width="${box[2]}" height="${box[3]}"` : ""} fill="none" aria-hidden="true" focusable="false">${paint(this.parts)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(" ")}"${sized ? ` width="${box[2]}" height="${box[3]}"` : ""} fill="${sized ? "#000" : "none"}" aria-hidden="true" focusable="false">${paint(this.parts)}</svg>`;
   }
 }
 

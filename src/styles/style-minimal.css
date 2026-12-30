@@ -8,9 +8,10 @@
 .style-minimal {
   --pad: 34px;
   display: grid;
-  grid-template-rows: auto 1fr;
-  min-height: 100%;
+  grid-template-rows: auto auto 1fr;
   position: relative;
+  min-height: 100%;
+  background: var(--band);
 
   & > h1 {
     position: absolute;
@@ -21,7 +22,7 @@
   }
 
   & .subtitle-preview {
-    min-height: clamp(168px, 42vh, 480px);
+    min-height: clamp(168px, 36vh, 480px);
     padding: 20px var(--pad) 44px;
     border-radius: 0;
   }
@@ -34,7 +35,6 @@
     min-inline-size: 0;
     margin: 0;
     padding: 0 var(--pad) 18px;
-    background: var(--band);
     border: 0;
   }
 
@@ -209,9 +209,8 @@
   }
 
   & .appearance-reset {
-    position: absolute;
-    right: var(--pad);
-    bottom: 14px;
+    align-self: start;
+    margin: 0 var(--pad) 18px;
   }
 }
 

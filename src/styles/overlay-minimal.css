@@ -4,17 +4,19 @@
 #translation-island[data-family="minimal"] {
   --island-corners: 7px;
 
-  & .island-face:is(
+  &
+    .island-face:is(
       [data-kind="started"],
       [data-kind="controls"],
       [data-kind="waiting"],
       [data-kind="finding"],
       [data-kind="noAreas"]
     ) {
-    padding: 0 0 0 0;
+    padding: 0;
   }
 
-  & .island-face:is(
+  &
+    .island-face:is(
       [data-kind="started"],
       [data-kind="controls"],
       [data-kind="waiting"],
@@ -128,10 +130,6 @@
     color: var(--primary-ink);
     background: var(--primary-fill);
     font-weight: 600;
-  }
-
-  & .language-panel [aria-selected="true"][data-active] {
-    box-shadow: inset 0 0 0 2px var(--primary-ink);
   }
 }
 
