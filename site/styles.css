@@ -286,8 +286,18 @@ body:has(> [data-holiday]) .hero-copy {
 }
 
 .turning > .rest,
+.perks > .rest,
 .words > i {
   grid-area: 1 / 1;
+}
+
+/* The end of the line under the headline: as wide as its last words from the start. */
+.perks {
+  display: inline-grid;
+  justify-items: start;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-weight: 600;
 }
 
 .tagline > .fixed {
@@ -1533,6 +1543,46 @@ figcaption {
       word-arrive 0.45s ease-out calc(var(--first-turn) + 6 * var(--turn-time)) forwards;
   }
 
+  /* Free, no ads, free, no ads, then both. Each one whooshes in from the right when a
+     word of the headline turns, so the two never move at different times. */
+  .perks {
+    --turn-time: 1.9s;
+    --first-turn: 3.9s;
+  }
+
+  .perks .words > i {
+    position: relative;
+    animation:
+      whoosh-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15)
+        calc(var(--first-turn) + (var(--turn) - 1) * var(--turn-time)) backwards,
+      whoosh-out 0.2s ease-in calc(var(--first-turn) + var(--turn) * var(--turn-time) - 0.2s)
+        forwards;
+  }
+
+  .perks .words > i:first-child {
+    animation: whoosh-out 0.2s ease-in calc(var(--first-turn) - 0.2s) forwards;
+  }
+
+  .perks > .rest {
+    animation: whoosh-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15)
+      calc(var(--first-turn) + 3 * var(--turn-time)) backwards;
+  }
+
+  /* The pencil strokes behind a word that rushes in */
+  .perks .words > i:not(:first-child)::after {
+    content: "";
+    position: absolute;
+    inset: 0.45em -1.5em 0.4em calc(100% + 0.1em);
+    background:
+      linear-gradient(currentcolor 0 0) 0 0 / 70% 1.5px,
+      linear-gradient(currentcolor 0 0) 40% 50% / 100% 1.5px,
+      linear-gradient(currentcolor 0 0) 0 100% / 55% 1.5px;
+    background-repeat: no-repeat;
+    transform-origin: left;
+    animation: whoosh-trail 0.5s ease-out
+      calc(var(--first-turn) + (var(--turn) - 1) * var(--turn-time)) both;
+  }
+
   /* The bird keeps talking. */
   .birds .first {
     visibility: hidden;
@@ -1575,6 +1625,34 @@ figcaption {
 
   .art-runner {
     animation: trot 0.7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes whoosh-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.6em) skewX(-18deg);
+  }
+}
+
+@keyframes whoosh-out {
+  to {
+    opacity: 0;
+    transform: translateX(-0.7em) skewX(-18deg);
+  }
+}
+
+@keyframes whoosh-trail {
+  0% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.1);
   }
 }
 

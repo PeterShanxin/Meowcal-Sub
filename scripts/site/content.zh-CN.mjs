@@ -36,7 +36,12 @@ export default {
       words: ["看日剧的", "看韩剧的", "看美剧的", "看番剧的", "看网课的", "看直播的"],
       fixed: "翻译神器",
     },
-    promise: "圈出画面里的字幕，译文就在下面。免费，在你电脑上翻译。",
+    // Reads “……还免费无广。”; the words take turns in place of its end.
+    promise: {
+      text: "圈一下字幕，译文就出来了。本地翻译，隐私有保障，还",
+      words: ["免费。", "无广。"],
+      end: "免费无广。",
+    },
     actions: {
       x64: { label: "下载 x64 版", hint: "Intel / AMD 电脑" },
       arm64: { label: "下载 ARM64 版", hint: "骁龙等 ARM 电脑" },
@@ -45,7 +50,7 @@ export default {
       store: {
         label: "Microsoft Store",
         hint: "不弹警告，自动更新",
-        note: { text: "通过微软审核后更新，可能晚于 GitHub 版", label: "商店版本说明" },
+        note: { text: "每次更新都要等微软审核，可能比 GitHub 版晚一些", label: "商店版本说明" },
       },
       meta: "版本 {version} · Windows 10 22H2 和 11 公开测试版 · 以 AGPL-3.0-only 协议免费开源",
       links: [
@@ -76,9 +81,9 @@ export default {
       {
         type: "film",
         id: "how-it-works",
-        heading: "三步，开始看",
+        heading: "三步就能看",
         items: [
-          { title: "装好", body: "第一次打开，跟着向导下载翻译引擎。", art: "box" },
+          { title: "装好", body: "第一次打开时，跟着向导把翻译引擎下好。", art: "box" },
           {
             title: "圈出字幕",
             body: "只圈字幕那一块，不用圈整个画面。",
@@ -92,15 +97,15 @@ export default {
           points: [
             {
               title: "装好",
-              body: "打开应用，按设置向导完成设置。向导会下载并测试本地翻译引擎。完成后，选择原字幕语言和想阅读的语言。",
+              body: "打开应用，跟着设置向导走。向导会下载本地翻译引擎，再测试能不能用。装好后，选好原字幕的语言和你想看的语言。",
             },
             {
               title: "圈出字幕",
-              body: "将应用主窗口移到播放视频的屏幕，点击 **选择字幕区域**。圈住原字幕，而不是整个视频，再点击 **确认并开始**。",
+              body: "把应用窗口移到正在播视频的那块屏幕，点击 **选择字幕区域**。只圈住原字幕，不要圈整个视频，再点击 **确认并开始**。",
             },
             {
               title: "开看",
-              body: "通过悬浮字幕阅读译文。在 **字幕样式** 调整文字大小、深色／浅色背景和背景不透明度。结束后点击 **退出翻译** 或 **停止翻译**。",
+              body: "译文会显示在悬浮字幕里。文字大小、深色或浅色背景、背景不透明度，都在 **字幕样式** 里调。看完后点击 **退出翻译** 或 **停止翻译**。",
             },
           ],
         },
@@ -108,8 +113,8 @@ export default {
       {
         type: "feature",
         id: "languages",
-        heading: "22 种语言，它都认得",
-        body: "圈住字幕就能翻，不用另找字幕文件。译文有 36 种语言可选。",
+        heading: "22 种语言的字幕，圈住就能翻",
+        body: "不用另找字幕文件。想看哪种译文，有 36 种语言可以选。",
         birds: {
           heard: ["もう行く？", "벌써 가?", "Leaving?", "Tu pars ?", "¿Ya te vas?", "Già vai?"],
           told: "这就走？",
@@ -119,16 +124,16 @@ export default {
           label: "支持哪些语言",
           paragraphs: [
             "**开箱即用：**简体中文、繁体中文、日语、英语、西班牙语、法语、德语、捷克语、荷兰语、菲律宾语、印度尼西亚语、意大利语、马来语、波兰语、葡萄牙语。",
-            "**设置时勾选，下载识别包后可用：**韩语、哈萨克语、蒙古语、俄语、乌克兰语、泰米尔语、泰语。",
-            `字幕由内置的 PP-OCRv6 识别，也可以改用 Windows OCR，再由腾讯 HY-MT 模型在本机翻译。翻译质量因语言组合而异。全部 36 种译文语言见[使用指南](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md)。`,
+            "**首次设置时勾选，下好识别包就能用：**韩语、哈萨克语、蒙古语、俄语、乌克兰语、泰米尔语、泰语。",
+            `字幕由内置的 PP-OCRv6 识别，也可以改用 Windows OCR，再由腾讯 HY-MT 模型在本机翻译。不同语言之间，翻译质量会有差别。全部 36 种译文语言见[使用指南](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md)。`,
           ],
         },
       },
       {
         type: "feature",
         id: "privacy",
-        heading: "翻译就在你的电脑上",
-        body: "识别和翻译都在本机完成，画面默认不外传。不用账号，也不用 API key。",
+        heading: "本地翻译，画面不上传",
+        body: "识别和翻译默认都在你自己的电脑上完成。不用注册账号，也不用填 API key。",
         art: "sleep",
         fold: {
           label: "隐私说明",
@@ -199,21 +204,21 @@ export default {
         type: "feature",
         id: "style",
         heading: "字幕的样子，你说了算",
-        body: "大小、深浅、透明度，边看边调。",
+        body: "文字大小、背景深浅、透明度，都能边看边调。",
         image: "sub1-style",
         alt: "字幕样式页面：叠在影片画面上的实时预览、文字大小滑块、深色／浅色背景选项，以及背景不透明度滑块。",
       },
       {
         type: "feature",
         id: "care",
-        heading: "出了小毛病，点一下就修",
-        body: "设置里的**检查与修复**会找出问题，把翻译引擎恢复好。",
+        heading: "出了问题，自己就能修好",
+        body: "打开设置里的**检查与修复**，它会找出哪里坏了，再把翻译引擎修好。",
         art: "tangled",
         fold: {
           label: "安装与更新",
           paragraphs: [
-            "设置向导会下载翻译引擎，用之前逐个校验文件是否完整。",
-            "新版本直接在应用内更新，安装前会验证签名。",
+            "设置向导会下载翻译引擎，每个文件都检查过才启用。",
+            "有新版本时，在应用里就能更新，安装前会先验证签名。",
           ],
         },
       },
@@ -221,13 +226,13 @@ export default {
       {
         type: "needs",
         id: "requirements",
-        heading: "开始之前",
+        heading: "电脑配置要求",
         art: "popcorn",
         specs: [
           { term: "系统", detail: "Windows 11 或 Windows 10 22H2，x64 或 ARM64" },
-          { term: "内存", detail: "8 GiB 以上" },
-          { term: "空闲空间", detail: "3 GiB" },
-          { term: "首次设置", detail: "联网下载约 1.1 GB" },
+          { term: "内存", detail: "至少 8 GiB" },
+          { term: "硬盘", detail: "至少留 3 GiB 空闲" },
+          { term: "首次下载", detail: "约 1.1 GB，需要联网" },
         ],
         fold: {
           label: "完整要求和注意事项",
@@ -261,7 +266,7 @@ export default {
           {
             id: "windows-warning",
             q: "打开安装包时，Windows 为什么弹警告？",
-            a: "安装包没有发布者证书签名，Windows 不认识发布者，所以会先拦下来。点 **更多信息**，再点 **仍要运行**，安装就开始了。",
+            a: "安装包还没有发布者证书签名，Windows 认不出是谁发布的，就会先拦一下。点 **更多信息**，再点 **仍要运行**，就能继续安装。",
             sketch: {
               alt: "Windows 警告的两张示意图。第一张圈出“更多信息”。第二张列出应用和未知发布者，并圈出“仍要运行”。",
               caption: "示意图",
@@ -276,54 +281,54 @@ export default {
             more: `请只从本页或 [GitHub 发布页]({notes})下载安装包。想确认它就是发布的那个文件，可以[核对 SHA-256](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md#校验下载)。从[微软商店]({store})安装，不会弹这个警告。`,
           },
           {
-            q: "Meowcal Sub 能为没有字幕的视频生成字幕吗？",
-            a: "妙影翻译画面中已有的文字。视频完全没有字幕时，需要先用语音转文字工具生成字幕。也可以查看[字幕工具选择指南](@compare)。",
+            q: "视频没有字幕，能帮我生成吗？",
+            a: "不能。妙影只翻译画面上已有的文字。视频没有字幕时，要先用语音转文字工具生成一份。拿不准用哪款，可以看看[怎么选](@compare)。",
           },
           {
-            q: "可以离线使用吗？",
-            a: "可以。先完成引擎设置，并装好所需的识别包或 Windows OCR 语言组件。之后识别和翻译在本机完成；在线视频播放和应用更新仍需要联网。",
+            q: "断网能用吗？",
+            a: "能。先联网完成首次设置，装好要用的识别包或 Windows OCR 语言组件，之后识别和翻译都不用联网。看在线视频、更新应用还是要联网。",
           },
           {
-            q: "是免费的吗？",
-            a: "是。Meowcal Sub 以 AGPL-3.0-only 协议开源。本地翻译无需账号、API 密钥或订阅，也没有按次翻译费用。可选的云 AI 名称识别需要自备服务商密钥。",
+            q: "真的免费吗？",
+            a: "免费。妙影以 AGPL-3.0-only 协议开源。本地翻译不用账号、API 密钥，也不用订阅，不会按次收费。只有可选的云 AI 名称识别，要用你自己的服务商密钥。",
           },
           {
-            q: "可以翻译网页或幻灯片吗？",
-            a: "设置中的 **翻译任意文字** 放宽字幕专用筛选，可翻译选区内的其他可读文字，默认关闭。效果仍取决于文字清晰度、语言支持和屏幕捕获是否可用。",
+            q: "网页和幻灯片能翻吗？",
+            a: "能。在设置里打开 **翻译任意文字**（默认关闭），圈住的文字不是字幕也会翻译。效果要看文字清不清楚、语言支不支持，以及画面能不能捕获到。",
           },
           {
-            q: "需要其他 Meow 应用吗？",
-            a: "不需要。Meowcal Sub 使用随应用提供的 Meowcal Core 运行环境。Meowcal Sub 2 使用另一种字幕工作流，MeowWatch 用于一起观看，两者都不是运行前提。",
+            q: "还要装别的 Meow 应用吗？",
+            a: "不用。妙影自带 Meowcal Core 运行环境，装它一个就够。Meowcal Sub 2 和 MeowWatch 是另外两款应用，想用再装。",
           },
         ],
       },
       {
         type: "links",
         id: "more",
-        heading: "接着逛逛",
+        heading: "还可以看看",
         items: [
           {
             art: "headphones",
             name: "只有外语字幕，怎么看中文？",
-            body: "直接翻译画面中的字幕，不用再找 SRT 文件。",
+            body: "直接翻译画面上的字幕，不用再找 SRT 文件。",
             href: "@hardcoded",
           },
           {
             art: "noodles",
             name: "Sub1、Sub2 怎么选？",
-            body: "看什么都能随看随译，或让现成好字幕自动跟上视频。",
+            body: "一个直接翻译屏幕上的字幕，一个让现成的字幕自动对上视频。",
             href: "@compare",
           },
           {
             art: "wheel",
             name: "Meowcal Sub 2",
-            body: "用字幕组等创作者做好的字幕，自动对齐视频播放进度。",
+            body: "字幕组做好的字幕，它帮你自动对上视频。",
             href: "@sub2",
           },
           {
             art: "watching",
             name: "MeowWatch",
-            body: "同步看视频，同时使用悬浮聊天。",
+            body: "和朋友同步看片，边看边聊。",
             href: "https://github.com/PeterShanxin/MeowWatch",
           },
         ],
@@ -337,8 +342,8 @@ export default {
       "电影、剧集已经有字幕组做好的翻译？Meowcal Sub 2 帮你搜索现成字幕，自动对齐视频播放进度，在 Windows 上看上精心制作的字幕。",
     name: "Meowcal Sub 2 · 妙影2",
     navName: "Meowcal Sub 2",
-    tagline: "让好字幕，跟上你的视频。",
-    promise: "挑一份喜欢的译文，它自己对上画面。",
+    tagline: "好字幕，自动对上你的视频。",
+    promise: "挑一份喜欢的字幕，对时间轴的事交给它。",
     actions: {
       store: { label: "Microsoft Store", hint: "自动更新" },
       latest: { label: "从 GitHub 下载", hint: "安装版或便携版，x64 与 ARM64" },
@@ -356,11 +361,11 @@ export default {
       {
         type: "film",
         id: "how-it-works",
-        heading: "三步，开始看",
+        heading: "三步就能看",
         items: [
-          { title: "选好语言", body: "画面上是什么语言，你想看什么语言。", art: "box" },
-          { title: "挑一份字幕", body: "搜片名，挑一份喜欢的译文。", art: "headphones" },
-          { title: "开看", body: "圈住播放器里的字幕，译文自己跟上。", art: "sofa" },
+          { title: "选好语言", body: "先选画面上的语言，再选你想看的语言。", art: "box" },
+          { title: "挑一份字幕", body: "搜片名，挑一份你喜欢的。", art: "headphones" },
+          { title: "开看", body: "圈住播放器里的字幕，译文就跟着走。", art: "sofa" },
         ],
         fold: {
           label: "详细步骤",
@@ -384,7 +389,7 @@ export default {
         type: "feature",
         id: "sync",
         heading: "片子播到哪，字幕跟到哪",
-        body: "它读画面上的对白，认出现在播到哪一句，再准时放出你选的译文。",
+        body: "它看着画面上的字幕，认出播到了哪一句，再显示对应的译文。",
         art: "wheel",
         fold: {
           label: "只有一份字幕文件时",
@@ -395,11 +400,11 @@ export default {
             },
             {
               title: "只有原文文件",
-              body: "应用优先翻译眼前这句，同时准备其余字幕。整份译好后，字幕条会从你正在看的位置接着播。",
+              body: "应用先翻译眼前这句，同时把剩下的翻完。整份翻好后，字幕条会从你正在看的地方接着走。",
             },
             {
               title: "一份都没有",
-              body: "在本机直接翻译画面上的字幕，可以译成 36 种语言。",
+              body: "直接在本地翻译画面上的字幕，有 36 种语言可以选。",
             },
           ],
         },
@@ -407,31 +412,31 @@ export default {
       {
         type: "feature",
         id: "next-episode",
-        heading: "一点就看下一集",
-        body: "最近看过的片子都在首页。点**下一集**接着看，跨季也行。",
+        heading: "点一下，接着看下一集",
+        body: "最近看过的片子都在首页。点**下一集**就能接着看，换季也没问题。",
         art: "noodles",
         fold: {
           label: "回到看过的那一集",
           paragraphs: [
-            "点片名回到同一集。上次的字幕找不到时，可以另选一份。播放记录只保存在这台电脑上。",
+            "点片名就能回到上次那一集。之前的字幕找不到了，可以另选一份。播放记录只存在这台电脑上。",
           ],
         },
       },
       {
         type: "feature",
         id: "adjust",
-        heading: "边看边调，不用停下来",
-        body: "鼠标移到字幕上，就能调时间、换样式、换语言。字幕拖到哪里都行。",
+        heading: "边看边调，不用暂停",
+        body: "鼠标移到字幕上，就能调时间、换样式、换语言。字幕放哪里，拖过去就行。",
         art: "tangled",
         fold: {
-          label: "更多修正方法",
+          label: "更多调整方法",
           points: [
             {
               title: "修正字幕文件",
-              body: "同步前可编辑 SRT 和 WebVTT 的文本与时间，预览偏移校正，并在已准备的会话中直接使用修正后的副本。",
+              body: "同步前可以改 SRT 和 WebVTT 字幕的文字和时间，还能预览时间校正的效果。开始后用的就是改好的那份。",
             },
             {
-              title: "出了问题，在一处就能修",
+              title: "出了问题，一个地方就能修",
               body: "**设置 → 检查与修复** 会检查翻译、识别和字幕匹配，先用电脑上已有的文件修复，不够才询问是否下载。",
             },
           ],
@@ -441,7 +446,7 @@ export default {
       {
         type: "needs",
         id: "requirements",
-        heading: "开始之前",
+        heading: "用之前要准备什么",
         art: "popcorn",
         specs: [
           { term: "系统", detail: "Windows 11 或 Windows 10 22H2，x64 或 ARM64" },
@@ -450,14 +455,14 @@ export default {
         ],
         fold: {
           label: "完整要求和注意事项",
-          note: "使用 Meowcal Sub 2 不需要安装 Meowcal Sub。",
+          note: "Meowcal Sub 2 可以单独用，不用先装 Meowcal Sub。",
           columns: [
             {
               title: "你需要准备",
               items: [
                 "Windows 11 或 Windows 10 22H2，x64 或 ARM64，并安装 Microsoft WebView2。",
                 "使用 Windows OCR 时，需要与画面文字对应的语言包。PP-OCRv6 无需语言包，即可识别英语、中文、日语、西班牙语、法语、德语、意大利语、葡萄牙语和波兰语等。俄语、乌克兰语和泰语等需要一个小的识别包，可在 **设置 → 检查与修复** 里安装。",
-                "至少一项字幕源凭据，用于搜索。",
+                "要搜索字幕，至少填一个字幕源的密钥或令牌。",
                 "要使用本地翻译，请在设置中下载模型（约 1.1 GB）。原文和译文文件配齐时，可以直接跟播。只有译文文件时，需要模型帮助找到当前场景。",
               ],
             },
@@ -474,8 +479,8 @@ export default {
       {
         type: "feature",
         id: "privacy",
-        heading: "都在你自己的电脑上",
-        body: "识别和翻译在本机完成，字幕文件和播放记录也留在这台电脑上。",
+        heading: "字幕和记录都留在本地",
+        body: "识别和翻译都在你自己的电脑上完成，字幕文件和播放记录也存在这台电脑里。",
         art: "sleep",
         fold: {
           label: "数据与联网",
@@ -504,24 +509,24 @@ export default {
       {
         type: "links",
         id: "more",
-        heading: "接着逛逛",
+        heading: "还可以看看",
         items: [
           {
             art: "cup",
             name: "Sub1、Sub2 怎么选？",
-            body: "看什么都能随看随译，或让现成好字幕自动跟上视频。",
+            body: "一个直接翻译屏幕上的字幕，一个让现成的字幕自动对上视频。",
             href: "@compare",
           },
           {
             art: "birds",
             name: "Meowcal Sub · 妙影",
-            body: "圈出画面里的文字，直接看译文，不用另找字幕文件。",
+            body: "圈一下画面上的字幕就能看译文，不用另找字幕文件。",
             href: "@sub1",
           },
           {
             art: "watching",
             name: "MeowWatch",
-            body: "同步看视频，同时使用悬浮聊天。",
+            body: "和朋友同步看片，边看边聊。",
             href: "https://github.com/PeterShanxin/MeowWatch",
           },
         ],

@@ -158,12 +158,13 @@ function fill(text, values) {
   return text.replace(/\{(\w+)\}/g, (placeholder, key) => values[key] ?? placeholder);
 }
 
-/** Parts that stay together where the line has room for them. */
-function clauses(text, border) {
+/** Parts that stay together where the line has room for them. `end` belongs to the last. */
+function clauses(text, border, end = "") {
   const parts = text.split(border);
+  parts.push(parts.pop() + end);
   return parts.length > 1
     ? parts.map((part) => `<span class="clause">${part}</span>`).join("")
-    : text;
+    : parts[0];
 }
 
 function pageContext(pageId, locale, release) {
@@ -200,7 +201,7 @@ function pageContext(pageId, locale, release) {
         ),
     // Chinese turns the line after its punctuation, not inside a word.
     heading: (text) => clauses(context.text(text), /(?<=[，：])/),
-    sentences: (text) => clauses(context.text(text), /(?<=。)(?!$)/),
+    sentences: (text, end) => clauses(context.text(text), /(?<=。)(?!$)/, end),
     fill: (text) => fill(text, values),
   };
   return context;
@@ -457,6 +458,18 @@ function renderTagline(tagline, context) {
   );
 }
 
+/** The line under the headline. Its end can come in turns, drawn like the headline's words. */
+function renderPromise(promise, context) {
+  if (typeof promise === "string") return context.sentences(promise);
+  const turns = [...promise.words, ...promise.words]
+    .map((word, index) => `<i style="--turn:${index}" data-word="${context.text(word)}"></i>`)
+    .join("");
+  const end =
+    `<span class="perks"><span class="rest">${context.text(promise.end)}</span>` +
+    `<span class="words" aria-hidden="true">${turns}</span></span>`;
+  return context.sentences(promise.text, end);
+}
+
 // The film scene of the app at work, set in type over the picture, so the subtitle can
 // take turns in several languages and stays sharp at every size.
 function renderScene(scene, context) {
@@ -600,7 +613,7 @@ ${renderHeader(context)}
 <div class="wrap hero-layout">
 <div class="hero-copy">
 <h1><span class="name">${context.text(page.name)}</span>${renderTagline(page.tagline, context)}</h1>
-<p class="promise">${context.sentences(page.promise)}</p>
+<p class="promise">${renderPromise(page.promise, context)}</p>
 <div class="hero-actions">
 <a class="button primary" href="#download">${context.text(copy.downloadLabel)}</a>
 <a class="button" href="#how-it-works">${context.text(copy.howLabel)}</a>

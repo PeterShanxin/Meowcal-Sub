@@ -47,8 +47,12 @@ export default {
       ],
       fixed: "subtitle translator",
     },
-    promise:
-      "Box the subtitles and read them in your language right below. Free, and translated on your own PC.",
+    // Ends with “Free, no ads.”; the words take turns in its place.
+    promise: {
+      text: "Draw a box around the subtitles and read them in your language. Runs on your PC, so it stays private. ",
+      words: ["Free.", "No ads."],
+      end: "Free, no ads.",
+    },
     actions: {
       x64: { label: "Download x64", hint: "Intel or AMD PC" },
       arm64: { label: "Download ARM64", hint: "Snapdragon or other ARM PC" },
@@ -56,9 +60,9 @@ export default {
         "If Windows shows a warning, choose **More info**, then **Run anyway**. [Why it appears](#windows-warning)",
       store: {
         label: "Microsoft Store",
-        hint: "No warning, updates automatically",
+        hint: "No warning, automatic updates",
         note: {
-          text: "Updates after Microsoft certification and can trail GitHub",
+          text: "Microsoft reviews each update, so this version can be a little behind GitHub",
           label: "About the Store version",
         },
       },
@@ -91,34 +95,34 @@ export default {
       {
         type: "film",
         id: "how-it-works",
-        heading: "Three steps to showtime",
+        heading: "Up and running in three steps",
         items: [
           {
             title: "Set up",
-            body: "Open the app and let the guide download the translation engine.",
+            body: "Open the app and follow the setup. It downloads the translation engine for you.",
             art: "box",
           },
           {
-            title: "Box the subtitles",
-            body: "Just the subtitles, not the whole picture.",
+            title: "Select the subtitles",
+            body: "Draw a box around the subtitles, not the whole video.",
             image: "sub1-selection",
             alt: "The subtitle-area selector with a box drawn around a subtitle, and the Confirm and start, Redraw, Save and exit, and Exit buttons.",
           },
           {
             title: "Watch",
-            body: "The translation floats over your video, so you never switch windows.",
+            body: "The translation floats over your video. No switching windows.",
             art: "sofa",
           },
         ],
         fold: {
-          label: "Every step in detail",
+          label: "Detailed steps",
           points: [
             {
               title: "Set up",
-              body: "Open the app and complete the guided setup. Setup downloads and tests the local translation engine. Then choose the original subtitle language and the language you want to read.",
+              body: "Open the app and follow the setup, which downloads and tests the local translation engine. Then choose the language of the original subtitles and the one you want to read.",
             },
             {
-              title: "Box the subtitles",
+              title: "Select the subtitles",
               body: "Move the app window onto the screen that plays the video and choose **Select subtitle area**. Draw a box around the original subtitles, not the whole video. Then choose **Confirm and start**.",
             },
             {
@@ -131,18 +135,18 @@ export default {
       {
         type: "feature",
         id: "languages",
-        heading: "It reads 22 languages",
-        body: "And turns the subtitles on your screen into any of 36. No subtitle file needed.",
+        heading: "Reads subtitles in 22 languages",
+        body: "And translates them into any of 36. No subtitle file needed.",
         birds: {
           heard: ["もう行く？", "벌써 가?", "这就走？", "Tu pars ?", "¿Ya te vas?", "Già vai?"],
           told: "Leaving?",
           alt: "Two birds. One speaks another language and the other says the same in English.",
         },
         fold: {
-          label: "Which languages",
+          label: "Supported languages",
           paragraphs: [
-            "**Work out of the box:** Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese.",
-            "**Tick them in Setup to download their reader pack:** Korean, Kazakh, Mongolian, Russian, Ukrainian, Tamil and Thai.",
+            "**Ready to use:** Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese.",
+            "**Ready once you download the reader pack during setup:** Korean, Kazakh, Mongolian, Russian, Ukrainian, Tamil and Thai.",
             `The built-in PP-OCRv6 recognizer reads the subtitles, or Windows OCR if you choose it, and Tencent HY-MT translates them on your PC. Quality varies by language pair. The [user guide](${SUB1_REPO}/blob/main/docs/USAGE.md) lists all 36 translation languages.`,
           ],
         },
@@ -150,8 +154,8 @@ export default {
       {
         type: "feature",
         id: "privacy",
-        heading: "It translates on your own PC",
-        body: "What is on your screen stays with you by default. No account, no API key.",
+        heading: "Your screen stays on your PC",
+        body: "By default, everything is read and translated right there. No account or API key needed.",
         art: "sleep",
         fold: {
           label: "Privacy details",
@@ -221,22 +225,22 @@ export default {
       {
         type: "feature",
         id: "style",
-        heading: "Subtitles that look right to you",
-        body: "Change size, background and opacity while you watch.",
+        heading: "Make the subtitles your own",
+        body: "Change the size, background and opacity as you watch.",
         image: "sub1-style",
         alt: "The Subtitle style page with a live preview over a film scene, a Text size slider, a Dark or Light background choice, and a Background opacity slider.",
       },
       {
         type: "feature",
         id: "care",
-        heading: "A quick fix when something breaks",
-        body: "**Check & Repair** in Settings finds what is broken and puts the translation engine right.",
+        heading: "Something broken? It’s a quick fix",
+        body: "**Check & Repair** in Settings finds the problem and gets the translation engine working again.",
         art: "tangled",
         fold: {
           label: "Setup and updates",
           paragraphs: [
-            "The guided setup downloads the translation engine and verifies every file before use.",
-            "New versions arrive in the app, and each update's signature is checked before it installs.",
+            "Setup downloads the translation engine and checks every file before using it.",
+            "You can update from inside the app, which checks each update's signature before installing it.",
           ],
         },
       },
@@ -244,7 +248,7 @@ export default {
       {
         type: "needs",
         id: "requirements",
-        heading: "Before you start",
+        heading: "What you need",
         art: "popcorn",
         specs: [
           { term: "Windows", detail: "11, or 10 22H2, on x64 or ARM64" },
@@ -253,7 +257,7 @@ export default {
           { term: "First setup", detail: "Downloads about 1.1 GB" },
         ],
         fold: {
-          label: "Requirements and limits in full",
+          label: "Full requirements and limits",
           columns: [
             {
               title: "What you need",
@@ -284,7 +288,7 @@ export default {
           {
             id: "windows-warning",
             q: "Why does Windows warn me when I open the installer?",
-            a: "The installer is not signed with a publisher certificate, so Windows does not know who made it and stops it first. Choose **More info**, then **Run anyway**, and the installer starts.",
+            a: "The installer isn’t signed with a publisher certificate yet, so Windows can’t tell who made it and stops to check with you. Choose **More info**, then **Run anyway** to continue.",
             sketch: {
               alt: "Two sketches of the Windows warning. In the first, More info is marked. In the second, the app and an unknown publisher are listed, and Run anyway is marked.",
               caption: "Sketch",
@@ -299,24 +303,24 @@ export default {
             more: `Download the installer only from this page or the [GitHub release]({notes}). To confirm that it is the published file, [compare its SHA-256](${SUB1_REPO}/blob/main/docs/USAGE.md#check-a-download). The [Microsoft Store version]({store}) installs without this warning.`,
           },
           {
-            q: "Can Meowcal Sub create subtitles for a video that has none?",
-            a: "Meowcal Sub translates visible text. For a video without captions, use a speech-to-text tool first. [Choose a subtitle workflow](@compare).",
+            q: "Can it create subtitles for a video that has none?",
+            a: "No. It translates text that is already on screen. If your video has no subtitles, create some with a speech-to-text tool first. Not sure which app you need? [Compare them](@compare).",
           },
           {
             q: "Does it work offline?",
-            a: "Yes. Complete engine setup and install any reader pack or Windows OCR language component you need first. OCR and translation then run locally; online video playback and application updates still use the network.",
+            a: "Yes. Finish the setup online first, along with any reader pack or Windows OCR language you need. After that, reading and translating subtitles needs no connection. Streaming video and app updates still do.",
           },
           {
             q: "Is it free?",
-            a: "Yes. Meowcal Sub is open source under AGPL-3.0-only. Local translation needs no account, API key, subscription, or per-translation fee. Optional cloud AI name recognition requires your own provider key.",
+            a: "Yes. Meowcal Sub is open source under AGPL-3.0-only. There is no account, API key, subscription or per-translation fee for local translation. Only the optional cloud AI name recognition needs a key from your own provider.",
           },
           {
             q: "Can it translate web pages or slides?",
-            a: "**Translate any text** in Settings relaxes the subtitle-specific filter for readable text in the selected region. It is off by default. Recognition still depends on text clarity, language support, and screen-capture availability.",
+            a: "Yes. Turn on **Translate any text** in Settings (it’s off by default), and any text in the area you select gets translated, not only subtitles. Results depend on how clear the text is, whether the language is supported, and whether the screen can be captured.",
           },
           {
             q: "Do I need another Meow app?",
-            a: "No. Meowcal Sub uses its packaged Meowcal Core runtime. Meowcal Sub 2 has a separate subtitle workflow, and MeowWatch is for watching together. Neither is required.",
+            a: "No. Meowcal Sub comes with the Meowcal Core runtime it needs. Meowcal Sub 2 and MeowWatch are separate apps you can add if you want them.",
           },
         ],
       },
@@ -328,25 +332,25 @@ export default {
           {
             art: "headphones",
             name: "Translate hardcoded subtitles",
-            body: "Read burned-in or on-screen subtitles in your language, without an SRT file.",
+            body: "Read burned-in subtitles in your language, without an SRT file.",
             href: "@hardcoded",
           },
           {
             art: "noodles",
             name: "Meowcal Sub or Sub 2?",
-            body: "Translate whatever you watch, or sync existing subtitles to your video.",
+            body: "One translates the subtitles on your screen. The other syncs subtitles you already have.",
             href: "@compare",
           },
           {
             art: "wheel",
             name: "Meowcal Sub 2",
-            body: "Use existing translations made for your film or series, automatically aligned to playback.",
+            body: "Finds subtitles for your film or series and syncs them to the video.",
             href: "@sub2",
           },
           {
             art: "watching",
             name: "MeowWatch",
-            body: "Watch together with synchronized playback and floating chat.",
+            body: "Watch in sync with a friend and chat as you go.",
             href: "https://github.com/PeterShanxin/MeowWatch",
           },
         ],
@@ -360,8 +364,8 @@ export default {
       "Watch with existing subtitles on Windows. Meowcal Sub 2 finds subtitle files and automatically aligns them to playback, so you can enjoy a translation made for your film or series.",
     name: "Meowcal Sub 2",
     navName: "Meowcal Sub 2",
-    tagline: "Great subtitles. In sync with your video.",
-    promise: "Pick a translation you like. It lines itself up with the film.",
+    tagline: "Great subtitles, in sync with your video.",
+    promise: "Pick the subtitles you like. The app handles the timing.",
     actions: {
       store: {
         label: "Microsoft Store",
@@ -379,32 +383,32 @@ export default {
     },
     figure: {
       image: "sub2-studio",
-      alt: "The Meowcal Sub 2 studio with a prepared session for the sample title Paper Lanterns. The source and target subtitle files are chosen, every line is answered, and the Start OCR and sync button is ready.",
+      alt: "The Meowcal Sub 2 studio with a prepared session for the sample title Paper Lanterns. The source and target subtitle files are chosen, every line has a translation, and the Start OCR and sync button is ready.",
     },
     sections: [
       {
         type: "film",
         id: "how-it-works",
-        heading: "Three steps to showtime",
+        heading: "Up and running in three steps",
         items: [
           {
             title: "Pick your languages",
-            body: "The one on screen, and the one you want to read.",
+            body: "The one on screen and the one you want to read.",
             art: "box",
           },
           {
             title: "Choose the subtitles",
-            body: "Search for the film and take the translation you like.",
+            body: "Search for the title and pick the ones you like.",
             art: "headphones",
           },
           {
-            title: "Sync and watch",
-            body: "Box the subtitles in your player. The translation follows.",
+            title: "Watch",
+            body: "Select the subtitles in your player, and the translation follows along.",
             art: "sofa",
           },
         ],
         fold: {
-          label: "Every step in detail",
+          label: "Detailed steps",
           points: [
             {
               title: "Pick your languages",
@@ -415,7 +419,7 @@ export default {
               body: "Search for the film and choose the available subtitles. If you have no provider account or the title is missing, select **Translate on-screen subtitles**.",
             },
             {
-              title: "Sync and watch",
+              title: "Watch",
               body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip. When you are done, move the pointer over the subtitles and choose **Stop sync**.",
             },
           ],
@@ -424,23 +428,23 @@ export default {
       {
         type: "feature",
         id: "sync",
-        heading: "It keeps pace with the film",
-        body: "The app reads the subtitles in the picture, finds your place, and shows your translation right on time.",
+        heading: "Always on the right line",
+        body: "The app reads the subtitles on screen, works out where you are, and shows the matching line of your translation.",
         art: "wheel",
         fold: {
           label: "With only one subtitle file",
           points: [
             {
               title: "Just the translated file",
-              body: "Translates several on-screen lines to find your place in the file. Once the lines agree, the floating strip follows the file from there.",
+              body: "The app translates a few lines from the screen to find your place in the file. From there, the floating strip follows the file.",
             },
             {
               title: "Just the original file",
-              body: "Translates the current dialogue first and prepares the remaining lines while you watch. Once the translation is complete, the strip follows it from your current position.",
+              body: "The app translates the current line first and works through the rest while you watch. Once it’s done, the strip carries on from where you are.",
             },
             {
               title: "No file at all",
-              body: "Your PC translates the subtitles on screen into any of 36 languages.",
+              body: "The app translates the subtitles on screen, right on your PC, into any of 36 languages.",
             },
           ],
         },
@@ -448,24 +452,24 @@ export default {
       {
         type: "feature",
         id: "next-episode",
-        heading: "One click to the next episode",
-        body: "What you watched last waits on the start screen. **Next episode** carries on, even into a new season.",
+        heading: "The next episode is one click away",
+        body: "Your recent shows are on the start screen. Choose **Next episode** to keep going, even into a new season.",
         art: "noodles",
         fold: {
-          label: "Return to an episode",
+          label: "Go back to an episode",
           paragraphs: [
-            "Select a title to return to the same episode. If the previous subtitle file is no longer available, choose another. Your watch list stays on this PC.",
+            "Choose a title to go back to the same episode. If its subtitle file is gone, pick another. Your watch list stays on this PC.",
           ],
         },
       },
       {
         type: "feature",
         id: "adjust",
-        heading: "Small fixes while you watch",
+        heading: "Adjust it without pausing",
         body: "Move the pointer over the subtitles to change timing, style or language. Drag them wherever you like.",
         art: "tangled",
         fold: {
-          label: "More to fix and adjust",
+          label: "More ways to adjust",
           points: [
             {
               title: "Edit a subtitle file",
@@ -482,23 +486,23 @@ export default {
       {
         type: "needs",
         id: "requirements",
-        heading: "Before you start",
+        heading: "What you need",
         art: "popcorn",
         specs: [
           { term: "Windows", detail: "11, or 10 22H2, on x64 or ARM64" },
-          { term: "To search", detail: "An OpenSubtitles or SubDL API key, or an ASSRT token" },
-          { term: "To translate", detail: "A 1.1 GB model, downloaded in Settings" },
+          { term: "Search", detail: "An OpenSubtitles or SubDL API key, or an ASSRT token" },
+          { term: "Translation", detail: "A 1.1 GB model, downloaded in Settings" },
         ],
         fold: {
-          label: "Requirements and limits in full",
-          note: "Meowcal Sub does not need to be installed to use Meowcal Sub 2.",
+          label: "Full requirements and limits",
+          note: "You don’t need Meowcal Sub to use Meowcal Sub 2.",
           columns: [
             {
               title: "What you need",
               items: [
                 "Windows 11 or Windows 10 22H2 on x64 or ARM64, with Microsoft WebView2.",
                 "For Windows OCR: the language pack for the language on screen. PP-OCRv6 needs no language pack and reads English, Chinese, Japanese, Spanish, French, German, Italian, Portuguese, Polish and more. Russian, Ukrainian, Thai and some others need a small recognizer pack from **Settings → Check & Repair**.",
-                "At least one subtitle provider credential for search.",
+                "To search for subtitles, a key or token from at least one provider.",
                 "For local translation, download the model (about 1.1 GB) in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
               ],
             },
@@ -515,8 +519,8 @@ export default {
       {
         type: "feature",
         id: "privacy",
-        heading: "It works on your own PC",
-        body: "Recognition and translation run on your PC. Your files and watch list stay there too.",
+        heading: "Your subtitles stay on your PC",
+        body: "Recognition and translation run there too, and your watch list never leaves it.",
         art: "sleep",
         fold: {
           label: "Data and network use",
@@ -550,19 +554,19 @@ export default {
           {
             art: "cup",
             name: "Sub or Sub 2?",
-            body: "Translate whatever you watch, or sync existing subtitles to your video.",
+            body: "One translates the subtitles on your screen. The other syncs subtitles you already have.",
             href: "@compare",
           },
           {
             art: "birds",
             name: "Meowcal Sub",
-            body: "Select the subtitles on screen and read the translation, without a subtitle file.",
+            body: "Select the subtitles on screen and read the translation. No subtitle file needed.",
             href: "@sub1",
           },
           {
             art: "watching",
             name: "MeowWatch",
-            body: "Watch together with synchronized playback and floating chat.",
+            body: "Watch in sync with a friend and chat as you go.",
             href: "https://github.com/PeterShanxin/MeowWatch",
           },
         ],

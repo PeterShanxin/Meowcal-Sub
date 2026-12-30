@@ -57,6 +57,9 @@ lists all eight pages.
   language: the stylesheet counts them. Every word must name something whose
   subtitles are already on the screen. The product name leads the same heading,
   visually hidden, because the header beside it shows it.
+- The line under it ends the same way: its two `words` whoosh past twice, when
+  words of the headline turn, and `end` stays with both. `end` must be the widest,
+  because it keeps the room for them.
 - All motion is CSS. Reduced-motion preferences leave still drawings, the plain
   headline, and one subtitle.
 - Each FAQ answer folds under its question, with the first one open. On the Sub 1

@@ -377,6 +377,15 @@ describe("release-specific content", () => {
     }
   });
 
+  it("ends the line under the headline with all its drawn words", () => {
+    for (const locale of LOCALES) {
+      const { text, words, end } = CONTENT[locale].sub1.promise;
+      const line = /<p class="promise">.*<\/p>/.exec(renderPage("sub1", locale, release))[0];
+      expect(line.split(/<[^>]*>/).join("")).toBe(text + end);
+      expect(attributes(line, /data-word="([^"]+)"/g)).toEqual([...words, ...words]);
+    }
+  });
+
   it("does not put the Sub 1 release on the Sub 2 page", () => {
     expect(renderPage("sub2", "en", release)).not.toContain("1.2.3");
   });

@@ -35,17 +35,21 @@ async function checkPlainHeadline(page, locale, where) {
   assert.equal(await page.locator(".turning > .rest").textContent(), rest);
   assert.equal(await page.locator(".tagline > .fixed").textContent(), fixed);
   assert.equal(await page.locator(".turning > .rest").evaluate(opacityOf), 1, where);
-  assert.equal(await page.locator(".words").isVisible(), false, `A word is drawn: ${where}`);
+  assert.equal(await page.locator(".perks > .rest").evaluate(opacityOf), 1, where);
+  assert.equal(await page.locator(".words:visible").count(), 0, `A word is drawn: ${where}`);
 }
 
 const opacityOf = (element) => Number(globalThis.getComputedStyle(element).opacity);
 
-/** The words pass without moving the page, and the plain headline is left at the end. */
-async function checkTurningHeadline(page, where) {
-  const states = await page.evaluate(() => {
+/** The words that pass on the first screen, by the order in which `rest` (0) and each word show. */
+const TURNS = { ".turning": [0, 1, 2, 3, 4, 5, 6, 0], ".perks": [1, 2, 3, 4, 0] };
+
+/** The words pass without moving the page, and the plain line is left at the end. */
+async function checkTurningWords(page, turning, where) {
+  const states = await page.evaluate((selector) => {
     const { document, getComputedStyle, innerWidth } = globalThis;
-    const lines = [...document.querySelectorAll(".turning > .rest, .words > i")];
-    const boxes = [".turning", ".tagline > .fixed", ".promise"];
+    const lines = [...document.querySelectorAll(`${selector} > .rest, ${selector} > .words > i`)];
+    const boxes = [".turning", ".tagline > .fixed", ".promise", ".perks"];
     const clocks = document
       .getAnimations()
       .filter(({ timeline }) => timeline === document.timeline);
@@ -56,7 +60,7 @@ async function checkTurningHeadline(page, where) {
       seen.push({
         time,
         boxes: JSON.stringify(
-          boxes.map((selector) => document.querySelector(selector).getBoundingClientRect()),
+          boxes.map((box) => document.querySelector(box).getBoundingClientRect()),
         ),
         shown: lines.flatMap((line, index) =>
           Number(getComputedStyle(line).opacity) === 1 ? [index] : [],
@@ -68,16 +72,16 @@ async function checkTurningHeadline(page, where) {
       });
     }
     return seen;
-  });
+  }, turning);
   for (const { time, boxes, shown, fits } of states) {
-    assert.equal(boxes, states[0].boxes, `The headline moved the page at ${time} ms: ${where}`);
+    assert.equal(boxes, states[0].boxes, `The words moved the page at ${time} ms: ${where}`);
     assert.ok(shown.length <= 1, `Two lines are drawn at ${time} ms: ${where}`);
     assert.ok(fits, `A word is wider than the page at ${time} ms: ${where}`);
   }
   const order = states.flatMap(({ shown }) => shown);
   assert.deepEqual(
     order.filter((line, index) => line !== order[index - 1]),
-    [0, 1, 2, 3, 4, 5, 6, 0],
+    TURNS[turning],
     `The words passed in another order: ${where}`,
   );
 }
@@ -205,9 +209,11 @@ try {
     });
     for (const locale of Object.keys(CONTENT)) {
       const relative = pagePath("sub1", locale);
-      const motionPage = await moving.newPage();
-      await motionPage.goto(origin + relative);
-      await checkTurningHeadline(motionPage, `${relative} at ${width}px`);
+      for (const turning of Object.keys(TURNS)) {
+        const motionPage = await moving.newPage();
+        await motionPage.goto(origin + relative);
+        await checkTurningWords(motionPage, turning, `${turning} of ${relative} at ${width}px`);
+      }
     }
     await moving.close();
     await checkHolidays({ width, height: 960 });
