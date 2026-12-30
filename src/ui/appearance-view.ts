@@ -67,7 +67,7 @@ export function renderAppearance(
           </div>
         </section>
 
-        <fieldset class="list" ?disabled=${disabled} aria-label=${t("Subtitle appearance")}>
+        <fieldset class="list" ?disabled=${disabled} aria-label=${t("Subtitle text")}>
           <label class="list-row">
             <strong>${t("Text size")}</strong>
             <span class="slider-control">
@@ -94,9 +94,11 @@ export function renderAppearance(
               )}
             </div>
           </div>
+        </fieldset>
+        <fieldset class="list" ?disabled=${disabled} aria-label=${t("Subtitle background")}>
           <div class="list-row">
             <strong>${t("Background")}</strong>
-            <div class="segmented" role="group" aria-label=${t("Subtitle background")}>
+            <div class="segmented" role="group" aria-label=${t("Background")}>
               <button
                 type="button"
                 aria-pressed=${String(!light)}

@@ -1,0 +1,317 @@
+/* Sketch: warm paper or night blue, pencil lines, and one drawing beside the greeting.
+   Its palettes are in sketch-tokens.css; these rules apply only while the theme is on. */
+
+[data-family="sketch"] {
+  /* One unit scales type, controls and drawing together as the window grows. */
+  & .home-screen {
+    --u: 1;
+    --art: calc(236px * var(--u));
+    --heading: calc(96px * var(--u));
+    --stack: calc(var(--heading) + 176px * var(--u));
+    padding: max(16px, calc(50vh - 46px - var(--stack) / 2 - 14px * var(--u))) 28px 20px 44px;
+    scrollbar-gutter: auto;
+  }
+
+  & .home-content {
+    position: relative;
+    width: min(100%, calc(640px * var(--u)));
+    padding-inline-end: calc(var(--art) + 22px * var(--u));
+  }
+
+  & .home-heading {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-self: stretch;
+    height: var(--heading);
+  }
+
+  & .home-heading meowcal-art {
+    display: block;
+    position: absolute;
+    top: calc(var(--stack) * 0.08);
+    right: 0;
+    width: var(--art);
+    aspect-ratio: 5 / 4;
+    pointer-events: none;
+  }
+
+  & .home-title,
+  & .home-description-slot {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  & .home-screen h1 {
+    font-size: calc(29px * var(--u));
+    line-height: 1.24;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  & .home-description {
+    margin-top: calc(6px * var(--u));
+    max-width: 44ch;
+    font-size: calc(13.5px * var(--u));
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  & .session-panel {
+    margin-top: calc(18px * var(--u));
+    width: 100%;
+  }
+
+  & .home-actions {
+    gap: calc(10px * var(--u));
+    margin-top: calc(22px * var(--u));
+  }
+
+  & .home-actions .primary-button {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: calc(236px * var(--u));
+    height: calc(48px * var(--u));
+    padding-inline: calc(14px * var(--u));
+    gap: calc(8px * var(--u));
+    border-radius: calc(13px * var(--u));
+    font-size: calc(15px * var(--u));
+    white-space: nowrap;
+  }
+
+  & .home-actions[data-stacked] {
+    flex-direction: column;
+  }
+
+  & .home-actions[data-stacked] .primary-button {
+    flex: none;
+    width: 100%;
+  }
+
+  /* While the selector is open, its longer label takes the room of the quieter button. */
+  & .home-screen[inert] .has-last-areas:not([data-stacked]) .primary-button {
+    flex: 1 1 auto;
+    padding-inline: calc(10px * var(--u));
+    font-size: calc(13px * var(--u));
+  }
+
+  & .home-actions .primary-button .icon {
+    width: calc(19px * var(--u));
+    height: calc(19px * var(--u));
+  }
+
+  /* ---------------------------------------------------------------------------
+     Navigation: plain labels, the current one underlined in pencil
+     ------------------------------------------------------------------------- */
+
+  & .nav-track {
+    justify-content: space-around;
+    width: min(100%, 820px);
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  & .nav-button {
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  & .nav-button .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  & .nav-button.selected {
+    color: var(--accent);
+    background: none;
+    font-weight: 600;
+  }
+
+  & .nav-pill {
+    top: auto;
+    bottom: 0;
+    height: 7px;
+    border-radius: 0;
+    background: var(--accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 7' preserveAspectRatio='none'%3E%3Cpath d='M22 4.6C36 2.6 52 2.2 87 3.4c.9 0 .8 1.5-.1 1.5C62 4 44 4.300 22.400 6c-1 0-1.300-1.200-.4-1.400z'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 620px) {
+  [data-family="sketch"] .home-screen {
+    --u: 1.25;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 760px) {
+  [data-family="sketch"] .home-screen {
+    --u: 1.5;
+  }
+}
+
+/* Two long language names still read in full beside the drawing. */
+@media (min-width: 620px) and (min-height: 456px) {
+  [data-family="sketch"] .session-panel[data-long] {
+    & .language-card {
+      gap: calc(2px * var(--u));
+    }
+
+    & .language-trigger {
+      gap: calc(6px * var(--u));
+      padding: 0 calc(9px * var(--u)) 0 calc(11px * var(--u));
+    }
+
+    & .language-name {
+      font-size: calc(13px * var(--u));
+    }
+  }
+}
+
+/* Small windows: the drawing shrinks to the greeting's side and everything centres. */
+@media (max-width: 619px), (max-height: 455px) {
+  [data-family="sketch"] {
+    & .home-screen {
+      --heading: 90px;
+      --art: 106px;
+      --stack: 256px;
+      padding: max(8px, calc(50vh - 39px - var(--stack) / 2)) 16px 12px;
+    }
+
+    & .home-content {
+      align-items: center;
+      padding-inline-end: 0;
+    }
+
+    & .home-heading {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    & .home-heading meowcal-art {
+      position: static;
+      flex: none;
+    }
+
+    /* The same drawing with a heavier pencil, so the lines survive the smaller size. */
+    & .home-heading .art-ink-fill {
+      stroke: var(--art-ink);
+      stroke-width: 2.6;
+      stroke-linejoin: round;
+    }
+
+    & .home-copy {
+      min-width: 0;
+      max-width: 400px;
+    }
+
+    & .home-screen h1 {
+      font-size: 26px;
+    }
+
+    & .home-description {
+      font-size: 13px;
+    }
+
+    & .session-panel {
+      width: auto;
+      margin-top: 14px;
+    }
+
+    & .home-actions,
+    & .home-actions[data-stacked] {
+      flex-flow: row nowrap;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    & .home-actions .primary-button,
+    & .home-actions[data-stacked] .primary-button {
+      flex: 0 1 196px;
+      min-width: max-content;
+    }
+
+    & .home-finding {
+      margin-inline-start: 0;
+      margin-top: 8px;
+    }
+
+    & .nav-pill {
+      bottom: 4px;
+    }
+  }
+}
+
+/* A message above the greeting needs its room, so the buttons stay in view. */
+@media (max-height: 470px) {
+  [data-family="sketch"] .home-screen:has(.settings-recovery) {
+    --heading: 68px;
+    --art: 84px;
+
+    & h1 {
+      font-size: 20px;
+    }
+  }
+}
+
+/* At high zoom the names and the buttons take the whole width. */
+@media (max-width: 450px) {
+  [data-family="sketch"] {
+    & .home-screen {
+      --heading: 84px;
+      --art: 92px;
+    }
+
+    & .home-screen h1 {
+      font-size: 20px;
+    }
+
+    & .session-panel .language-card {
+      max-width: 100%;
+    }
+
+    & .session-panel .language-trigger {
+      height: auto;
+      min-height: 38px;
+      padding: 4px 10px 4px 14px;
+      border-radius: 19px;
+    }
+
+    & .session-panel .language-name {
+      font-size: 14px;
+      white-space: normal;
+    }
+
+    & .home-actions,
+    & .home-actions[data-stacked] {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    & .home-actions .primary-button,
+    & .home-actions[data-stacked] .primary-button {
+      flex: none;
+      width: min(100%, 236px);
+    }
+  }
+}
+
+@media (max-width: 450px) and (max-height: 320px) {
+  [data-family="sketch"] .home-screen {
+    --heading: 66px;
+    --art: 74px;
+    padding-top: 8px;
+
+    & .session-panel {
+      margin-top: 8px;
+    }
+
+    & .home-actions {
+      margin-top: 10px;
+    }
+  }
+}

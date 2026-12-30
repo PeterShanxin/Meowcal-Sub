@@ -2,7 +2,7 @@ import type { AppController } from "./app-controller";
 import { profiles } from "./recognition";
 import type { SettingsActions } from "./settings-view";
 import type { SettingsSection } from "./settings-sections";
-import { APPEARANCE_EVENT } from "./theme";
+import { APPEARANCE_EVENT, type AppearancePreferences } from "./theme";
 
 /** What the Settings screen needs from the shell beyond the controller. */
 export interface SettingsHost {
@@ -10,6 +10,12 @@ export interface SettingsHost {
   showFeedback(): void;
   openRepair(): void;
   showTour(event: Event): void;
+}
+
+/** Saves the appearance and tells the other windows. */
+export function saveAppearance(controller: AppController, appearance: AppearancePreferences): void {
+  void controller.updatePreference("appearance", appearance);
+  void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);
 }
 
 export function settingsActions(controller: AppController, host: SettingsHost): SettingsActions {
@@ -38,10 +44,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onCheckUpdates: () => void controller.checkForUpdates(),
     onInstallUpdate: () => void controller.installUpdate(),
     onCpuOnly: (enabled) => void controller.setRecognition({ cpuOnly: enabled }),
-    onAppearance: (appearance) => {
-      void controller.updatePreference("appearance", appearance);
-      void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);
-    },
+    onAppearance: (appearance) => saveAppearance(controller, appearance),
     onAutoCheckUpdates: (enabled) => void controller.updatePreference("autoCheckUpdates", enabled),
   };
 }

@@ -1,0 +1,196 @@
+/* The pencil drawings: each paints itself in the `--art-*` colours of the theme around it, and
+   some move a little now and then. Reduced motion stills them all. */
+
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.art-ink-fill {
+  fill: var(--art-ink);
+}
+.art-paper-fill {
+  fill: var(--art-paper);
+}
+.art-solid-fill {
+  fill: var(--art-solid);
+}
+.art-accent-fill {
+  fill: var(--art-accent);
+}
+.art-tint-fill {
+  fill: var(--art-tint);
+}
+.art-warm-fill {
+  fill: var(--art-warm);
+}
+.art-blush-fill {
+  fill: var(--art-blush);
+}
+.art-pupil-fill {
+  fill: var(--art-pupil);
+}
+.art-eye-fill {
+  fill: var(--art-eye);
+}
+.art-crease-fill {
+  fill: var(--art-crease);
+}
+.art-caption-fill {
+  fill: var(--art-caption);
+}
+
+/* Small movements with long rests between them. */
+.art g {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.art-moon {
+  animation: art-tilt 9s ease-in-out infinite;
+}
+.art-steam {
+  animation: art-steam 5.5s ease-in-out infinite;
+}
+.art-sparks {
+  animation: art-sparks 8s ease-in-out infinite;
+}
+.art-eyes {
+  animation: art-glance 7s ease-in-out infinite;
+}
+.art .art-tail {
+  transform-origin: 100% 100%;
+  animation: art-tail 6s ease-in-out infinite;
+}
+.art-reel-a,
+.art-reel-b {
+  animation: art-reel 14s linear infinite;
+}
+.art-beam {
+  animation: art-beam 6s ease-in-out infinite;
+}
+.art-say-a,
+.art-say-b {
+  animation: art-say 8s ease-in-out infinite;
+}
+.art-say-b {
+  animation-delay: 1.2s;
+}
+.art-subtitle {
+  animation: art-line 6s ease-in-out infinite;
+}
+.art .art-wheel {
+  transform-box: view-box;
+  transform-origin: 50% 49.4%;
+  animation: art-reel 5s linear infinite;
+}
+.art-runner {
+  animation: art-run 420ms ease-in-out infinite alternate;
+}
+
+@keyframes art-tilt {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes art-steam {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-5px) skewX(3deg);
+    opacity: 0.7;
+  }
+}
+@keyframes art-sparks {
+  0%,
+  74%,
+  90%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  82% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+}
+@keyframes art-glance {
+  0%,
+  62%,
+  84%,
+  100% {
+    transform: none;
+  }
+  66%,
+  80% {
+    transform: translate(-7px, 4px);
+  }
+}
+@keyframes art-tail {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: rotate(7deg);
+  }
+  85% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes art-reel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes art-beam {
+  0%,
+  80%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 0.55;
+  }
+}
+@keyframes art-say {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  86% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes art-line {
+  0%,
+  44%,
+  56%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes art-run {
+  from {
+    transform: translateY(2px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}

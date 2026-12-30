@@ -1,29 +1,36 @@
-import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
+import type { LitElement } from "lit";
+import { t } from "../i18n";
+import type { AppController } from "./app-controller";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { visibleSupportCode } from "./error-copy";
-
-import { forSettings, upgradeHint, packLabel } from "./recognition";
-import { icon } from "./icons";
-import { isSessionLocked, operationReason, settingsReadReason } from "./home-state";
-import type { LitElement } from "lit";
-import type { AppController } from "./app-controller";
-import { showModalFrom } from "./motion";
+import "./home-art";
+import { homeArt } from "./home-art";
+import { greetingLine } from "./home-greeting";
+import { barFit, homeLines, stacksButtons, subtitleHeading, subtitleLine } from "./home-lines";
 import {
-  languageLabel,
-  sameLanguage,
+  findingLine,
+  findingMenu,
+  notices,
+  readerOffer,
+  supportLines,
+  upgradeLine,
+  type HomeActions,
+} from "./home-parts";
+import { isSessionLocked, operationReason, settingsReadReason } from "./home-state";
+import { icon } from "./icons";
+import "./language-pair-picker";
+import type { LanguageSide } from "./language-search";
+import {
   applyLanguageSelection,
   isSourceLanguage,
+  languageLabel,
   languages,
+  sameLanguage,
   sourceLanguages,
 } from "./languages";
-import "./language-pair-picker";
-import "./usage-statistics";
-import { SETUP_DONE_KEY } from "./setup-plan";
-import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
+import { showModalFrom } from "./motion";
 import { renderSettingsRecovery } from "./settings-recovery";
-import { pendingSettingsRecovery } from "./settings-recovery-state";
-import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
   const error =
@@ -37,21 +44,6 @@ export function renderToastMessage(text: string, snapshot: UiSnapshot) {
     <span class="support-message-text">${t(text)}</span>
     ${code && !text.includes(code) ? html`<code class="support-code support-code-badge">${code}</code>` : nothing}
   </span>`;
-}
-
-interface HomeActions {
-  onInstallReader(): void;
-  onDismissReader(): void;
-  onHintAcknowledged(): void;
-  onError(error: string): void;
-  onLanguage(side: LanguageSide, value: string): void;
-  onSwap(): void;
-  onPrimary(): void;
-  onLocate(): void;
-  onStartSaved(): void;
-  onChooseFinding(event: Event): void;
-  onReport(): void;
-  onStopAndRepair(): void;
 }
 
 /** Ask only on an explicit source pick, never on startup, refresh or target edits. */
@@ -70,48 +62,6 @@ export async function pickLanguage(
       showModalFrom(dialog, host.querySelector(".language-source"));
   }
   await saved;
-}
-
-function readerOffer(snapshot: UiSnapshot, actions: HomeActions) {
-  if (snapshot.running || snapshot.busy !== "idle" || snapshot.settingsRead !== "ready")
-    return nothing;
-  const { ready, offer } = forSettings(snapshot.settings, snapshot.ocrLanguages);
-  if (!offer) return nothing;
-  return html`<dialog
-    id="reader-offer"
-    class="feedback-confirm"
-    aria-labelledby="reader-offer-title"
-  >
-    <header class="feedback-header">
-      <h2 id="reader-offer-title">
-        ${t("Install a reader for {language}?", { language: languageLabel(snapshot.settings.sourceLanguage) })}
-      </h2>
-    </header>
-    <div class="feedback-confirm-body">
-      <p>
-        ${ready ? t("You can keep using the current reader if you skip this download.") : t("This language needs the reader before translation can start.")}
-      </p>
-    </div>
-    <footer>
-      <button
-        type="button"
-        class="secondary-button"
-        @click=${(event: Event) => (event.currentTarget as HTMLElement).closest("dialog")?.close()}
-      >
-        ${t("Not now")}
-      </button>
-      <button
-        type="button"
-        class="primary-button compact"
-        @click=${(event: Event) => {
-          (event.currentTarget as HTMLElement).closest("dialog")?.close();
-          actions.onInstallReader();
-        }}
-      >
-        ${packLabel(offer)}
-      </button>
-    </footer>
-  </dialog>`;
 }
 
 export function renderHome(
@@ -141,9 +91,15 @@ export function renderHome(
         : undefined;
 
   const { settings } = snapshot;
-  const hint = snapshot.running
-    ? upgradeHint(settings.sourceLanguage, snapshot.readerSession)
-    : undefined;
+  const loading = snapshot.settingsRead === "loading";
+  // Until settings arrive, the window already wears the last applied theme.
+  const family =
+    snapshot.settingsRead === "ready"
+      ? settings.appearance.family
+      : document.documentElement.dataset.family;
+  const sketch = family === "sketch";
+  const { sourceLanguage, targetLanguage } = settings;
+  const longPair = `${languageLabel(sourceLanguage)}${languageLabel(targetLanguage)}`.length > 30;
   const readReason = settingsReadReason(snapshot);
   const languageReason =
     readReason ||
@@ -166,173 +122,160 @@ export function renderHome(
       : nothing;
   const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
-  return html`
-    <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
-      <div class="home-content">
-        ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
-        <div class="home-title">
-          <h1
-            id="home-title"
-            class=${presentation.action === "installOcr" ? "home-title-compact" : nothing}
-            tabindex="-1"
-            aria-live="polite"
-          >
-            ${presentation.title}
-          </h1>
-        </div>
-        <div class="home-description-slot">
-          ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
-          ${
-            description
-              ? html`<p class="home-description" id="home-description">${description}</p>`
-              : nothing
-          }
-        </div>
+  const actionsClass = hasLastAreas
+    ? "home-actions has-last-areas"
+    : recovery
+      ? "home-actions home-recovery"
+      : "home-actions";
+  // The newer themes keep the keys off the buttons and in their tips.
+  const plainButtons = family !== "classic";
 
-        <section class="session-panel" aria-label=${t("Subtitle session")}>
-          <meowcal-language-pair
-            .sources=${sourceLanguages}
-            .targets=${languages}
-            .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
-            .describedBy=${languageReason ? "home-description" : ""}
-            swap-hint-id="swap-reason"
-            .onSwap=${actions.onSwap}
-            .source=${settings.sourceLanguage}
-            .target=${settings.targetLanguage}
-            ?disabled=${locked || !languages.length}
-            .onPick=${actions.onLanguage}
-          ></meowcal-language-pair>
-        </section>
-        ${
-          hint
-            ? html`<p class="support-line">
-                <button
-                  type="button"
-                  class="link-button"
-                  aria-describedby=${snapshot.busy !== "idle" ? actionDescription : nothing}
-                  ?disabled=${snapshot.busy !== "idle"}
-                  @click=${actions.onInstallReader}
-                >
-                  ${packLabel(hint.pack)}
-                </button>
-                <button type="button" class="link-button" @click=${actions.onDismissReader}>
-                  ${t("Dismiss")}
-                </button>
-              </p>`
-            : nothing
-        }
-        <div
-          class=${hasLastAreas ? "home-actions has-last-areas" : recovery ? "home-actions home-recovery" : "home-actions"}
-        >
-          ${
-            percent != null
-              ? html`<div class="repair-meter-row">
-                  <progress
-                    aria-labelledby="home-title"
-                    max="100"
-                    value=${percent === "checking" ? nothing : percent}
-                  ></progress>
-                  ${percent === "checking" ? nothing : html`<span>${percent}%</span>`}
-                </div>`
-              : nothing
-          }
-          <button
-            class=${small ? "link-button home-action" : "primary-button home-action"}
+  const heading = html`
+    <div class="home-title">
+      <h1
+        id="home-title"
+        class=${presentation.action === "installOcr" ? "home-title-compact" : nothing}
+        tabindex="-1"
+        aria-live="polite"
+      >
+        ${presentation.title}
+      </h1>
+    </div>
+    <div class="home-description-slot">
+      ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
+      ${
+        description
+          ? html`<p class="home-description" id="home-description">${description}</p>`
+          : nothing
+      }
+    </div>
+  `;
+
+  const pair = html`<section
+    class="session-panel"
+    ?data-loading=${loading}
+    ?data-long=${longPair}
+    aria-label=${t("Subtitle session")}
+  >
+    <meowcal-language-pair
+      .sources=${sourceLanguages}
+      .targets=${languages}
+      .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
+      .describedBy=${languageReason ? "home-description" : ""}
+      swap-hint-id="swap-reason"
+      .onSwap=${actions.onSwap}
+      .source=${settings.sourceLanguage}
+      .target=${settings.targetLanguage}
+      ?disabled=${locked || !languages.length}
+      .onPick=${actions.onLanguage}
+    ></meowcal-language-pair>
+  </section>`;
+  const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
+  const buttons = html`
+    ${
+      percent != null
+        ? html`<div class="repair-meter-row">
+            <progress
+              aria-labelledby="home-title"
+              max="100"
+              value=${percent === "checking" ? nothing : percent}
+            ></progress>
+            ${percent === "checking" ? nothing : html`<span>${percent}%</span>`}
+          </div>`
+        : nothing
+    }
+    <button
+      class=${small ? "link-button home-action" : "primary-button home-action"}
+      type="button"
+      title=${plainButtons && primaryShortcut ? withKeys(presentation.actionLabel, primaryShortcut) : nothing}
+      @click=${actions.onPrimary}
+      aria-describedby=${actionDescription}
+      aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
+      ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
+    >
+      ${small ? nothing : icon(presentation.actionIcon, busy ? "spin" : "")}
+      <span>${presentation.actionLabel}</span>
+      ${primaryShortcut && !plainButtons ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
+    </button>
+    ${
+      hasLastAreas
+        ? html`<button
+            class="primary-button home-last-action"
             type="button"
-            @click=${actions.onPrimary}
+            title=${plainButtons ? withKeys(t("Use last areas"), savedShortcut) : nothing}
             aria-describedby=${actionDescription}
-            aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
-            ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
+            @click=${actions.onStartSaved}
+            aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
+            ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
           >
-            ${small ? nothing : icon(presentation.actionIcon, busy ? "spin" : "")}
-            <span>${presentation.actionLabel}</span>
-            ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
-          </button>
-          ${
-            hasLastAreas
-              ? html`<button
-                  class="primary-button home-last-action"
-                  type="button"
-                  aria-describedby=${actionDescription}
-                  @click=${actions.onStartSaved}
-                  aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
-                  ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
+            ${icon(plainButtons ? "history" : "area")}<span>${t("Use last areas")}</span>
+            ${savedShortcut && !plainButtons ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
+          </button>`
+        : nothing
+    }
+    ${
+      recovery && percent == null
+        ? html`<button
+            type="button"
+            class="link-button"
+            ?disabled=${snapshot.busy !== "idle" || locked}
+            @click=${actions.onLocate}
+          >
+            ${t("Choose folder")}
+          </button>`
+        : nothing
+    }
+  `;
+  const startLabel = t(finds ? "Start translation" : "Select subtitle area");
+  const stacked = sketch && hasLastAreas && stacksButtons(startLabel, t("Use last areas"));
+  const lines = family === "minimal" && starting ? homeLines(sourceLanguage, targetLanguage) : null;
+
+  return html`
+    <main
+      class="screen home-screen"
+      data-state=${snapshot.running ? "running" : presentation.state}
+      aria-labelledby="home-title"
+      ?inert=${selecting}
+    >
+      ${
+        family === "minimal"
+          ? html`<div class="home-source">
+                ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
+                ${notices(snapshot, presentation, actions)}${lines && subtitleLine(lines.source)}
+              </div>
+              <div class="home-target">
+                <div
+                  class="home-bar"
+                  data-fit=${barFit([languageLabel(sourceLanguage), languageLabel(targetLanguage)], [startLabel, presentation.actionLabel], snapshot.lastAreas ? t("Use last areas") : "")}
                 >
-                  ${icon("area")}<span>${t("Use last areas")}</span>
-                  ${savedShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
-                </button>`
-              : nothing
-          }
-          ${
-            recovery && percent == null
-              ? html`<button
-                  type="button"
-                  class="link-button"
-                  ?disabled=${snapshot.busy !== "idle" || locked}
-                  @click=${actions.onLocate}
-                >
-                  ${t("Choose folder")}
-                </button>`
-              : nothing
-          }
-        </div>
-        ${
-          starting
-            ? html`<p class="home-mode">
-                ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
-                <span aria-hidden="true">·</span>
-                <button type="button" class="link-button" @click=${actions.onChooseFinding}>
-                  ${finds ? t("Change") : t("Try automatic finding (Beta)")}
-                </button>
-              </p>`
-            : nothing
-        }
-        ${
-          showsCaptureBorderHint(snapshot)
-            ? html`<p class="support-line capture-border-hint" role="status">
-                ${t(
-                  "Windows 10 shows a yellow border around the screen while Meowcal Sub reads subtitles. This is a Windows limitation and does not affect recognition.",
-                )}
-                <button
-                  type="button"
-                  class="link-button"
-                  @click=${() => {
-                    acknowledgeCaptureBorderHint();
-                    actions.onHintAcknowledged();
-                  }}
-                >
-                  ${t("Got it")}
-                </button>
-              </p>`
-            : nothing
-        }
-        ${
-          presentation.supportLine ||
-          presentation.supportCode ||
-          presentation.action === "repair" ||
-          snapshot.captureWarning
-            ? html`<p class=${`support-line tone-${presentation.supportTone}`}>
-                ${presentation.supportLine}
-                ${
-                  presentation.supportCode
-                    ? html`<span class="support-code">${presentation.supportCode}</span>`
-                    : nothing
-                }
-                ${snapshot.captureWarning && /OCR language .* is not installed/i.test(snapshot.captureWarning) ? html`<button type="button" class="link-button" @click=${actions.onStopAndRepair}>${t(snapshot.running ? "Stop and repair" : "Check & Repair")}</button>` : nothing}
-                ${presentation.action === "repair" || snapshot.captureWarning ? html`<button type="button" class="link-button feedback-error" @click=${actions.onReport}>${t("Report error")}</button>` : nothing}
-              </p>`
-            : nothing
-        }
-        ${
-          presentation.action === "start" &&
-          snapshot.busy === "idle" &&
-          !pendingSettingsRecovery(snapshot) &&
-          snapshot.settingsRead === "ready" &&
-          localStorage.getItem(SETUP_DONE_KEY) === "true"
-            ? html`<meowcal-usage surface="home"></meowcal-usage>`
-            : nothing
-        }
-      </div>
+                  ${pair}
+                  <div class=${actionsClass}>${buttons}</div>
+                </div>
+                ${lines ? subtitleHeading(lines.target) : heading}
+                ${upgradeLine(snapshot, actions, actionDescription)}
+                ${starting ? findingMenu(finds, actions) : nothing}
+                ${supportLines(snapshot, presentation, actions)}
+              </div>`
+          : html`<div class="home-content">
+              ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
+              ${
+                sketch
+                  ? html`<div class="home-heading">
+                      <meowcal-art
+                        aria-hidden="true"
+                        .name=${homeArt(presentation.state, greetingLine())}
+                      ></meowcal-art>
+                      <div class="home-copy">${heading}</div>
+                    </div>`
+                  : heading
+              }
+              ${pair}${upgradeLine(snapshot, actions, actionDescription)}
+              <div class=${actionsClass} ?data-stacked=${stacked}>${buttons}</div>
+              ${starting ? (sketch ? findingMenu(finds, actions) : findingLine(finds, actions)) : nothing}
+              ${supportLines(snapshot, presentation, actions)}
+              ${notices(snapshot, presentation, actions)}
+            </div>`
+      }
     </main>
     ${readerOffer(snapshot, actions)}
   `;
