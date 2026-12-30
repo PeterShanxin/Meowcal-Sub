@@ -1,0 +1,9 @@
+
+Running 4 tests using 4 workers, shard 1 of 1
+
+  ok 1 [desktop] › tmp\island-gif.spec.mjs:9:51 › gif classic-light (1.9m)
+  ok 4 [desktop] › tmp\island-gif.spec.mjs:9:51 › gif minimal-light (2.0m)
+  ok 3 [desktop] › tmp\island-gif.spec.mjs:9:51 › gif classic-dark (2.0m)
+  ok 2 [desktop] › tmp\island-gif.spec.mjs:9:51 › gif minimal-dark (2.0m)
+
+  4 passed (2.1m)
