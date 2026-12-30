@@ -193,7 +193,7 @@ async function keyboardIsland(c) {
   const app = await watching(c);
   await fades(app);
   await app.emit("translation-shortcut-invoked", "focus");
-  await app.page.locator("#island-pair:focus").waitFor();
+  await app.page.locator("#island-pair .language-source:focus").waitFor();
   return app;
 }
 
@@ -286,12 +286,13 @@ const shifted = (share) => ({
 
 async function openPicker(c, options) {
   const app = await watching(c, options);
-  await click(app, "#island-pair");
-  await islandShows(app, "picker");
+  await click(app, "#island-pair .language-source");
+  await app.page.getByRole("listbox").waitFor();
   return app;
 }
 async function pickOnIsland(app, side, language) {
-  await click(app, `#island-picker .language-${side}`);
+  const trigger = app.page.locator(`#island-pair .language-${side}`);
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
   await app.page.getByRole("option", { name: language, exact: true }).click();
 }
 
@@ -439,7 +440,7 @@ export const screens = {
       },
     });
     await pickOnIsland(app, "target", other[0]);
-    await app.page.locator("#island-picker .language-target", { hasText: other[0] }).waitFor();
+    await app.page.locator("#island-pair .language-target", { hasText: other[0] }).waitFor();
     await app.page.keyboard.press("Escape");
     await islandShows(app, "controls");
     await translated(app, c, { sessionId: 2, translated: LINE[other[1]] });

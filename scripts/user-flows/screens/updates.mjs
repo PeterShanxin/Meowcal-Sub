@@ -320,6 +320,11 @@ export const screens = {
     await islandShows(app, "controls");
     return onFilm(c, app);
   },
+  "new-themes": async (c) => {
+    const app = await home(c, { answers: used, settings: { appearance: { theme: "midnight" } } });
+    await app.page.locator(".theme-notice").waitFor();
+    return app.picture();
+  },
   "usage-question": async (c) => {
     const app = await home(c, {
       answers: {

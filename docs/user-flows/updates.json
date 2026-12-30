@@ -572,6 +572,20 @@
       "code": ["src/ui/about-view.ts", "src/ui/update-settings-view.ts"]
     },
     {
+      "id": "new-themes",
+      "stage": "after",
+      "title": {
+        "en": "The notice about new themes",
+        "zh": "新主题提示"
+      },
+      "note": {
+        "en": "Once, for users of a version before 0.20.0. Their look stays as it was. Explore themes opens the theme cards in Settings; closed or not, the notice does not come back after a restart.",
+        "zh": "从 0.20.0 之前升级上来的用户会看到一次，外观保持原样。点「探索主题」会到设置里的主题卡片。不管有没有关掉，重启后都不再出现。"
+      },
+      "shot": "app",
+      "code": ["src/ui/theme-notice.ts", "src/ui/theme.ts"]
+    },
+    {
       "id": "usage-question",
       "stage": "after",
       "title": {
@@ -1390,6 +1404,15 @@
       "when": {
         "en": "Opens Settings, then About",
         "zh": "打开「设置 → 关于」"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "new-themes",
+      "kind": "option",
+      "when": {
+        "en": "Updated from a version before 0.20.0",
+        "zh": "从 0.20.0 之前的版本更新"
       }
     },
     {

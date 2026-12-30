@@ -132,7 +132,7 @@ flowchart TB
   style_position ==>|"Clicks Settings"| general
   general ==>|"Clicks Translation"| translation
   translation ==>|"Turns on Find subtitles automatically"| find_on
-  general -->|"Clicks Porcelain"| theme
+  general -->|"Clicks Minimal"| theme
   general -->|"Picks the other app language"| app_language
   translation -->|"Sets Profile to Compatibility"| compatibility
   translation -->|"Opens Advanced and picks Windows OCR"| advanced
@@ -144,7 +144,7 @@ flowchart TB
   settings_uac -.->|"Windows cannot install it"| windows_failed
   cloud_on -->|"Saves a key and clicks Check"| cloud_connected
   cloud_on -.->|"The key or the model is wrong"| cloud_refused
-  theme -->|"Clicks Midnight"| general
+  theme -->|"Clicks Sketch"| general
   app_language -->|"Picks the first language again"| general
   compatibility -->|"Sets Profile to Automatic"| translation
   settings_uac -->|"The language pack is installed"| home_pair
@@ -216,7 +216,7 @@ flowchart TB
   feedback -->|"Closes the form"| about
   home_changed -->|"Starts a translation"| live
   live -->|"Clicks the gear"| island_style
-  live -->|"Clicks the language pair"| island_languages
+  live -->|"Clicks either language"| island_languages
   island_languages -.->|"Picks Russian"| island_failed
   home_changed -->|"Opens the window during a translation"| home_running
   home_running -->|"Opens Settings, Engine"| settings_running
@@ -254,7 +254,7 @@ flowchart TB
 | `general` | Settings: General | 设置：通用 | app | Every change is saved at once, without a message. Reduce motion turns off slides and fades. The same option in Windows does this too. |
 | `translation` | Settings: Translation | 设置：翻译 | app | The profile, automatic finding, what to translate, names and recordings. Changes count from the next start of a translation. Only a switch to or from the CPU, and turning off the cloud AI, work at once. |
 | `find-on` | Finding subtitles is on | 打开自动寻找字幕 | app | Home now starts without a box to draw. The limit below can be changed only while this is on. |
-| `theme` | Another theme | 换主题 | app | Porcelain. The translation island follows, the subtitles keep their own style. Follow system switches between Porcelain and Midnight. |
+| `theme` | Another theme | 换主题 | app | Minimal. The translation island follows, the subtitles keep their own style. Light or dark is a separate choice. Classic has a palette there instead. |
 | `app-language` | Another app language | 换界面语言 | app | The whole window changes at once, and the tray menu too. The subtitle languages stay the same. |
 | `find-limit` | How many areas to find | 找到几个就停 | app | 2 by default, drawn areas included. No limit still stops at 6, the most a session can hold. |
 | `compatibility` | Compatibility profile | 「兼容」方案 | app | Reads with Windows OCR and translates on the processor. If a translation is running, the model restarts at once, but the reader changes at the next start. |

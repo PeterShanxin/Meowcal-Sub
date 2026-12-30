@@ -615,8 +615,8 @@
         "zh": "首页"
       },
       "note": {
-        "en": "The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or try automatic finding.",
-        "zh": "设置完第一眼看到的就是这里。尚未选择区域且未开启自动找字幕时，会再次提示下一步。两种开始方式都在：自己框，或试试自动找字幕。"
+        "en": "The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or find subtitles automatically.",
+        "zh": "设置完第一眼看到的就是这里。尚未选择区域且未开启自动找字幕时，会再次提示下一步。两种开始方式都在：自己框，或自动寻找字幕。"
       },
       "shot": "app",
       "code": ["src/ui/home-view.ts", "src/ui/home-state.ts", "src/ui/feature-tour-state.ts"]
@@ -629,8 +629,8 @@
         "zh": "自动找字幕介绍，第 1 页"
       },
       "note": {
-        "en": "Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the link goes straight to the setting.",
-        "zh": "第一次点「试试自动找字幕」时打开，或者跟在区域介绍后面自动弹一次。以后再点会直接进设置。"
+        "en": "Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the menu switches it at once.",
+        "zh": "第一次在菜单里选「自动寻找字幕」时打开，或者跟在区域介绍后面自动弹一次。以后选了就生效。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -981,8 +981,8 @@
         "zh": "自动找字幕"
       },
       "note": {
-        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find.",
-        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。"
+        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. The language pair remains available.",
+        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。仍可切换语言对。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js"]
@@ -1664,8 +1664,8 @@
       "to": "tour-find-1",
       "kind": "option",
       "when": {
-        "en": "Clicks Try automatic finding",
-        "zh": "点「试试自动找字幕」"
+        "en": "Picks Find subtitles automatically in the menu",
+        "zh": "在菜单里选「自动寻找字幕」"
       }
     },
     {
