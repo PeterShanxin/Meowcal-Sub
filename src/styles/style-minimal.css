@@ -113,7 +113,7 @@
   & .slider-control {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 8px;
+    gap: 12px;
   }
 
   & .slider-control output {

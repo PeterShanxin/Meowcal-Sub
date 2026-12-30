@@ -60,9 +60,13 @@
     stroke-width: 1.5;
   }
 
-  & .island-face[data-kind="finding"] .island-orbit {
-    margin-left: 12px;
+  /* The ring turns beside what it stands for, on the tools' side. */
+  & .island-face[data-kind="finding"] .island-pair {
     order: -1;
+  }
+
+  & .island-face[data-kind="finding"] .island-orbit {
+    margin-left: 4px;
   }
 
   & .overlay-exit-button {

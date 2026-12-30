@@ -216,7 +216,7 @@
       inset-inline: 7px;
     }
 
-    & .island-face .island-cat {
+    & .island-face[data-kind] .island-row .island-cat.art {
       display: none;
     }
   }
