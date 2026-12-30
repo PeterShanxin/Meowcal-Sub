@@ -8,3 +8,6 @@ src/scripts/selector.js
 src/scripts/tauri-bridge.js
 src/styles/overlay.css
 src/styles/selector.css
+
+# Lists of points that read as strokes only when each stroke stays on its line.
+scripts/illustrations/drawings-*.mjs

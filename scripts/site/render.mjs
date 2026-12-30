@@ -12,6 +12,7 @@ import en from "./content.en.mjs";
 import zhCN from "./content.zh-CN.mjs";
 import guidesEn from "./guides.en.mjs";
 import guidesZhCN from "./guides.zh-CN.mjs";
+import { artMarkup, renderArt } from "./art.mjs";
 import { renderWarningSketch } from "./sketch.mjs";
 import { MIRROR_BASE_URL } from "../mirror-location.mjs";
 
@@ -44,19 +45,18 @@ export const PAGE_PATHS = {
 const DEFAULT_LOCALE = "en";
 
 // A source per language where the screenshot shows localized UI, one otherwise.
-// The Store screenshots are 2560 x 1440 scenes. The step images crop them to
-// 3:2: the app window for Home and Subtitle style, the scene centre for the selector.
-const APP_WINDOW = { left: 500, top: 200, width: 1560, height: 1040 };
+// The Store screenshots are 2560 x 1440 scenes. The page shows the part that a
+// section is about: the controls of the selector, and the Subtitle style window.
 export const IMAGES = {
+  coast: { width: 1672, height: 941, sources: { en: "docs/assets/store/coast.webp" } },
   "sub1-overlay": storeScreenshot("01-overlay"),
-  "sub1-home": storeScreenshot("02-home", APP_WINDOW),
   "sub1-selection": storeScreenshot("03-selection", {
-    left: 200,
-    top: 0,
-    width: 2160,
-    height: 1440,
+    left: 420,
+    top: 390,
+    width: 1720,
+    height: 1050,
   }),
-  "sub1-style": storeScreenshot("04-style", APP_WINDOW),
+  "sub1-style": storeScreenshot("04-style", { left: 600, top: 220, width: 1360, height: 1000 }),
   "sub2-studio": {
     width: 2880,
     height: 1920,
@@ -71,6 +71,7 @@ const PRODUCTS = {
   sub1: {
     name: "Meowcal Sub",
     mark: "assets/mark.svg",
+    screenshot: "sub1-overlay",
     socialImage: { file: "assets/social-preview.png", width: 1280, height: 640 },
     repository: SUB1_REPO,
     operatingSystem: "Windows 10 22H2, Windows 11",
@@ -80,6 +81,7 @@ const PRODUCTS = {
   sub2: {
     name: "Meowcal Sub 2",
     mark: "assets/sub2-icon.svg",
+    screenshot: "sub2-studio",
     socialImage: { file: "assets/sub2-social-preview.png", width: 1280, height: 640 },
     repository: SUB2_REPO,
     operatingSystem: "Windows",
@@ -188,6 +190,15 @@ function pageContext(pageId, locale, release) {
           /\[([^\]]+)\]\(([^)\s]+)\)/g,
           (_, label, target) => `<a href="${context.href(target)}">${label}</a>`,
         ),
+    // A Chinese heading turns the line after its punctuation, not inside a word.
+    heading: (text) =>
+      context
+        .text(text)
+        .split(/(?<=[，：])/)
+        .map((clause, _, all) =>
+          all.length > 1 ? `<span class="clause">${clause}</span>` : clause,
+        )
+        .join(""),
     fill: (text) => fill(text, values),
   };
   return context;
@@ -207,36 +218,130 @@ function image(context, id, alt, { sizes, eager = false }) {
   );
 }
 
-const SECTION_RENDERERS = {
-  callout: (section, context) =>
-    `<aside class="callout"><p><strong>${context.text(section.title)}</strong> ${context.rich(section.body)}</p></aside>`,
+const art = (context, id, className) => artMarkup(id, context.asset, className);
 
-  steps: (section, context) => {
+/** Reading that waits behind a short label: points, paragraphs, a note, and columns. */
+function renderFold(fold, context) {
+  if (!fold) return "";
+  const points = (fold.points ?? [])
+    .map(
+      ({ title, body }) => `<li><h3>${context.text(title)}</h3><p>${context.rich(body)}</p></li>`,
+    )
+    .join("");
+  const paragraphs = (fold.paragraphs ?? []).map((text) => `<p>${context.rich(text)}</p>`).join("");
+  return (
+    `<details class="more"${fold.open ? " open" : ""}><summary>${context.text(fold.label)}</summary><div class="fold">` +
+    (points && `<ul class="points">${points}</ul>`) +
+    paragraphs +
+    (fold.note ? `<p class="note">${context.rich(fold.note)}</p>` : "") +
+    (fold.columns ? renderColumns(fold.columns, context) : "") +
+    `</div></details>`
+  );
+}
+
+function renderColumns(columns, context) {
+  // A detailed item folds its fine print behind a short summary.
+  const listItem = (item) =>
+    typeof item === "string"
+      ? `<li>${context.rich(item)}</li>`
+      : `<li><details><summary>${context.rich(item.summary)}</summary>` +
+        item.details.map((detail) => `<p>${context.rich(detail)}</p>`).join("") +
+        `</details></li>`;
+  return columns
+    .map(
+      ({ title, items }) =>
+        `<h3>${context.text(title)}</h3><ul class="list">${items.map(listItem).join("")}</ul>`,
+    )
+    .join("");
+}
+
+/** Lines that take turns, drawn from attributes, so only the first one is text. */
+function renderPassing(lines, first, context) {
+  const turns = lines
+    .map((line, index) => `<i style="--turn:${index}" data-line="${context.text(line)}"></i>`)
+    .join("");
+  return `<span class="passing"><span class="first">${context.text(first)}</span>${turns}</span>`;
+}
+
+/** A screenshot in a pencil frame, with the cat looking over its edge. */
+function renderWindow(context, { image: id, alt }, frame, options) {
+  return (
+    `<div class="window">${art(context, "peek", "peek")}` +
+    `<div class="shot">${image(context, id, alt, options)}${art(context, frame, "edge")}</div></div>`
+  );
+}
+
+function renderBirds({ heard, told, alt }, context) {
+  return (
+    `<div class="birds" role="img" aria-label="${context.text(alt)}">${art(context, "birds")}` +
+    `<b class="heard">${renderPassing(heard, heard[0], context)}</b>` +
+    `<b class="told">${context.text(told)}</b></div>`
+  );
+}
+
+const SECTION_RENDERERS = {
+  // The steps as the frames of a film: across the page, or down it on a phone.
+  film: (section, context) => {
+    const strip = (cut) =>
+      art(context, `film-${cut}`, "strip") + art(context, `film-down-${cut}`, "strip down");
     const items = section.items
-      .map((item) => {
+      .map((item, index) => {
         const picture = item.image
-          ? image(context, item.image, item.alt, {
-              sizes: "(min-width: 72rem) 23rem, (min-width: 40rem) 33vw, 8rem",
-            })
-          : "";
-        return `<li>${picture}<div class="step-copy"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div></li>`;
+          ? `<div class="crop">${image(context, item.image, item.alt, { sizes: "(min-width: 44rem) 23rem, 10rem" })}</div>`
+          : art(context, item.art);
+        return (
+          `<li>${strip(index + 1)}<div class="picture">${picture}</div>` +
+          `<div class="step"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div></li>`
+        );
       })
       .join("\n");
-    return `<h2>${context.text(section.heading)}</h2>\n<ol class="steps">\n${items}\n</ol>`;
+    const blank = (cut) => `<li class="blank" aria-hidden="true">${strip(cut)}</li>`;
+    return (
+      `<h2 class="wrap">${context.heading(section.heading)}</h2>\n<div class="reel"><i class="rim"></i>` +
+      `<ol class="steps">\n${blank(3)}\n${items}\n${blank(1)}\n</ol></div>\n` +
+      (section.fold ? `<div class="wrap">${renderFold(section.fold, context)}</div>` : "")
+    );
   },
 
+  // One idea: a picture and a few words.
+  feature: (section, context) => {
+    let picture;
+    if (section.birds) picture = renderBirds(section.birds, context);
+    else if (section.image) {
+      const sizes = "(min-width: 60rem) 36rem, 30rem";
+      picture = renderWindow(context, section, "frame-style", { sizes });
+    } else picture = art(context, section.art, section.art);
+    return (
+      `${picture}\n<div class="say"><h2>${context.heading(section.heading)}</h2>` +
+      `<p>${context.rich(section.body)}</p>${renderFold(section.fold, context)}</div>`
+    );
+  },
+
+  download: (_, context) => {
+    const copy = CONTENT[context.locale];
+    const { buttons, details } = renderActions(copy[context.pageId], context);
+    return (
+      `<div class="wrap beam">${art(context, "projector", "projector")}<div class="lit">${art(context, "cone", "cone")}` +
+      `<div class="offers"><h2>${context.text(copy.downloadLabel)}</h2>\n${buttons}</div></div></div>\n` +
+      `<div class="wrap details">${details}</div>`
+    );
+  },
+
+  needs: (section, context) => {
+    const specs = section.specs
+      .map(
+        ({ term, detail }) =>
+          `<div><dt>${context.text(term)}</dt><dd>${context.text(detail)}</dd></div>`,
+      )
+      .join("");
+    return (
+      `${art(context, section.art, section.art)}\n<div class="say"><h2>${context.heading(section.heading)}</h2>` +
+      `<dl class="specs">${specs}</dl>${renderFold(section.fold, context)}</div>`
+    );
+  },
+
+  // Guides compare row by row.
   pairs: (section, context) => {
-    // Product pages list what the app does as cards; guides keep the table,
-    // where the two columns are compared row by row.
-    if (PRODUCTS[context.pageId]) {
-      const cards = section.items
-        .map(
-          (item) =>
-            `<li><h3>${context.text(item.term)}</h3><p>${context.rich(item.detail)}</p></li>`,
-        )
-        .join("\n");
-      return `<h2>${context.text(section.heading)}</h2>\n<ul class="cards">\n${cards}\n</ul>`;
-    }
     const rows = section.items
       .map(
         (item) =>
@@ -244,46 +349,10 @@ const SECTION_RENDERERS = {
       )
       .join("\n");
     return (
-      `<h2>${context.text(section.heading)}</h2>\n<table class="pairs">\n` +
+      `<h2>${context.heading(section.heading)}</h2>\n<table class="pairs">\n` +
       `<thead><tr><th scope="col">${context.text(section.termLabel)}</th>` +
       `<th scope="col">${context.text(section.detailLabel)}</th></tr></thead>\n` +
       `<tbody>\n${rows}\n</tbody>\n</table>`
-    );
-  },
-
-  columns: (section, context) => {
-    // A detailed item folds its fine print behind a short summary, so the
-    // column stays scannable and still works without JavaScript.
-    const listItem = (item) =>
-      typeof item === "string"
-        ? `<li>${context.rich(item)}</li>`
-        : `<li><details><summary>${context.rich(item.summary)}</summary>` +
-          item.details.map((detail) => `<p>${context.rich(detail)}</p>`).join("") +
-          `</details></li>`;
-    const columns = section.columns
-      .map((column) => {
-        const items = column.items.map(listItem).join("");
-        return `<div class="panel"><h3>${context.text(column.title)}</h3><ul>${items}</ul></div>`;
-      })
-      .join("\n");
-    if (section.highlights) {
-      // The short version first; the full columns open on request.
-      const highlights = section.highlights
-        .map(
-          (item) =>
-            `<li><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></li>`,
-        )
-        .join("\n");
-      return (
-        `<h2>${context.text(section.heading)}</h2>\n<ul class="cards highlights">\n${highlights}\n</ul>\n` +
-        `<details class="more"><summary>${context.text(section.foldLabel)}</summary>\n` +
-        `<p class="note">${context.rich(section.body)}</p>\n<div class="columns">\n${columns}\n</div>\n</details>`
-      );
-    }
-    const summary = section.body ? `\n<p class="note">${context.rich(section.body)}</p>` : "";
-    return (
-      `<div class="section-head"><h2>${context.text(section.heading)}</h2>${summary}</div>\n` +
-      `<div class="columns">\n${columns}\n</div>`
     );
   },
 
@@ -300,28 +369,30 @@ const SECTION_RENDERERS = {
           `<details${index === 0 ? " open" : ""}><summary><h3>${context.text(item.q)}</h3></summary>${answer(item)}</details>`,
       )
       .join("\n");
-    return `<h2>${context.text(section.heading)}</h2>\n<div class="faq">\n${items}\n</div>`;
+    return (
+      `<div class="aside"><h2>${context.heading(section.heading)}</h2>${art(context, section.art)}</div>\n` +
+      `<div class="faq">\n${items}\n</div>`
+    );
   },
 
-  products: (section, context) => {
+  links: (section, context) => {
     const items = section.items
-      .map((item) => {
-        const name = item.href
-          ? `<a href="${context.href(item.href)}">${context.text(item.name)}</a>`
-          : `${context.text(item.name)} <span class="badge">${context.text(item.current)}</span>`;
-        return `<li><h3>${name}</h3><p>${context.rich(item.body)}</p></li>`;
-      })
+      .map(
+        (item) =>
+          `<li>${art(context, item.art)}<h3><a href="${context.href(item.href)}">${context.text(item.name)}</a></h3>` +
+          `<p>${context.rich(item.body)}</p></li>`,
+      )
       .join("\n");
-    return (
-      `<h2>${context.text(section.heading)}</h2>\n<p class="intro">${context.rich(section.intro)}</p>\n` +
-      `<ul class="products">\n${items}\n</ul>`
-    );
+    return `<h2>${context.heading(section.heading)}</h2>\n<ul class="doors">\n${items}\n</ul>`;
   },
 };
 
+// These run from edge to edge; the others keep to the column.
+const WIDE_SECTIONS = new Set(["film", "download"]);
+
 function renderSection(section, context) {
-  const id = section.id ? ` id="${section.id}"` : "";
-  return `<section${id} class="wrap section section-${section.type}">\n${SECTION_RENDERERS[section.type](section, context)}\n</section>`;
+  const width = WIDE_SECTIONS.has(section.type) ? "" : "wrap ";
+  return `<section id="${section.id}" class="${width}section section-${section.type}">\n${SECTION_RENDERERS[section.type](section, context)}\n</section>`;
 }
 
 function renderActions(page, context) {
@@ -351,10 +422,10 @@ function renderActions(page, context) {
   const links = page.actions.links
     .map((link) => `<li><a href="${context.fill(link.href)}">${context.text(link.label)}</a></li>`)
     .join("");
-  return (
-    `<div class="actions">\n${buttons}\n</div>\n` +
-    `<p class="meta">${context.text(page.actions.meta)}</p>\n<ul class="links">${links}</ul>`
-  );
+  return {
+    buttons: `<div class="actions">\n${buttons}\n</div>`,
+    details: `<p>${context.text(page.actions.meta)}</p>\n<ul class="links">${links}</ul>`,
+  };
 }
 
 // A side note kept off the button face: a tooltip on hover or keyboard focus,
@@ -373,7 +444,8 @@ function renderNote(button, note, id, context) {
  * words are not part of the page's text.
  */
 function renderTagline(tagline, context) {
-  if (typeof tagline === "string") return `<span class="tagline">${context.text(tagline)}</span>`;
+  if (typeof tagline === "string")
+    return `<span class="tagline">${context.heading(tagline)}</span>`;
   const words = tagline.words
     .map((word, index) => `<i style="--turn:${index}" data-word="${context.text(word)}"></i>`)
     .join("");
@@ -383,16 +455,18 @@ function renderTagline(tagline, context) {
   );
 }
 
-// A few headline numbers under the hero, each one stated in full further down.
-function renderFacts(page, context) {
-  if (!page.facts) return "";
-  const items = page.facts
-    .map(
-      (fact) =>
-        `<li><strong>${context.text(fact.value)}</strong><span>${context.text(fact.label)}</span></li>`,
-    )
-    .join("");
-  return `<ul class="wrap facts">${items}</ul>`;
+// The film scene of the app at work, set in type over the picture, so the subtitle can
+// take turns in several languages and stays sharp at every size.
+function renderScene(scene, context) {
+  const line = (lines) => renderPassing(lines, lines.at(-1), context);
+  const sizes = "(min-width: 72rem) 50rem, (min-width: 60rem) 70vw, 124vw";
+  return (
+    `<div class="cinema"><div class="screen" role="img" aria-label="${context.text(scene.alt)}"><div class="film">` +
+    `${image(context, "coast", "", { sizes, eager: true })}` +
+    `<div class="pill">${line(scene.from)}<em>→</em>${context.text(scene.to)}</div>` +
+    `<div class="heard">${line(scene.lines)}</div><div class="told">${context.text(scene.line)}</div></div>` +
+    `${art(context, "frame-screen", "edge")}</div>${art(context, "audience", "audience")}</div>`
+  );
 }
 
 function structuredData(page, context, release) {
@@ -415,7 +489,7 @@ function structuredData(page, context, release) {
     description: page.description,
     url: context.url,
     image: SITE_URL + product.socialImage.file,
-    screenshot: SITE_URL + imageFile(page.figure.image, context.locale, IMAGE_WIDTHS.at(-1)),
+    screenshot: SITE_URL + imageFile(product.screenshot, context.locale, IMAGE_WIDTHS.at(-1)),
     applicationCategory: "MultimediaApplication",
     operatingSystem: product.operatingSystem,
     softwareVersion: context.product === "sub1" ? release.version : SUB2_VERSION,
@@ -464,7 +538,8 @@ ${alternates}
 <meta property="og:locale" content="${copy.ogLocale}">
 ${otherLocales}
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b0c11">
+<meta name="theme-color" content="#fcf9f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131827" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="${context.asset("assets/favicon.svg")}" type="image/svg+xml">
 <script data-at="${context.asset("assets/holiday/")}">
 ${HOLIDAY_SCRIPT}</script>
@@ -522,24 +597,16 @@ ${renderHeader(context)}
 <section class="hero">
 <div class="wrap hero-layout">
 <div class="hero-copy">
-<h1>${context.text(page.name)}${renderTagline(page.tagline, context)}</h1>
+<h1><span class="name">${context.text(page.name)}</span>${renderTagline(page.tagline, context)}</h1>
 <p class="promise">${context.text(page.promise)}</p>
 <div class="hero-actions">
 <a class="button primary" href="#download">${context.text(copy.downloadLabel)}</a>
 <a class="button" href="#how-it-works">${context.text(copy.howLabel)}</a>
 </div>
 </div>
-<figure class="showcase">
-${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem) 40rem, (min-width: 60rem) 55vw, 100vw", eager: true })}
-<figcaption>${context.text(page.figure.caption)}</figcaption>
-</figure>
+${page.scene ? renderScene(page.scene, context) : renderWindow(context, page.figure, "frame-studio", { sizes: "(min-width: 72rem) 41rem, (min-width: 60rem) 56vw, 92vw", eager: true })}
 </div>
-${renderFacts(page, context)}
-</section>
-<section class="wrap section download" id="download">
-<div><h2>${context.text(copy.downloadLabel)}</h2>
-<p class="lead">${context.rich(page.lead)}</p></div>
-<div>${renderActions(page, context)}</div>
+<div class="wrap ground">${art(context, "ground")}</div>
 </section>
 ${page.sections.map((section) => renderSection(section, context)).join("\n")}
 </main>
@@ -560,11 +627,16 @@ ${renderHead(page, context, release)}
 <a class="skip" href="#main">${context.text(copy.skipLink)}</a>
 ${renderHeader(context)}
 <main id="main" class="guide">
-<header class="wrap guide-header">
-<p><a href="${context.page("sub1")}">${context.text(copy.sub1.navName)}</a></p>
-<h1>${context.text(page.name)}</h1>
+<header class="hero">
+<div class="wrap guide-header">
+<div>
+<h1>${context.heading(page.name)}</h1>
 <p class="lead">${context.rich(page.lead)}</p>
 <nav aria-label="${context.text(copy.contentsLabel)}"><ul class="links">${contents}</ul></nav>
+</div>
+${art(context, page.art)}
+</div>
+<div class="wrap ground">${art(context, "ground")}</div>
 </header>
 ${page.sections.map((section) => renderSection(section, context)).join("\n")}
 </main>
@@ -620,5 +692,6 @@ export function renderSite(release) {
     ...pages,
     { path: "sitemap.xml", contents: renderSitemap() },
     { path: "downloads.json", contents: renderDownloadTargets(release) },
+    ...renderArt(),
   ];
 }

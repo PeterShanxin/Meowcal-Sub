@@ -17,6 +17,7 @@ import {
 } from "../../scripts/site/render.mjs";
 import { holidayOn, lunarNewYear } from "../../site/assets/holiday/holiday.js";
 import { idle } from "../../site/assets/holiday/idle.js";
+import { renderArt } from "../../scripts/site/art.mjs";
 import worker, { downloadTarget } from "../../scripts/site/worker.js";
 
 const DOWNLOAD = "https://github.com/PeterShanxin/Meowcal-Sub/releases/download";
@@ -192,7 +193,7 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
       return;
     }
     expect(data["@type"]).toBe("SoftwareApplication");
-    expect(html).toContain(`<h1>${data.name}`);
+    expect(html).toMatch(new RegExp(`<h1>(<span class="name">)?${data.name}`));
     expect(data.description).toBe(page.description);
     expect(data.url).toBe(url);
     expect(data.offers.price).toBe("0");
@@ -295,6 +296,34 @@ describe("product download channels", () => {
       );
     });
   }
+});
+
+describe("the drawings", () => {
+  const art = renderArt();
+  const files = new Map(art.map(({ path: file, contents }) => [file, contents]));
+
+  it("are the files and layers that the pages show", () => {
+    const shown = new Set();
+    for (const { html } of pages) {
+      for (const [, file, layer] of html.matchAll(
+        /<use[^>]* href="(?:\.\.\/)*([^"#]+)#([^"]+)"/g,
+      )) {
+        expect(files.get(file), file).toContain(`id="${layer}"`);
+        shown.add(file);
+      }
+    }
+    expect([...files.keys()].filter((file) => !shown.has(file))).toEqual([]);
+  });
+
+  it("take every colour from the page", () => {
+    const styles = readFileSync(new URL("../../site/styles.css", import.meta.url), "utf8");
+    for (const contents of files.values()) {
+      expect(contents).not.toMatch(/<(?:script|style)|#[0-9a-f]{3,8}\b/i);
+      for (const [, colour] of contents.matchAll(/var\((--art-[a-z]+)\)/g)) {
+        expect(styles).toContain(`${colour}:`);
+      }
+    }
+  });
 });
 
 describe("release-specific content", () => {

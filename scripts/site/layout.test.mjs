@@ -31,8 +31,8 @@ test("product pages show the requirements and privacy notes when expanded", asyn
   for (const locale of ["en", "zh-CN"]) {
     for (const product of ["sub1", "sub2"]) {
       await page.goto(`https://site.test/${product}/${locale}/`);
-      if (product === "sub1") await page.locator("#privacy .more > summary").press("Enter");
       for (const id of product === "sub1" ? ["privacy"] : ["requirements", "privacy"]) {
+        await page.locator(`#${id} .more > summary`).press("Enter");
         const note = page.locator(`#${id} p.note`);
         if (!(await note.isVisible())) hidden.push(`${product}/${locale}/${id}`);
       }

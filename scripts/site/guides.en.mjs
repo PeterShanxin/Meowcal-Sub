@@ -7,6 +7,7 @@ export default {
       "Translate burned-in or on-screen subtitles without an SRT file. Select the subtitle area in Meowcal Sub and read a local AI translation in a floating overlay.",
     name: "How to translate hardcoded subtitles while watching",
     lead: "When a video has subtitles in a language you cannot read, Meowcal Sub can translate the text visible on screen. Select the subtitle area, choose your language, and read the translation in a floating overlay on Windows 10 22H2 or Windows 11. You do not need an SRT file, an account, or an API key.",
+    art: "popcorn",
     sections: [
       {
         type: "pairs",
@@ -38,23 +39,45 @@ export default {
         ],
       },
       {
-        type: "steps",
+        type: "film",
         id: "setup",
         heading: "Translate the subtitles on your screen",
         items: [
           {
             title: "Install and choose your languages",
-            body: "[Download Meowcal Sub](@sub1#download) for your Windows PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
+            body: "Open the app and let the guide download the translation engine.",
+            art: "box",
           },
           {
             title: "Frame the subtitle area",
-            body: "Play a scene with a visible subtitle. Move the Meowcal Sub window to the video's screen and choose **Select subtitle area**. Draw a box around the subtitle band, leaving room for two-line captions, then choose **Confirm and start**.",
+            body: "Just the subtitles, not the whole picture.",
+            image: "sub1-selection",
+            alt: "The subtitle-area selector with a box drawn around a subtitle, and the Confirm and start button.",
           },
           {
             title: "Read the floating translation",
-            body: "Keep the original subtitles visible while watching. In **Subtitle style**, adjust text size and choose a Dark or Light background. When finished, choose **Stop translation**.",
+            body: "The translation floats over your video.",
+            art: "sofa",
           },
         ],
+        fold: {
+          open: true,
+          label: "Every step in detail",
+          points: [
+            {
+              title: "Install and choose your languages",
+              body: "[Download Meowcal Sub](@sub1#download) for your Windows PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
+            },
+            {
+              title: "Frame the subtitle area",
+              body: "Play a scene with a visible subtitle. Move the Meowcal Sub window to the video's screen and choose **Select subtitle area**. Draw a box around the subtitle band, leaving room for two-line captions, then choose **Confirm and start**.",
+            },
+            {
+              title: "Read the floating translation",
+              body: "Keep the original subtitles visible while watching. In **Subtitle style**, adjust text size and choose a Dark or Light background. When finished, choose **Stop translation**.",
+            },
+          ],
+        },
       },
       {
         type: "pairs",
@@ -88,6 +111,7 @@ export default {
       {
         type: "faq",
         id: "questions",
+        art: "cup",
         heading: "Before you start",
         items: [
           {
@@ -101,22 +125,24 @@ export default {
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "Start watching",
-        intro: "Choose the workflow that fits your video.",
         items: [
           {
+            art: "headphones",
             name: "Download Meowcal Sub",
             body: "Windows 10 22H2 and Windows 11, with x64 and ARM64 installers.",
             href: "@sub1#download",
           },
           {
+            art: "noodles",
             name: "Compare Sub and Sub 2",
             body: "Translate whatever you watch, or sync existing subtitles to the film.",
             href: "@compare",
           },
           {
+            art: "tangled",
             name: "Setup and troubleshooting",
             body: "Settings, recognition languages, and help with common problems.",
             href: `${REPO}/blob/main/docs/USAGE.md`,
@@ -131,6 +157,7 @@ export default {
       "Meowcal Sub translates the subtitles already on your screen. Sub 2 automatically syncs existing translations made for your film or series. Compare both Windows apps.",
     name: "Meowcal Sub or Sub 2: which should you use?",
     lead: "For everyday watching, use Meowcal Sub: select the subtitles on screen and read the translation. When a film or series already has a good subtitle translation, Sub 2 automatically aligns it to playback so you can enjoy the work its creator put into it.",
+    art: "headphones",
     sections: [
       {
         type: "pairs",
@@ -164,6 +191,7 @@ export default {
       {
         type: "faq",
         id: "questions",
+        art: "cup",
         heading: "Common choices",
         items: [
           {
@@ -185,17 +213,18 @@ export default {
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "Get the app",
-        intro: "Each product page has its downloads and setup instructions.",
         items: [
           {
+            art: "birds",
             name: "Meowcal Sub",
             body: "Translate the subtitles already on your screen.",
             href: "@sub1",
           },
           {
+            art: "wheel",
             name: "Meowcal Sub 2",
             body: "Watch with existing translations, automatically synced to playback.",
             href: "@sub2",

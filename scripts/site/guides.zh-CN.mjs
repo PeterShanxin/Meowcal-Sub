@@ -7,6 +7,7 @@ export default {
       "找不到中文字幕文件？用 Meowcal Sub · 妙影圈出视频自带的外语字幕，在电脑上识别、翻译并悬浮显示中文。无需上传视频、注册账号或填写 API key。",
     name: "视频只有外语字幕，怎么看中文？",
     lead: "视频有英文、日文等外语字幕，却找不到中文字幕？在 Windows 10 22H2 或 Windows 11 上打开 Meowcal Sub · 妙影，圈出画面中的字幕，就能在悬浮窗口里看译文。文字识别和翻译都在本机完成，无需另找字幕文件、注册账号或填写 API key。",
+    art: "popcorn",
     sections: [
       {
         type: "pairs",
@@ -37,23 +38,45 @@ export default {
         ],
       },
       {
-        type: "steps",
+        type: "film",
         id: "setup",
         heading: "三步看上中文翻译",
         items: [
           {
             title: "安装并选择语言",
-            body: "[下载妙影](@sub1#download)，按设置向导下载并测试本地翻译引擎。在首页将 **原字幕** 设为视频中的语言，**翻译为** 选为简体中文，也可以选择其他支持的语言。",
+            body: "跟着向导装好翻译引擎，选好语言。",
+            art: "box",
           },
           {
             title: "圈出字幕区域",
-            body: "播放到有字幕的画面，把妙影主窗口移到播放视频的屏幕，点击 **选择字幕区域**。圈住字幕所在的一条区域，留出双行字幕的位置，再点击 **确认并开始**。",
+            body: "只圈字幕那一块，不用圈整个画面。",
+            image: "sub1-selection",
+            alt: "字幕区域选择界面：一个方框圈住字幕，下方是“确认并开始”等按钮。",
           },
           {
             title: "边看边读译文",
-            body: "观看时保持原字幕显示。在 **字幕样式** 中调整文字大小和深色／浅色背景。看完后点击 **停止翻译**。",
+            body: "译文浮在视频上，跟着字幕走。",
+            art: "sofa",
           },
         ],
+        fold: {
+          open: true,
+          label: "详细步骤",
+          points: [
+            {
+              title: "安装并选择语言",
+              body: "[下载妙影](@sub1#download)，按设置向导下载并测试本地翻译引擎。在首页将 **原字幕** 设为视频中的语言，**翻译为** 选为简体中文，也可以选择其他支持的语言。",
+            },
+            {
+              title: "圈出字幕区域",
+              body: "播放到有字幕的画面，把妙影主窗口移到播放视频的屏幕，点击 **选择字幕区域**。圈住字幕所在的一条区域，留出双行字幕的位置，再点击 **确认并开始**。",
+            },
+            {
+              title: "边看边读译文",
+              body: "观看时保持原字幕显示。在 **字幕样式** 中调整文字大小和深色／浅色背景。看完后点击 **停止翻译**。",
+            },
+          ],
+        },
       },
       {
         type: "pairs",
@@ -86,7 +109,8 @@ export default {
       {
         type: "faq",
         id: "questions",
-        heading: "开始前你可能想知道",
+        art: "cup",
+        heading: "你可能想知道",
         items: [
           {
             q: "会把中文字幕加进视频文件吗？",
@@ -99,22 +123,24 @@ export default {
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "开始使用",
-        intro: "按你手上的视频选择合适的方式。",
         items: [
           {
+            art: "headphones",
             name: "下载妙影",
             body: "适用于 Windows 10 22H2 和 Windows 11，提供 x64 和 ARM64 安装包。",
             href: "@sub1#download",
           },
           {
+            art: "noodles",
             name: "Sub1、Sub2 怎么选",
             body: "看什么都能随看随译，或让现成好字幕自动跟上视频。",
             href: "@compare",
           },
           {
+            art: "tangled",
             name: "设置与故障排查",
             body: "查看设置项、识别语言，以及常见问题的处理方法。",
             href: `${REPO}/blob/main/docs/USAGE.zh-CN.md`,
@@ -129,6 +155,7 @@ export default {
       "Meowcal Sub · 妙影翻译屏幕上已有的字幕。电影、剧集已有喜欢的字幕译文时，用 Sub 2 自动对齐播放进度。看看哪款适合你。",
     name: "Meowcal Sub 和 Sub 2，怎么选？",
     lead: "平时看视频，用 Meowcal Sub · 妙影：圈出画面里的字幕，直接看译文。电影、剧集已经有字幕组等创作者做好的翻译时，Sub 2 帮你自动对齐播放进度，让你看上精心制作的字幕。",
+    art: "headphones",
     sections: [
       {
         type: "pairs",
@@ -162,6 +189,7 @@ export default {
       {
         type: "faq",
         id: "questions",
+        art: "cup",
         heading: "几个常见选择",
         items: [
           {
@@ -183,13 +211,22 @@ export default {
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "下载应用",
-        intro: "产品页提供下载入口和设置步骤。",
         items: [
-          { name: "Meowcal Sub · 妙影", body: "直接翻译屏幕上已有的字幕。", href: "@sub1" },
-          { name: "Meowcal Sub 2", body: "用现成的好字幕，自动对齐播放进度。", href: "@sub2" },
+          {
+            art: "birds",
+            name: "Meowcal Sub · 妙影",
+            body: "直接翻译屏幕上已有的字幕。",
+            href: "@sub1",
+          },
+          {
+            art: "wheel",
+            name: "Meowcal Sub 2",
+            body: "用现成的好字幕，自动对齐播放进度。",
+            href: "@sub2",
+          },
         ],
       },
     ],

@@ -17,7 +17,7 @@ export default {
   source: "GitHub",
   downloadLabel: "Download for Windows",
   contentsLabel: "On this page",
-  howLabel: "See how it works",
+  howLabel: "How it works",
   footer: {
     links: [
       { label: "Meowcal Sub source", href: SUB1_REPO },
@@ -47,15 +47,14 @@ export default {
       ],
       fixed: "subtitle translator",
     },
-    promise: "Local translation. No account. No API key.",
-    lead: "Draw a box around the subtitles on your screen and read the translation in a floating overlay. It works with visible or burned-in text, translates on your PC, and needs no separate subtitle file, account, or API key.",
+    promise: "Draw a box around the subtitles. Read them in your language right below.",
     actions: {
-      x64: { label: "Download for x64", hint: "Intel or AMD PC" },
-      arm64: { label: "Download for ARM64", hint: "Snapdragon or other Windows on ARM PC" },
+      x64: { label: "Download x64", hint: "Intel or AMD PC" },
+      arm64: { label: "Download ARM64", hint: "Snapdragon or other ARM PC" },
       warning:
         "If Windows shows a warning, choose **More info**, then **Run anyway**. [Why it appears](#windows-warning)",
       store: {
-        label: "Get it from Microsoft Store",
+        label: "Microsoft Store",
         hint: "No warning, updates automatically",
         note: {
           text: "Updates after Microsoft certification and can trail GitHub",
@@ -73,173 +72,212 @@ export default {
         { label: "Source code", href: SUB1_REPO },
       ],
     },
-    figure: {
-      image: "sub1-overlay",
-      alt: "A film scene with the Chinese subtitle “海面很平静，我们还有时间。” inside the selected area. The floating overlay below it shows the English translation “The sea is quiet. We still have time.”",
-      caption: "Screenshots show the app interface with an authored sample subtitle.",
+    scene: {
+      alt: "A film scene with a foreign subtitle inside the selected area. The floating overlay below it shows the English translation “The sea is quiet. We still have time.”",
+      from: ["Japanese", "Korean", "Spanish", "Japanese", "French", "Chinese"],
+      to: "English",
+      lines: [
+        "海は静かだ。まだ時間はある。",
+        "바다가 고요해. 아직 시간이 있어.",
+        "El mar está en calma. Aún hay tiempo.",
+        "静かな海だね。まだ間に合うよ。",
+        "La mer est calme. On a encore le temps.",
+        "海面很平静，我们还有时间。",
+      ],
+      line: "The sea is quiet. We still have time.",
     },
-    facts: [
-      { value: "22", label: "subtitle languages it can read" },
-      { value: "36", label: "languages to translate into" },
-      { value: "On your PC", label: "reading and translation run locally" },
-      { value: "Free", label: "open source, no subscription or per-use fee" },
-    ],
     sections: [
       {
-        type: "steps",
+        type: "film",
         id: "how-it-works",
-        heading: "How it works",
+        heading: "Three steps to showtime",
         items: [
           {
-            title: "Set up translation",
-            body: "Open the app and complete the guided setup. Setup downloads and tests the local translation engine. Then choose the original subtitle language and the language you want to read.",
-            image: "sub1-home",
-            alt: "The Meowcal Sub Home window with the Original subtitles and Translate into lists, and the Select subtitle area and Start with saved area buttons.",
+            title: "Set up",
+            body: "Open the app and let the guide download the translation engine.",
+            art: "box",
           },
           {
-            title: "Select the subtitle area",
-            body: "Move the app window onto the screen that plays the video and choose **Select subtitle area**. Draw a box around the original subtitles, not the whole video. Then choose **Confirm and start**.",
+            title: "Box the subtitles",
+            body: "Just the subtitles, not the whole picture.",
             image: "sub1-selection",
             alt: "The subtitle-area selector with a box drawn around a subtitle, and the Confirm and start, Redraw, Save and exit, and Exit buttons.",
           },
           {
             title: "Watch",
-            body: "Read the translation in the floating overlay. **Subtitle style** sets the text size, a Dark or Light background and its opacity. Choose **Exit translation** or **Stop translation** when you are done.",
-            image: "sub1-style",
-            alt: "The Subtitle style page with a live preview over a film scene, a Text size slider, a Dark or Light background choice, and a Background opacity slider.",
+            body: "The translation floats over your video, so you never switch windows.",
+            art: "sofa",
           },
         ],
+        fold: {
+          label: "Every step in detail",
+          points: [
+            {
+              title: "Set up",
+              body: "Open the app and complete the guided setup. Setup downloads and tests the local translation engine. Then choose the original subtitle language and the language you want to read.",
+            },
+            {
+              title: "Box the subtitles",
+              body: "Move the app window onto the screen that plays the video and choose **Select subtitle area**. Draw a box around the original subtitles, not the whole video. Then choose **Confirm and start**.",
+            },
+            {
+              title: "Watch",
+              body: "Read the translation in the floating overlay. **Subtitle style** sets the text size, a Dark or Light background and its opacity. Choose **Exit translation** or **Stop translation** when you are done.",
+            },
+          ],
+        },
       },
       {
-        type: "pairs",
-        id: "features",
-        heading: "Made for watching",
-        items: [
-          {
-            term: "Translate visible subtitles without finding a separate subtitle file",
-            detail:
-              "Reads the selected screen region with the built-in PP-OCRv6 recognizer, or Windows OCR if you choose it.",
-          },
-          {
-            term: "Translate on your PC by default",
-            detail: "Runs OCR and Tencent HY-MT translation on your PC.",
-          },
-          {
-            term: "Read the translation without leaving the video",
-            detail:
-              "Shows an always-on-top overlay with adjustable text size, a Dark or Light background and background opacity.",
-          },
-          {
-            term: "Translate between the languages you watch in",
-            detail:
-              "Reads subtitles in 22 languages and translates into 36. Fifteen work out of the box. Tick the other seven in Setup and their reader packs download. Quality varies by language pair.",
-          },
-          {
-            term: "Translate readable text beyond subtitles",
-            detail:
-              "**Translate any text** in Settings relaxes the subtitle-only filter. It is off by default.",
-          },
-          {
-            term: "Keep the local engine working",
-            detail:
-              "Guided setup, integrity checks, engine repair, and signature-verified in-app updates.",
-          },
-        ],
+        type: "feature",
+        id: "languages",
+        heading: "It reads 22 languages",
+        body: "And turns the subtitles on your screen into any of 36. No subtitle file needed.",
+        birds: {
+          heard: ["もう行く？", "벌써 가?", "这就走？", "Tu pars ?", "¿Ya te vas?", "Già vai?"],
+          told: "Leaving?",
+          alt: "Two birds. One speaks another language and the other says the same in English.",
+        },
+        fold: {
+          label: "Which languages",
+          paragraphs: [
+            "**Work out of the box:** Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese.",
+            "**Tick them in Setup to download their reader pack:** Korean, Kazakh, Mongolian, Russian, Ukrainian, Tamil and Thai.",
+            `The built-in PP-OCRv6 recognizer reads the subtitles, or Windows OCR if you choose it, and Tencent HY-MT translates them on your PC. Quality varies by language pair. The [user guide](${SUB1_REPO}/blob/main/docs/USAGE.md) lists all 36 translation languages.`,
+          ],
+        },
       },
       {
-        type: "columns",
+        type: "feature",
         id: "privacy",
-        heading: "Privacy",
-        highlights: [
-          {
-            title: "Local by default",
-            body: "Screen capture, OCR, and translation run on your PC. Optional cloud AI name recognition (Beta) is off by default. If you enable it with your own key, recent recognized text goes to your chosen provider. With Translate any text on, this can include non-subtitle text.",
-          },
-          {
-            title: "Online only when needed",
-            body: "For setup downloads, updates, feedback you send, usage statistics you opt in to on eligible versions, or cloud AI name recognition you enable.",
-          },
-          {
-            title: "Optional usage statistics",
-            body: "Current eligible versions require opt-in. A planned update uses a short default-on notice, subject to release privacy review; existing off choices remain off. No subtitle text, translations or screenshots are sent.",
-          },
-        ],
-        foldLabel: "Full details",
-        columns: [
-          {
-            title: "Stays on your PC",
-            items: [
-              "Capture of the selected region",
-              "Text recognition (OCR)",
-              "Translation inference",
-              "The floating overlay",
-              {
-                summary: "Session records",
-                details: [
-                  "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. From v0.19.0 they count from memory only: the app saves no session record and discards unsent counts when you close it.",
-                ],
-              },
-            ],
-          },
-          {
-            title: "Uses the network",
-            items: [
-              "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
-              "Windows recognition-language installation when needed",
-              "Application update checks and downloads",
-              {
-                summary: "Feedback you choose to send",
-                details: [
-                  "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
-                ],
-              },
-              {
-                summary: "Cloud AI name recognition (Beta), off by default where available",
-                details: [
-                  "Only if you turn on **Improve name recognition with cloud AI** (beta) and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
-                ],
-              },
-              {
-                summary: "Usage statistics",
-                details: [
-                  "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
-                  `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
-                  "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and legacy daily totals for 13 months.",
-                  "The proposed update adds a random monthly installation code to count active reporting installations and installations affected by errors. No account or hardware identifiers are sent; counting keys expire after each day or month. New aggregate totals are kept long term. The app will show a short default-on notice only in releases approved for this scope, and keep prior off choices unchanged.",
-                ],
-              },
-            ],
-          },
-        ],
-        body: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain operational details such as timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
+        heading: "It translates on your own PC",
+        body: "What is on your screen stays with you by default. No account, no API key.",
+        art: "sleep",
+        fold: {
+          label: "Privacy details",
+          points: [
+            {
+              title: "Local by default",
+              body: "Screen capture, OCR, and translation run on your PC. Optional cloud AI name recognition (Beta) is off by default. If you enable it with your own key, recent recognized text goes to your chosen provider. With Translate any text on, this can include non-subtitle text.",
+            },
+            {
+              title: "Online only when needed",
+              body: "For setup downloads, updates, feedback you send, usage statistics you opt in to on eligible versions, or cloud AI name recognition you enable.",
+            },
+            {
+              title: "Optional usage statistics",
+              body: "Current eligible versions require opt-in. A planned update uses a short default-on notice, subject to release privacy review; existing off choices remain off. No subtitle text, translations or screenshots are sent.",
+            },
+          ],
+          note: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain operational details such as timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
+          columns: [
+            {
+              title: "Stays on your PC",
+              items: [
+                "Capture of the selected region",
+                "Text recognition (OCR)",
+                "Translation inference",
+                "The floating overlay",
+                {
+                  summary: "Session records",
+                  details: [
+                    "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. From v0.19.0 they count from memory only: the app saves no session record and discards unsent counts when you close it.",
+                  ],
+                },
+              ],
+            },
+            {
+              title: "Uses the network",
+              items: [
+                "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
+                "Windows recognition-language installation when needed",
+                "Application update checks and downloads",
+                {
+                  summary: "Feedback you choose to send",
+                  details: [
+                    "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
+                  ],
+                },
+                {
+                  summary: "Cloud AI name recognition (Beta), off by default where available",
+                  details: [
+                    "Only if you turn on **Improve name recognition with cloud AI** (beta) and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
+                  ],
+                },
+                {
+                  summary: "Usage statistics",
+                  details: [
+                    "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
+                    `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
+                    "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and legacy daily totals for 13 months.",
+                    "The proposed update adds a random monthly installation code to count active reporting installations and installations affected by errors. No account or hardware identifiers are sent; counting keys expire after each day or month. New aggregate totals are kept long term. The app will show a short default-on notice only in releases approved for this scope, and keep prior off choices unchanged.",
+                  ],
+                },
+              ],
+            },
+          ],
+        },
       },
       {
-        type: "columns",
+        type: "feature",
+        id: "style",
+        heading: "Subtitles that look right to you",
+        body: "Change size, background and opacity while you watch.",
+        image: "sub1-style",
+        alt: "The Subtitle style page with a live preview over a film scene, a Text size slider, a Dark or Light background choice, and a Background opacity slider.",
+      },
+      {
+        type: "feature",
+        id: "care",
+        heading: "A quick fix when something breaks",
+        body: "**Check & Repair** in Settings finds what is broken and puts the translation engine right.",
+        art: "tangled",
+        fold: {
+          label: "Setup and updates",
+          paragraphs: [
+            "The guided setup downloads the translation engine and verifies every file before use.",
+            "New versions arrive in the app, and each update's signature is checked before it installs.",
+          ],
+        },
+      },
+      { type: "download", id: "download" },
+      {
+        type: "needs",
         id: "requirements",
-        heading: "Requirements and limits",
-        columns: [
-          {
-            title: "What you need",
-            items: [
-              "Windows 11, or Windows 10 22H2 from v0.16.1, on x64 or ARM64. On Windows 10, Windows shows a yellow border around the screen during recognition. This is a Windows limitation and does not affect recognition.",
-              "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
-              "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
-              "Windows OCR needs the Windows recognition language for the original subtitles. For Korean, Automatic prefers the installed Korean pack and falls back to Windows OCR when the pack is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai read only with their reader pack. Compatibility always uses Windows OCR.",
-            ],
-          },
-          {
-            title: "During playback",
-            items: [
-              "Each session translates one screen: the screen that contains the app when you select the subtitle area.",
-              "The subtitle area is a fixed screen region. Select it again when the video moves or changes size.",
-              "Recognition depends on the source language, text clarity, and what screen capture can see. Stylized fonts, fast-changing text, and protected video can cause missing or incorrect results.",
-            ],
-          },
+        heading: "Before you start",
+        art: "popcorn",
+        specs: [
+          { term: "Windows", detail: "11, or 10 22H2, on x64 or ARM64" },
+          { term: "Memory", detail: "8 GiB or more" },
+          { term: "Free space", detail: "3 GiB" },
+          { term: "First setup", detail: "Downloads about 1.1 GB" },
         ],
+        fold: {
+          label: "Requirements and limits in full",
+          columns: [
+            {
+              title: "What you need",
+              items: [
+                "Windows 11, or Windows 10 22H2 from v0.16.1, on x64 or ARM64. On Windows 10, Windows shows a yellow border around the screen during recognition. This is a Windows limitation and does not affect recognition.",
+                "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
+                "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
+                "Windows OCR needs the Windows recognition language for the original subtitles. For Korean, Automatic prefers the installed Korean pack and falls back to Windows OCR when the pack is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai read only with their reader pack. Compatibility always uses Windows OCR.",
+              ],
+            },
+            {
+              title: "During playback",
+              items: [
+                "Each session translates one screen: the screen that contains the app when you select the subtitle area.",
+                "The subtitle area is a fixed screen region. Select it again when the video moves or changes size.",
+                "Recognition depends on the source language, text clarity, and what screen capture can see. Stylized fonts, fast-changing text, and protected video can cause missing or incorrect results.",
+              ],
+            },
+          ],
+        },
       },
       {
         type: "faq",
         id: "faq",
+        art: "cup",
         heading: "Frequently asked questions",
         items: [
           {
@@ -282,35 +320,30 @@ export default {
         ],
       },
       {
-        type: "products",
-        id: "guides",
-        heading: "Find the right subtitle workflow",
-        intro: "Start with the subtitles your video already has.",
+        type: "links",
+        id: "more",
+        heading: "Keep exploring",
         items: [
           {
+            art: "headphones",
             name: "Translate hardcoded subtitles",
             body: "Read burned-in or on-screen subtitles in your language, without an SRT file.",
             href: "@hardcoded",
           },
           {
+            art: "noodles",
             name: "Meowcal Sub or Sub 2?",
             body: "Translate whatever you watch, or sync existing subtitles to your video.",
             href: "@compare",
           },
-        ],
-      },
-      {
-        type: "products",
-        id: "more",
-        heading: "More Meow tools",
-        intro: "Small tools for watching, each with a focused task.",
-        items: [
           {
+            art: "wheel",
             name: "Meowcal Sub 2",
             body: "Use existing translations made for your film or series, automatically aligned to playback.",
             href: "@sub2",
           },
           {
+            art: "watching",
             name: "MeowWatch",
             body: "Watch together with synchronized playback and floating chat.",
             href: "https://github.com/PeterShanxin/MeowWatch",
@@ -327,12 +360,11 @@ export default {
     name: "Meowcal Sub 2",
     navName: "Meowcal Sub 2",
     tagline: "Great subtitles. In sync with your video.",
-    promise: "Find subtitles. Let them follow the film.",
-    lead: "Found a translation you like for your film? Meowcal Sub 2 reads the subtitles in the picture to find your place, then shows the translation in time with the film. If you can only find the original subtitles, it can translate them on your PC while you watch.",
+    promise: "Pick a translation you like. It lines itself up with the film.",
     actions: {
       store: {
-        label: "Get it from Microsoft Store",
-        hint: "Windows 10 22H2 and 11 · Store-managed updates",
+        label: "Microsoft Store",
+        hint: "Updates automatically",
       },
       latest: {
         label: "Download from GitHub",
@@ -347,152 +379,187 @@ export default {
     figure: {
       image: "sub2-studio",
       alt: "The Meowcal Sub 2 studio with a prepared session for the sample title Paper Lanterns. The source and target subtitle files are chosen, every line is answered, and the Start OCR and sync button is ready.",
-      caption:
-        "The studio in version {version}, with invented sample titles. Choose English or Simplified Chinese in Settings.",
     },
     sections: [
       {
-        type: "callout",
-        title: "Subtitle search needs a provider credential.",
-        body: "To search for files, add an OpenSubtitles or SubDL API key, or an ASSRT token. To translate the subtitles in the picture, you can use the local translation engine without a provider account.",
-      },
-      {
-        type: "pairs",
-        id: "features",
-        heading: "What it does",
-        items: [
-          {
-            term: "Find a translation made for your film",
-            detail:
-              "Search OpenSubtitles, SubDL, and ASSRT for existing subtitles in your language.",
-          },
-          {
-            term: "Automatically align subtitles to playback",
-            detail:
-              "With both files, the app matches the words in the picture to the original file and shows the translation at its scheduled time.",
-          },
-          {
-            term: "Watch with just a translated file",
-            detail:
-              "Translates several on-screen lines to find your place in the file. Once the lines agree, the floating strip follows the file from there.",
-          },
-          {
-            term: "Watch with just the original file",
-            detail:
-              "Translates the current dialogue first and prepares the remaining lines while you watch. Once the translation is complete, the strip follows it from your current position.",
-          },
-          {
-            term: "Go straight to the next episode",
-            detail:
-              "The start screen lists what you watched last. **Next episode** opens the next one, also across seasons. Choose the title itself to prepare the same episode with the same subtitle files. The list stays on your PC.",
-          },
-          {
-            term: "Translate into 36 languages",
-            detail:
-              "Your PC translates when there is no suitable translated file. Search either language menu by name or code.",
-          },
-          {
-            term: "Fix a subtitle file",
-            detail:
-              "Edits SRT and WebVTT text and timing before sync, previews drift corrections, and uses the corrected copies in the prepared session.",
-          },
-          {
-            term: "Adjust while watching",
-            detail:
-              "Move the pointer over the subtitles to change the timing, style, language or region, or to stop. Drag the subtitles to where you want to read them.",
-          },
-          {
-            term: "Fix problems in one place",
-            detail:
-              "**Settings → Check & Repair** checks translation, recognition and subtitle matching. It uses files already on your PC before it offers a download.",
-          },
-        ],
-      },
-      {
-        type: "steps",
+        type: "film",
         id: "how-it-works",
-        heading: "How it works",
+        heading: "Three steps to showtime",
         items: [
           {
-            title: "Configure",
-            body: "Choose the language visible in the picture and the one you want to read. To search for files, enable a subtitle source in **Settings**.",
+            title: "Pick your languages",
+            body: "The one on screen, and the one you want to read.",
+            art: "box",
           },
           {
-            title: "Search and choose",
-            body: "Search for the film and choose the available subtitles. If you have no provider account or the title is missing, select **Translate on-screen subtitles**.",
+            title: "Choose the subtitles",
+            body: "Search for the film and take the translation you like.",
+            art: "headphones",
           },
           {
             title: "Sync and watch",
-            body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip. When you are done, move the pointer over the subtitles and choose **Stop sync**.",
+            body: "Box the subtitles in your player. The translation follows.",
+            art: "sofa",
           },
         ],
+        fold: {
+          label: "Every step in detail",
+          points: [
+            {
+              title: "Pick your languages",
+              body: "Choose the language visible in the picture and the one you want to read. To search for files, enable a subtitle source in **Settings**.",
+            },
+            {
+              title: "Choose the subtitles",
+              body: "Search for the film and choose the available subtitles. If you have no provider account or the title is missing, select **Translate on-screen subtitles**.",
+            },
+            {
+              title: "Sync and watch",
+              body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip. When you are done, move the pointer over the subtitles and choose **Stop sync**.",
+            },
+          ],
+        },
       },
       {
-        type: "columns",
+        type: "feature",
+        id: "sync",
+        heading: "It keeps pace with the film",
+        body: "The app reads the subtitles in the picture, finds your place, and shows your translation right on time.",
+        art: "wheel",
+        fold: {
+          label: "With only one subtitle file",
+          points: [
+            {
+              title: "Just the translated file",
+              body: "Translates several on-screen lines to find your place in the file. Once the lines agree, the floating strip follows the file from there.",
+            },
+            {
+              title: "Just the original file",
+              body: "Translates the current dialogue first and prepares the remaining lines while you watch. Once the translation is complete, the strip follows it from your current position.",
+            },
+            {
+              title: "No file at all",
+              body: "Your PC translates the subtitles on screen into any of 36 languages.",
+            },
+          ],
+        },
+      },
+      {
+        type: "feature",
+        id: "next-episode",
+        heading: "One click to the next episode",
+        body: "What you watched last waits on the start screen. **Next episode** carries on, even into a new season.",
+        art: "noodles",
+        fold: {
+          label: "Return to an episode",
+          paragraphs: [
+            "Select a title to return to the same episode. If the previous subtitle file is no longer available, choose another. Your watch list stays on this PC.",
+          ],
+        },
+      },
+      {
+        type: "feature",
+        id: "adjust",
+        heading: "Small fixes while you watch",
+        body: "Move the pointer over the subtitles to change timing, style or language. Drag them wherever you like.",
+        art: "tangled",
+        fold: {
+          label: "More to fix and adjust",
+          points: [
+            {
+              title: "Edit a subtitle file",
+              body: "Edit SRT and WebVTT text and timing before you sync, and preview drift corrections. The session uses the corrected copies.",
+            },
+            {
+              title: "Fix problems in one place",
+              body: "**Settings → Check & Repair** checks translation, recognition and subtitle matching. It uses files already on your PC before it offers a download.",
+            },
+          ],
+        },
+      },
+      { type: "download", id: "download" },
+      {
+        type: "needs",
         id: "requirements",
-        heading: "Requirements and limits",
-        columns: [
-          {
-            title: "What you need",
-            items: [
-              "Windows 11 or Windows 10 22H2 on x64 or ARM64, with Microsoft WebView2.",
-              "For Windows OCR: the language pack for the language on screen. PP-OCRv6 needs no language pack and reads English, Chinese, Japanese, Spanish, French, German, Italian, Portuguese, Polish and more. Russian, Ukrainian, Thai and some others need a small recognizer pack from **Settings → Check & Repair**.",
-              "At least one subtitle provider credential for search.",
-              "For local translation, download the model (about 1.1 GB) in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
-            ],
-          },
-          {
-            title: "During playback",
-            items: [
-              "OCR and matching depend on the video, the subtitle release, the language, and the selected region.",
-              "Protected video surfaces can prevent screen capture.",
-            ],
-          },
+        heading: "Before you start",
+        art: "popcorn",
+        specs: [
+          { term: "Windows", detail: "11, or 10 22H2, on x64 or ARM64" },
+          { term: "To search", detail: "An OpenSubtitles or SubDL API key, or an ASSRT token" },
+          { term: "To translate", detail: "A 1.1 GB model, downloaded in Settings" },
         ],
-        body: "Meowcal Sub does not need to be installed to use Meowcal Sub 2.",
+        fold: {
+          label: "Requirements and limits in full",
+          note: "Meowcal Sub does not need to be installed to use Meowcal Sub 2.",
+          columns: [
+            {
+              title: "What you need",
+              items: [
+                "Windows 11 or Windows 10 22H2 on x64 or ARM64, with Microsoft WebView2.",
+                "For Windows OCR: the language pack for the language on screen. PP-OCRv6 needs no language pack and reads English, Chinese, Japanese, Spanish, French, German, Italian, Portuguese, Polish and more. Russian, Ukrainian, Thai and some others need a small recognizer pack from **Settings → Check & Repair**.",
+                "At least one subtitle provider credential for search.",
+                "For local translation, download the model (about 1.1 GB) in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
+              ],
+            },
+            {
+              title: "During playback",
+              items: [
+                "OCR and matching depend on the video, the subtitle release, the language, and the selected region.",
+                "Protected video surfaces can prevent screen capture.",
+              ],
+            },
+          ],
+        },
       },
       {
-        type: "columns",
+        type: "feature",
         id: "privacy",
-        heading: "Data and network use",
-        columns: [
-          {
-            title: "Stays on your PC",
-            items: [
-              "Text recognition (OCR)",
-              "Translation inference",
-              "Configuration, subtitle files, recently watched titles, and logs stored locally",
-            ],
-          },
-          {
-            title: "Uses the network",
-            items: [
-              "Subtitle search and download from the providers you enable",
-              "Optional TMDb metadata and Google Fonts",
-              "Engine and model installation",
-              "Application updates through Microsoft Store or the GitHub installer’s in-app updater",
-            ],
-          },
-        ],
-        body: `Titles, errors, and other sensitive details can appear in logs. Redact logs before you share them. See the [security policy](${SUB2_REPO}/blob/main/SECURITY.md).`,
+        heading: "It works on your own PC",
+        body: "Recognition and translation run on your PC. Your files and watch list stay there too.",
+        art: "sleep",
+        fold: {
+          label: "Data and network use",
+          note: `Titles, errors, and other sensitive details can appear in logs. Redact logs before you share them. See the [security policy](${SUB2_REPO}/blob/main/SECURITY.md).`,
+          columns: [
+            {
+              title: "Stays on your PC",
+              items: [
+                "Text recognition (OCR)",
+                "Translation inference",
+                "Configuration, subtitle files, recently watched titles, and logs stored locally",
+              ],
+            },
+            {
+              title: "Uses the network",
+              items: [
+                "Subtitle search and download from the providers you enable",
+                "Optional TMDb metadata and Google Fonts",
+                "Engine and model installation",
+                "Application updates through Microsoft Store or the GitHub installer’s in-app updater",
+              ],
+            },
+          ],
+        },
       },
       {
-        type: "products",
+        type: "links",
         id: "more",
-        heading: "Which Meowcal app?",
-        intro: "[Compare Sub and Sub 2](@compare) to choose a subtitle workflow.",
+        heading: "Keep exploring",
         items: [
           {
+            art: "cup",
+            name: "Sub or Sub 2?",
+            body: "Translate whatever you watch, or sync existing subtitles to your video.",
+            href: "@compare",
+          },
+          {
+            art: "birds",
             name: "Meowcal Sub",
-            body: "A subtitle translator for everyday watching. Select the words on screen and read the translation, without finding a subtitle file.",
+            body: "Select the subtitles on screen and read the translation, without a subtitle file.",
             href: "@sub1",
           },
           {
-            name: "Meowcal Sub 2",
-            body: "Use a translation made for your film or series and automatically align it to playback.",
-            current: "This page",
-          },
-          {
+            art: "watching",
             name: "MeowWatch",
             body: "Watch together with synchronized playback and floating chat.",
             href: "https://github.com/PeterShanxin/MeowWatch",
