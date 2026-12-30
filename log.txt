@@ -1,0 +1,13 @@
+Error: MEOWCAL_SMOKE_BACKEND_ORIGIN is not set. Run the smoke through playwright.config.mjs.
+
+   at frontend-tests\browser\fixtures.mjs:11
+
+   9 |
+  10 | if (!backendOrigin) {
+> 11 |   throw new Error(
+     |         ^
+  12 |     "MEOWCAL_SMOKE_BACKEND_ORIGIN is not set. Run the smoke through playwright.config.mjs.",
+  13 |   );
+  14 | }
+    at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\fixtures.mjs:11:9
+
