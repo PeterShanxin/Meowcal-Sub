@@ -207,3 +207,13 @@ for (const family of ["sketch", "minimal"]) {
     await expect(page.getByRole("button", { name: "Start translation" })).toBeVisible();
   });
 }
+
+test("skipping the introduction keeps what was picked in the menu", async ({ page }) => {
+  await openHome(page, [], "sketch");
+  const menu = page.locator(".home-finding button");
+  await menu.click();
+  await page.getByRole("option", { name: /^Find subtitles automatically/ }).click();
+  await tourOf(page).getByRole("button", { name: "Skip" }).click();
+  await expect(tourOf(page)).toBeHidden();
+  await expect(menu).toContainText("Find subtitles automatically");
+});

@@ -80,9 +80,10 @@ export function homeActions(
       else void host.tour()?.open("find", event.currentTarget as Element, openFindSetting);
     },
     onFinding: (automatic, origin) => {
-      // The first time, the tour explains finding and turns it on.
-      if (automatic && !tourSeen("find")) void host.tour()?.open("find", origin);
-      else void controller.updatePreference("findSubtitles", automatic);
+      const apply = () => void controller.updatePreference("findSubtitles", automatic);
+      // The first time, the tour explains finding. Its end asks again; Skip keeps the pick.
+      if (automatic && !tourSeen("find")) void host.tour()?.open("find", origin, apply);
+      else apply();
     },
     onReport: () => host.showFeedback(),
     onStopAndRepair: () =>

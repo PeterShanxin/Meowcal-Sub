@@ -60,7 +60,6 @@ flowchart TB
     tour_find_2["Finding tour, page 2: wrong guesses"]
     tour_find_3["Finding tour, page 3: your own areas"]
     tour_find_4["Finding tour, page 4: turn it on?"]
-    find_setting["The automatic finding setting"]
     home_find["Home with automatic finding on"]
     reader_offer["The new language needs a pack"]
     reader_missing["Home without the pack"]
@@ -162,8 +161,7 @@ flowchart TB
   tour_find_3 -->|"Clicks Next"| tour_find_4
   tour_find_4 -->|"Clicks Turn it on"| home_find
   tour_find_4 -->|"Clicks Maybe later"| home
-  tour_find_1 -->|"Clicks Skip"| find_setting
-  find_setting -->|"Turns it on and returns to Home"| home_find
+  tour_find_1 -->|"Clicks Skip"| home_find
   home -->|"Changes the original language to Russian"| reader_offer
   reader_offer -->|"Clicks Not now"| reader_missing
   reader_offer -->|"Installs the pack"| home
@@ -261,7 +259,6 @@ flowchart TB
 | `tour-find-2` | Finding tour, page 2: wrong guesses | 自动找字幕介绍，第 2 页：认错了会自己走 | app | Explains found areas that go away. |
 | `tour-find-3` | Finding tour, page 3: your own areas | 自动找字幕介绍，第 3 页：动过就归你 | app | Explains areas the user has changed. |
 | `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. |
-| `find-setting` | The automatic finding setting | 自动找字幕的设置 | app | The switch has the focus. Home then shows the same choice. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |

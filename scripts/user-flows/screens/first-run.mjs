@@ -324,13 +324,6 @@ export const screens = {
   "tour-find-3": findingTour(3),
   "tour-find-4": findingTour(4),
   home: homeScreen(),
-  "find-setting": async (c) => {
-    const app = await home(c);
-    await tryFinding(app);
-    await app.press("Skip");
-    await app.page.locator("[data-setting=find-subtitles] input.switch:focus").waitFor();
-    return app.picture();
-  },
   "home-find": homeScreen({ settings: { findSubtitles: true } }),
   "reader-offer": async (c) => {
     const app = await home(c);

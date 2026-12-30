@@ -141,7 +141,7 @@ automatically** or **Draw the subtitle area**. In the Classic theme a light line
 this, with **Change** or **Try automatic finding (Beta)** at its end. The first time you
 choose automatic finding, it opens a short introduction, a few steps with a small moving picture each: how areas are found, how
 wrong guesses leave or are removed with **×**, and that areas you add or change are
-yours. It ends with **Turn it on** or **Maybe later**; **Skip** goes to the setting.
+yours. It ends with **Turn it on** or **Maybe later**; **Skip** turns it on without the steps, or goes to the setting in Classic.
 After that, the menu changes it at once and the Classic link opens the setting. **Stop finding at this
 many areas** stops Meowcal Sub adding areas once the session has that many,
 counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
