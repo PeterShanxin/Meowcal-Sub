@@ -1,0 +1,57 @@
+{
+  "flow": "first-run",
+  "version": "0.19.0",
+  "shots": {
+    "home": {
+      "en": {
+        "width": 1360,
+        "height": 1000
+      },
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      }
+    },
+    "tour-find-1": {
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      },
+      "en": {
+        "width": 1360,
+        "height": 1000
+      }
+    },
+    "tour-find-2": {
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      },
+      "en": {
+        "width": 1360,
+        "height": 1000
+      }
+    },
+    "tour-find-3": {
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      },
+      "en": {
+        "width": 1360,
+        "height": 1000
+      }
+    },
+    "home-find": {
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      },
+      "en": {
+        "width": 1360,
+        "height": 1000
+      }
+    }
+  },
+  "failures": []
+}

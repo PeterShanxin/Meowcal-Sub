@@ -1,0 +1,17 @@
+{
+  "flow": "settings",
+  "version": "0.19.0",
+  "shots": {
+    "theme": {
+      "en": {
+        "width": 1360,
+        "height": 1000
+      },
+      "zh": {
+        "width": 1360,
+        "height": 1000
+      }
+    }
+  },
+  "failures": []
+}
