@@ -137,6 +137,17 @@
   }
 }
 
+/* At high zoom the two halves stand one above the other. */
+@media (max-width: 450px) {
+  .style-sketch .style-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .style-sketch .place-choices {
+    gap: 8px;
+  }
+}
+
 .place-choice input {
   position: absolute;
   opacity: 0;

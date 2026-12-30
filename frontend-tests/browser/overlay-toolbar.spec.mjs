@@ -107,7 +107,8 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       expect(geometry.filter).toBe("none");
       expect(geometry.buttons.length).toBeGreaterThanOrEqual(2);
       expect(geometry.buttons.every((width) => width >= 32)).toBe(true);
-      expect(geometry.radius).toBe(Math.min(20, geometry.height / 2));
+      // Sketch, the default, cuts its own corners.
+      expect(geometry.radius).toBe(13);
       await moveCursor(page, {
         x: geometry.x + geometry.width / 2,
         y: geometry.y + geometry.height / 2,

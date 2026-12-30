@@ -103,6 +103,10 @@
   --primary-ink: #f4efe4;
   --switch-on: #7d89da;
   --switch-knob-on: #131827;
+  --confirm-fill: #5a66b5;
+  --confirm-fill-hover: #6874c4;
+  --confirm-ink: var(--primary-ink);
+  --confirm-line: transparent;
   --logo-card: #131827;
   --pill: #262e45;
   --pill-hover: #303a56;

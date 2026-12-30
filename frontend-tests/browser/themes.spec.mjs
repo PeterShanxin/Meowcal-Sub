@@ -176,5 +176,9 @@ for (const family of ["sketch", "minimal"]) {
       });
     await page.getByRole("button", { name: "Reset to defaults" }).click();
     await expect(places.getByRole("radio", { name: "Below the subtitle area" })).toBeChecked();
+    // At high zoom nothing runs off the side.
+    await page.setViewportSize({ width: 320, height: 500 });
+    const spare = () => page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect.poll(spare).toBe(0);
   });
 }

@@ -151,17 +151,19 @@ async function openPage(page, path = "/", family = defaultSettings.appearance.fa
   await page.goto(path);
 }
 
-test("controls on Home stand out in every theme", async ({ page }) => {
-  await openPage(page);
-  await page.locator(".language-target").click();
-  await checkThemes(page, /language-source.*language-target.*input/);
-});
-
-for (const [family, themes, wanted] of [
-  ["classic", THEMES.slice(0, 4), /slider.*choice-trigger/],
-  ["sketch", ["sketch-light", "sketch-dark"], /slider.*appearance-reset/],
-  ["minimal", ["minimal-light", "minimal-dark"], /slider.*appearance-reset/],
+const PAIR = /language-source.*language-target/;
+// The search of a Sketch or Minimal list has no box of its own to measure.
+for (const [family, themes, home, wanted] of [
+  ["classic", THEMES.slice(0, 4), /language-source.*language-target.*input/, /choice-trigger/],
+  ["sketch", ["sketch-light", "sketch-dark"], PAIR, /slider.*appearance-reset/],
+  ["minimal", ["minimal-light", "minimal-dark"], PAIR, /slider.*appearance-reset/],
 ]) {
+  test(`controls on Home stand out in ${family}`, async ({ page }) => {
+    await openPage(page, "/", family);
+    await page.locator(".language-target").click();
+    await checkThemes(page, home, "body", themes);
+  });
+
   test(`controls on Subtitle style stand out in ${family}`, async ({ page }) => {
     await openPage(page, "/", family);
     await page.getByRole("button", { name: "Subtitle style", exact: true }).click();

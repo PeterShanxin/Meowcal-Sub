@@ -238,6 +238,22 @@
   }
 }
 
+/* At high zoom every control takes the whole width. */
+@media (max-width: 450px) {
+  .style-minimal {
+    --pad: 16px;
+
+    & .style-controls,
+    & .place-choices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    & .ink-sample {
+      min-width: 0;
+    }
+  }
+}
+
 /* The colours name themselves, so a small window keeps the seam in one row. */
 @media (max-width: 619px) {
   .style-minimal .style-seam .list-row:has(.ink-choices) {
