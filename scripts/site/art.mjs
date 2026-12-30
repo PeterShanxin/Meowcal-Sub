@@ -250,7 +250,7 @@ const ART = {
   cone,
   ground: ground(1200),
   "frame-screen": frame(640, 360, 4.2),
-  "frame-style": frame(520, 382, 3.6),
+  "frame-style": frame(520, 428, 3.6),
   "frame-studio": frame(640, 427, 3.6),
   ...Object.fromEntries([1, 2, 3].map((cut) => [`film-${cut}`, filmAcross])),
   ...Object.fromEntries([1, 2, 3].map((cut) => [`film-down-${cut}`, filmDown])),

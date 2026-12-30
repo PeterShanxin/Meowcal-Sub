@@ -69,10 +69,10 @@ lists all eight pages.
 - The mobile header keeps one row: the source link moves to the footer and the
   language switch shortens. The footer contains repository and support links. Sub 1
   downloads link to the separately downloaded translation model terms.
-- Sub 1 screenshots are the Store screenshots in
-  [`docs/assets/store/`](../docs/assets/store/). The build converts them, so
-  regenerating those screenshots updates the site. When a release changes the look of
-  the app, check the hero's boxes and the crops in `IMAGES` in `render.mjs` too.
+- [`assets/app/`](assets/app/) holds pictures of the Sub 1 app in each language, in
+  light and dark, and the page shows the one of the visitor's colour scheme. Take them
+  again on Windows with `node scripts/site/capture-app.mjs` when a release changes
+  those screens, and check the hero's island, boxes and subtitle against the app too.
 - [`assets/`](assets/) holds what comes from the Sub 2 repository: its icon, its
   social preview, and `sub2-studio.png`.
 

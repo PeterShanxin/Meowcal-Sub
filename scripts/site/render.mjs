@@ -50,13 +50,8 @@ const DEFAULT_LOCALE = "en";
 export const IMAGES = {
   coast: { width: 1672, height: 941, sources: { en: "docs/assets/store/coast.webp" } },
   "sub1-overlay": storeScreenshot("01-overlay"),
-  "sub1-selection": storeScreenshot("03-selection", {
-    left: 420,
-    top: 390,
-    width: 1720,
-    height: 1050,
-  }),
-  "sub1-style": storeScreenshot("04-style", { left: 600, top: 220, width: 1360, height: 1000 }),
+  "sub1-selection": appPicture("selection", { width: 1110, height: 678 }),
+  "sub1-style": appPicture("style", { width: 1360, height: 1120 }),
   "sub2-studio": {
     width: 2880,
     height: 1920,
@@ -90,11 +85,10 @@ const PRODUCTS = {
   },
 };
 
-function storeScreenshot(name, crop) {
+function storeScreenshot(name) {
   return {
-    width: crop?.width ?? 2560,
-    height: crop?.height ?? 1440,
-    crop,
+    width: 2560,
+    height: 1440,
     sources: {
       en: `docs/assets/store/en-${name}.png`,
       "zh-CN": `docs/assets/store/zh-CN-${name}.png`,
@@ -102,13 +96,22 @@ function storeScreenshot(name, crop) {
   };
 }
 
+/** A picture of the app by capture-app.mjs, in the light and in the dark of its theme. */
+function appPicture(name, size) {
+  const sources = (scheme) => ({
+    en: `site/assets/app/${name}.en.${scheme}.webp`,
+    "zh-CN": `site/assets/app/${name}.zh-CN.${scheme}.webp`,
+  });
+  return { ...size, sources: sources("light"), dark: sources("dark") };
+}
+
 export function pagePath(product, locale) {
   return LOCALE_PATHS[locale] + PAGE_PATHS[product];
 }
 
-export function imageFile(id, locale, width) {
+export function imageFile(id, locale, width, scheme = "light") {
   const variant = IMAGES[id].sources[locale] ? locale : DEFAULT_LOCALE;
-  return `assets/${id}.${variant}-${width}.webp`;
+  return `assets/${id}.${variant}${scheme === "dark" ? "-dark" : ""}-${width}.webp`;
 }
 
 /**
@@ -208,17 +211,21 @@ function pageContext(pageId, locale, release) {
 }
 
 function image(context, id, alt, { sizes, eager = false }) {
-  const { width, height } = IMAGES[id];
+  const { width, height, dark } = IMAGES[id];
   const largest = IMAGE_WIDTHS.at(-1);
-  const srcset = IMAGE_WIDTHS.map(
-    (candidate) => `${context.asset(imageFile(id, context.locale, candidate))} ${candidate}w`,
-  ).join(", ");
+  const files = (scheme) =>
+    IMAGE_WIDTHS.map(
+      (candidate) =>
+        `${context.asset(imageFile(id, context.locale, candidate, scheme))} ${candidate}w`,
+    ).join(", ");
   const loading = eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"';
-  return (
-    `<img src="${context.asset(imageFile(id, context.locale, largest))}" srcset="${srcset}" ` +
+  const picture =
+    `<img src="${context.asset(imageFile(id, context.locale, largest))}" srcset="${files("light")}" ` +
     `sizes="${sizes}" width="${largest}" height="${Math.round((largest * height) / width)}" ` +
-    `alt="${context.text(alt)}" ${loading}>`
-  );
+    `alt="${context.text(alt)}" ${loading}>`;
+  return dark
+    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${files("dark")}" sizes="${sizes}">${picture}</picture>`
+    : picture;
 }
 
 const art = (context, id, className) => artMarkup(id, context.asset, className);
@@ -470,6 +477,15 @@ function renderPromise(promise, context) {
   return context.sentences(promise.text, end);
 }
 
+const icon = (drawn) => `<svg viewBox="0 0 24 24"><path d="${drawn}"/></svg>`;
+
+/** What the app's translation island shows beside the two languages. */
+const ICONS = {
+  open: icon("m7 10 5 5 5-5"),
+  swap: icon("M4 8h16m-5-5 5 5-5 5M19 17H7m3-3-3 3 3 3"),
+  exit: icon("m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"),
+};
+
 // The film scene of the app at work, set in type over the picture, so the subtitle can
 // take turns in several languages and stays sharp at every size.
 function renderScene(scene, context) {
@@ -478,7 +494,8 @@ function renderScene(scene, context) {
   return (
     `<div class="cinema"><div class="screen" role="img" aria-label="${context.text(scene.alt)}"><div class="film">` +
     `${image(context, "coast", "", { sizes, eager: true })}` +
-    `<div class="pill">${line(scene.from)}<em>→</em>${context.text(scene.to)}</div>` +
+    `<div class="pill">${line(scene.from)}${ICONS.open}${ICONS.swap}<span>${context.text(scene.to)}</span>${ICONS.open}` +
+    `<i></i>${ICONS.exit}</div>` +
     `<div class="heard">${line(scene.lines)}</div><div class="told">${context.text(scene.line)}</div></div>` +
     `${art(context, "frame-screen", "edge")}</div>${art(context, "audience", "audience")}</div>`
   );

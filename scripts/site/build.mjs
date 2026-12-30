@@ -64,14 +64,15 @@ for (const [from, to] of STATIC_FILES) {
   await cp(source(from), output(to), { recursive: true });
 }
 
-for (const [id, { sources, crop }] of Object.entries(IMAGES)) {
-  for (const [locale, file] of Object.entries(sources)) {
-    for (const width of IMAGE_WIDTHS) {
-      const picture = crop ? sharp(source(file)).extract(crop) : sharp(source(file));
-      await picture
-        .resize({ width })
-        .webp({ quality: 82 })
-        .toFile(output(imageFile(id, locale, width)));
+for (const [id, { sources, dark = {} }] of Object.entries(IMAGES)) {
+  for (const [scheme, files] of Object.entries({ light: sources, dark })) {
+    for (const [locale, file] of Object.entries(files)) {
+      for (const width of IMAGE_WIDTHS) {
+        await sharp(source(file))
+          .resize({ width })
+          .webp({ quality: 82 })
+          .toFile(output(imageFile(id, locale, width, scheme)));
+      }
     }
   }
 }
