@@ -46,10 +46,6 @@
     min-height: 30px;
   }
 
-  & .segmented button {
-    height: 26px;
-  }
-
   & .list-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;

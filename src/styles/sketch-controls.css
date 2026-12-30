@@ -7,6 +7,7 @@
   }
 
   & .segmented button {
+    height: 26px;
     border-radius: 999px;
   }
 
