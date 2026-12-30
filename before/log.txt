@@ -1,0 +1,41 @@
+
+Running 12 tests using 4 workers
+
+  ok  3 [desktop] › tmp\island-shots.spec.mjs:42:3 › style midnight (8.8s)
+  ok  1 [desktop] › tmp\island-shots.spec.mjs:56:3 › exiting midnight (11.1s)
+  ok  5 [desktop] › tmp\island-shots.spec.mjs:63:3 › long midnight (5.4s)
+  ok  6 [desktop] › tmp\island-shots.spec.mjs:71:3 › narrow midnight (4.5s)
+  ok  2 [desktop] › tmp\island-shots.spec.mjs:22:3 › states midnight (16.9s)
+  ok  8 [desktop] › tmp\island-shots.spec.mjs:42:3 › style porcelain (2.0s)
+  ok 10 [desktop] › tmp\island-shots.spec.mjs:56:3 › exiting porcelain (4.4s)
+  ok  7 [desktop] › tmp\island-shots.spec.mjs:22:3 › states porcelain (9.8s)
+  ok 11 [desktop] › tmp\island-shots.spec.mjs:63:3 › long porcelain (5.2s)
+  ok 12 [desktop] › tmp\island-shots.spec.mjs:71:3 › narrow porcelain (4.5s)
+  x   4 [desktop] › tmp\island-shots.spec.mjs:48:3 › finding midnight (30.4s)
+  x   9 [desktop] › tmp\island-shots.spec.mjs:48:3 › finding porcelain (30.4s)
+
+
+  1) [desktop] › tmp\island-shots.spec.mjs:48:3 › finding midnight ─────────────────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\tmp-island-shots-finding-midnight-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\tmp-island-shots-finding-midnight-desktop\error-context.md
+
+  2) [desktop] › tmp\island-shots.spec.mjs:48:3 › finding porcelain ────────────────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\tmp-island-shots-finding-porcelain-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\tmp-island-shots-finding-porcelain-desktop\error-context.md
+
+  2 failed
+    [desktop] › tmp\island-shots.spec.mjs:48:3 › finding midnight ──────────────────────────────────
+    [desktop] › tmp\island-shots.spec.mjs:48:3 › finding porcelain ─────────────────────────────────
+  10 passed (50.2s)
