@@ -121,5 +121,7 @@ export function setupLanguagePicker(
       }),
     );
     if (model.takeFlash() && !prefersReducedMotion()) controls.classList.add("flash");
+    // The names move while the island glides, and an open list stays with its name.
+    schedulePlacement();
   };
 }

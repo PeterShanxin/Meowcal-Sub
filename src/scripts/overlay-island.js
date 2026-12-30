@@ -14,6 +14,7 @@ import {
   islandTiming,
   prefersReducedMotion,
 } from "./island-motion";
+import { restingSize, sharesRow } from "./island-glide";
 import { playFarewell } from "./island-farewell";
 import { anchor, anchorTop } from "./island-anchor";
 import { paintLatency } from "./island-latency";
@@ -155,11 +156,7 @@ export async function setupIsland({
     const changed = previous !== kind;
     const pairFaces = ["started", "controls", "waiting", "finding", "noAreas", "slow"];
     const crossfade = changed && !(pairFaces.includes(previous) && pairFaces.includes(kind));
-    const still =
-      prefersReducedMotion() ||
-      kind === "recovering" ||
-      previous === "recovering" ||
-      Boolean(face.querySelector("[data-language-width-morph]"));
+    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
 
     if (kind === "hidden") paintPanels[0](view);
     if (kind === "hidden" && !changed) return;
@@ -186,7 +183,7 @@ export async function setupIsland({
         }
       }
       fitSlowNotice();
-      next = { width: face.offsetWidth, height: face.offsetHeight };
+      next = restingSize(face);
       place(
         next,
         kind === "picker" || kind === "style" || face.classList.contains("stacked") ? face : null,
@@ -225,12 +222,15 @@ export async function setupIsland({
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
       const motion = islandTiming(still, face.hidden);
+      face.classList.toggle("gliding", motion.duration > 0 && sharesRow(previous, kind));
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
         resize.onfinish = () => {
+          face.classList.remove("gliding");
           surface.hidden = face.hidden;
           void refreshHitTest();
+          render();
         };
       } else surface.hidden = face.hidden;
       size = next;
@@ -384,6 +384,7 @@ export async function setupIsland({
       }
       if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
+        face.classList.remove("gliding");
         paintAreas({ kind: "hidden" });
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
