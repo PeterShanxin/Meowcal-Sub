@@ -1,0 +1,88 @@
+name: Temporary Store Engine Probe
+
+on:
+  push:
+    branches: [claude/tmp-llvm-openmp-store-probe]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MEOWCAL_USAGE_DISABLED: "1"
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-2025
+          - architecture: arm64
+            runner: windows-11-arm
+    name: Probe ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Prepare tools
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            src-tauri -> target
+            core -> target
+          shared-key: test_${{ matrix.architecture }}
+          save-if: false
+      # The Core that the pull request's own preflight built.
+      - uses: actions/download-artifact@v8
+        with:
+          name: meowcal-core-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/candidate-core
+          run-id: 52729467612
+          github-token: ${{ github.token }}
+      - name: Pin that Core on this runner only
+        run: |
+          $path = 'config/meowcal-core.lock.json'
+          $lock = Get-Content $path -Raw | ConvertFrom-Json
+          $entry = $lock.architectures.'${{ matrix.architecture }}'
+          $archive = @(Get-ChildItem "$env:RUNNER_TEMP/candidate-core" -Recurse -File -Filter $entry.asset)
+          if ($archive.Count -ne 1) { throw 'The candidate Core package is missing.' }
+          $entry.sha256 = (Get-FileHash $archive[0].FullName).Hash.ToLowerInvariant()
+          $lock | ConvertTo-Json -Depth 5 | Set-Content $path
+          "MEOWCAL_CORE_ARCHIVE=$($archive[0].FullName)" >> $env:GITHUB_ENV
+      - name: Prepare hosted desktop
+        shell: powershell
+        run: ./scripts/tests/prepare-store-desktop.ps1 -OutputDirectory "$env:RUNNER_TEMP/store-desktop"
+      - name: Build the Store package
+        run: |
+          $env:CARGO_BUILD_JOBS = [Environment]::ProcessorCount.ToString()
+          ./scripts/build-store.ps1 -Architecture ${{ matrix.architecture }} `
+            -PackageName 'MeowcalSub.StoreCITest' `
+            -Publisher 'CN=Meowcal Sub CI Validation' `
+            -PublisherDisplayName 'Meowcal Sub CI Validation' `
+            -PackageVersion '1.0.0.0' `
+            -CargoTargetDir "$env:GITHUB_WORKSPACE/src-tauri/target" `
+            -OutputDirectory "$env:GITHUB_WORKSPACE/store-output"
+      - name: Sign with a throwaway certificate
+        run: ./scripts/tests/prepare-store-lifecycle.ps1 -PackageDirectory "$env:GITHUB_WORKSPACE/store-output" -OutputDirectory "$env:RUNNER_TEMP/store-fixtures"
+      - name: Run the engine from the installed package
+        shell: powershell
+        run: ./scripts/tests/tmp-openmp-store-probe.ps1 -InputDirectory "$env:RUNNER_TEMP/store-fixtures"
