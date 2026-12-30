@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { html, type TemplateResult } from "lit";
-import { appearanceParts, placeDiagram } from "./appearance-parts";
+import { appearanceParts } from "./appearance-parts";
 import type { AppSettings } from "./contracts";
 import type { HomeOverlayPatch } from "./settings-writer";
 import type { ThemeFamily } from "./theme";
@@ -31,7 +31,7 @@ const classicPage = (parts: Parts, disabled: boolean) =>
     ${parts.reset()}
   </div>`;
 
-/** Sketch: a small cinema. The preview hangs on the wall and the audience looks at it. */
+/** Sketch: a cat and a dog watch the preview from the front row. */
 const sketchPage = (parts: Parts, disabled: boolean) =>
   html`<div class="page style-sketch">
     <header class="page-head">${heading()}</header>
@@ -42,9 +42,7 @@ const sketchPage = (parts: Parts, disabled: boolean) =>
     <fieldset class="style-controls" ?disabled=${disabled} aria-label=${t("Subtitle appearance")}>
       <div class="style-column">${parts.textSize()} ${parts.textColor()}</div>
       <div class="style-column">${parts.background()} ${parts.backgroundOpacity()}</div>
-      ${parts.positionPictures(
-        (place) => html`<meowcal-art name=${`place-${place}`}></meowcal-art>`,
-      )}
+      ${parts.positionPictures()}
     </fieldset>
     ${parts.reset()}
   </div>`;
@@ -55,7 +53,7 @@ const minimalPage = (parts: Parts, disabled: boolean) =>
     ${heading()} ${parts.preview()}
     <fieldset class="style-controls" ?disabled=${disabled} aria-label=${t("Subtitle appearance")}>
       <div class="style-seam">${parts.textColor()} ${parts.background()}</div>
-      ${parts.textSize()} ${parts.backgroundOpacity()} ${parts.positionPictures(placeDiagram)}
+      ${parts.textSize()} ${parts.backgroundOpacity()} ${parts.positionPictures()}
     </fieldset>
     ${parts.reset()}
   </div>`;

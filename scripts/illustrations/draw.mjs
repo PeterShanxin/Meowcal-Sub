@@ -22,11 +22,9 @@ const boxed = (drawings) =>
     Object.entries(drawings).map(([name, draw]) => [name, [[0, 0, 400, 320], draw]]),
   );
 const all = { ...boxed({ ...greetings, ...moments }), ...marks };
-// A stylesheet slices these two, so they say how large they are.
-const sized = new Set(["frame", "line"]);
 for (const [name, [box, draw]] of Object.entries(all)) {
   const seed = [...name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7);
   const sketch = new Sketch(seed);
   draw(sketch);
-  await writeFile(path.join(folder, `${name}.svg`), `${sketch.svg(box, sized.has(name))}\n`);
+  await writeFile(path.join(folder, `${name}.svg`), `${sketch.svg(box)}\n`);
 }

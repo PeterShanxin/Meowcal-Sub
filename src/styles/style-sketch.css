@@ -1,21 +1,16 @@
-/* Subtitle style in Sketch: the preview is a screen on the wall, watched from the front row. */
+/* Subtitle style in Sketch: the film, watched from the front row, and plain controls below it. */
 
 .style-sketch {
   & .style-cinema {
     position: relative;
-    margin: 2px 4px 14px;
-  }
-
-  & .style-cinema::after {
-    inset: -5px;
-    -webkit-mask-box-image-width: 22px;
+    margin: 2px 0 16px;
   }
 
   & .subtitle-preview {
     min-height: clamp(120px, 100vh - 500px, 260px);
     /* The audience never sits in front of the subtitle. */
     padding-inline: 16px 128px;
-    border-radius: 9px;
+    border-radius: 16px;
   }
 
   & .style-cinema meowcal-art {
@@ -80,11 +75,10 @@
   }
 
   & .place-choice {
-    --art-accent: var(--art-tint);
     position: relative;
     display: grid;
     justify-items: center;
-    gap: 6px;
+    gap: 8px;
     color: var(--text-2);
     font-size: 13px;
     text-align: center;
@@ -92,34 +86,30 @@
   }
 
   & .place-choice:has(:checked) {
-    --art-accent: var(--art-chosen);
     color: var(--accent);
     font-weight: 600;
   }
 
-  & .place-picture,
-  & .place-picture meowcal-art {
-    display: block;
+  & .place-picture {
     width: min(100%, 124px);
-    aspect-ratio: 200 / 124;
+    overflow: hidden;
+    color: var(--text-3);
+    background: var(--well);
+    border-radius: 12px;
   }
 
-  & .place-picture meowcal-art {
+  & .place-choice:hover .place-picture {
+    background: var(--surface-hover);
+  }
+
+  & .place-choice:has(:checked) .place-picture {
+    color: var(--accent);
+    background: var(--pill);
+  }
+
+  & .place-picture svg {
+    display: block;
     width: 100%;
-  }
-
-  & .place-choice > span:last-child {
-    position: relative;
-    padding-bottom: 5px;
-  }
-
-  & .place-choice:has(:checked) > span:last-child::after {
-    content: "";
-    position: absolute;
-    inset: auto -4px 0;
-    height: 5px;
-    background: var(--accent);
-    mask: url("../assets/sketch/line.svg") center / 100% 100% no-repeat;
   }
 }
 
@@ -153,7 +143,8 @@
 
     & .place-picture {
       flex: none;
-      width: 62px;
+      width: 66px;
+      border-radius: 9px;
     }
   }
 }
@@ -192,7 +183,15 @@
 .place-choice:has(:focus-visible) .place-picture {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
-  border-radius: 8px;
+}
+
+.place-original {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.place-plate {
+  fill: currentColor;
 }
 
 fieldset:disabled .place-choice {
