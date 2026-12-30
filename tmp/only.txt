@@ -1,0 +1,1 @@
+^((tall-)?(minimal|classic)-style|style-page|tall-style|compact-style|en-style|(en-|compact-)?settings-page|en-settings|languages|menu)

@@ -1,0 +1,32 @@
+name: Temporary sketch preview
+on:
+  push:
+    branches: [tmp/sketch-c]
+permissions:
+  contents: write
+concurrency:
+  group: sketch-c
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild sharp || true
+      - run: node tmp/shots.mjs shots "$(cat tmp/only.txt)"
+      - if: always()
+        run: |
+          cd shots
+          git init -q -b out .
+          git config user.name preview; git config user.email preview@users.noreply.github.com
+          git add -A; git commit -qm "chore: preview pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:refs/heads/tmp/sketch-c-out
