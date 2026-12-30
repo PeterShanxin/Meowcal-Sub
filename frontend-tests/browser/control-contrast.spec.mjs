@@ -82,6 +82,7 @@ function faintControls(page, theme, root = "body") {
         if (el.matches(":disabled") || el.closest("fieldset:disabled")) continue;
         const style = getComputedStyle(el);
         let ratio;
+        let threshold = 3;
         if (el.matches(".slider"))
           ratio = Math.max(...knob(el).map((edge) => contrast(ground(el), edge)));
         else if (el.matches(".switch"))
@@ -93,14 +94,11 @@ function faintControls(page, theme, root = "body") {
           // A border is painted over the control's own fill.
           ratio = contrast(ground(el.parentElement), style.backgroundColor, edge);
         } else if (el.matches("#island-pair .language-trigger, .session-panel .language-trigger")) {
+          // Without an edge, the name itself tells where the control is.
           ratio = contrast(ground(el), style.color);
+          threshold = 4.5;
         } else continue;
         result.seen.push(name(el));
-        const threshold = el.matches(
-          "#island-pair .language-trigger, .session-panel .language-trigger",
-        )
-          ? 4.5
-          : 3;
         if (ratio < threshold) result.faint.push(`${name(el)} ${ratio.toFixed(2)}`);
       }
       return result;
