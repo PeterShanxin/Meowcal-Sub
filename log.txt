@@ -1,0 +1,323 @@
+
+Running 138 tests using 4 workers, shard 3 of 4
+
+  ok   1 [desktop] › frontend-tests\browser\selector.spec.mjs:340:3 › the buttons follow the selection in every direction at 1280px (7.7s)
+  ok   2 [desktop] › frontend-tests\browser\selector.spec.mjs:408:1 › a drag to the bottom edge moves the buttons above only on release and clicks none (7.8s)
+  ok   4 [desktop] › frontend-tests\browser\selector.spec.mjs:379:3 › the buttons stay on screen beside a small box in each corner at 1280px (8.3s)
+  ok   3 [desktop] › frontend-tests\browser\selector.spec.mjs:379:3 › the buttons stay on screen beside a small box in each corner at 1920px (7.7s)
+  ok   8 [desktop] › frontend-tests\browser\selector.spec.mjs:538:1 › normal selection does not show the stream visibility switch (797ms)
+  ok   5 [desktop] › frontend-tests\browser\selector.spec.mjs:449:1 › wider button labels after a language change stay on screen (1.5s)
+  ok   6 [desktop] › frontend-tests\browser\selector.spec.mjs:463:1 › Chinese selector switches copy immediately without changing the selected area (1.8s)
+  ok  10 [desktop] › frontend-tests\browser\selector.spec.mjs:563:1 › on several screens a remembered area still shows the hint to move the window (972ms)
+  ok  11 [desktop] › frontend-tests\browser\selector.spec.mjs:588:3 › selector exit with reduced motion from Windows waits just one frame (927ms)
+  ok   9 [desktop] › frontend-tests\browser\selector.spec.mjs:543:1 › on several screens the hint to move the window stays up after drawing (1.3s)
+  ok   7 [desktop] › frontend-tests\browser\selector.spec.mjs:486:1 › a large selection can turn off stream visibility without changing the crop (2.2s)
+  ok  12 [desktop] › frontend-tests\browser\selector.spec.mjs:588:3 › selector exit with reduced motion from app waits just one frame (1.1s)
+  ok  14 [desktop] › frontend-tests\browser\selector.spec.mjs:623:1 › selector exit cannot hang on a stalled animation (998ms)
+  ok  13 [desktop] › frontend-tests\browser\selector.spec.mjs:605:1 › selector exit waits for the last leaving bar and handles animation cancellation (1.3s)
+  ok  15 [desktop] › frontend-tests\browser\session-flow.spec.mjs:199:1 › saved area can start directly while selecting remains available (1.8s)
+  ok  17 [desktop] › frontend-tests\browser\session-flow.spec.mjs:235:3 › the first area selection fits the zoomed minimum window in sketch (2.5s)
+  ok  18 [desktop] › frontend-tests\browser\session-flow.spec.mjs:246:3 › nothing on Home is cut off at 320px in sketch (2.4s)
+  ok  16 [desktop] › frontend-tests\browser\session-flow.spec.mjs:211:1 › the areas tour waits for a session that translated a line (3.3s)
+  ok  19 [desktop] › frontend-tests\browser\session-flow.spec.mjs:235:3 › the first area selection fits the zoomed minimum window in minimal (2.7s)
+  ok  22 [desktop] › frontend-tests\browser\session-flow.spec.mjs:246:3 › nothing on Home is cut off at 320px in classic (1.7s)
+  ok  20 [desktop] › frontend-tests\browser\session-flow.spec.mjs:246:3 › nothing on Home is cut off at 320px in minimal (2.9s)
+  ok  21 [desktop] › frontend-tests\browser\session-flow.spec.mjs:235:3 › the first area selection fits the zoomed minimum window in classic (2.4s)
+  ok  23 [desktop] › frontend-tests\browser\session-flow.spec.mjs:265:3 › saved area actions fit at 320px (2.6s)
+  ok  24 [desktop] › frontend-tests\browser\session-flow.spec.mjs:265:3 › saved area actions fit at 680px (2.5s)
+  ok  25 [desktop] › frontend-tests\browser\session-flow.spec.mjs:265:3 › saved area actions fit at 900px (2.6s)
+  ok  26 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › sketch Home stays aligned across session and engine states at 320px (3.3s)
+  ok  27 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › sketch Home stays aligned across session and engine states at 560px (3.1s)
+  ok  28 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › sketch Home stays aligned across session and engine states at 900px (2.8s)
+  ok  29 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › minimal Home stays aligned across session and engine states at 320px (3.1s)
+  ok  30 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › minimal Home stays aligned across session and engine states at 560px (3.0s)
+  ok  31 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › minimal Home stays aligned across session and engine states at 900px (3.0s)
+  ok  32 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › classic Home stays aligned across session and engine states at 320px (3.1s)
+  ok  33 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › classic Home stays aligned across session and engine states at 560px (2.8s)
+  ok  34 [desktop] › frontend-tests\browser\session-flow.spec.mjs:297:3 › classic Home stays aligned across session and engine states at 900px (2.8s)
+  ok  35 [desktop] › frontend-tests\browser\session-flow.spec.mjs:363:3 › every classic greeting fits its reserved lines at 320px (2.4s)
+  ok  36 [desktop] › frontend-tests\browser\session-flow.spec.mjs:363:3 › every sketch greeting fits its reserved lines at 320px (2.5s)
+  ok  37 [desktop] › frontend-tests\browser\session-flow.spec.mjs:363:3 › every sketch greeting fits its reserved lines at 560px (2.5s)
+  ok  38 [desktop] › frontend-tests\browser\session-flow.spec.mjs:363:3 › every sketch greeting fits its reserved lines at 680px (2.4s)
+  ok  39 [desktop] › frontend-tests\browser\session-flow.spec.mjs:382:1 › a notification leaves the running controls clear in a short window (2.9s)
+  ok  41 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps sketch Home in place with no saved area (2.3s)
+  ok  40 [desktop] › frontend-tests\browser\session-flow.spec.mjs:401:1 › cached crop needs explicit confirmation on every start, even after a long selection (3.0s)
+  ok  42 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps sketch Home in place with a saved area (2.8s)
+  ok  43 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps minimal Home in place with no saved area (2.8s)
+  ok  45 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps classic Home in place with no saved area (2.4s)
+  ok  44 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps minimal Home in place with a saved area (2.7s)
+  ok  46 [desktop] › frontend-tests\browser\session-flow.spec.mjs:436:3 › selection keeps classic Home in place with a saved area (2.6s)
+  ok  47 [desktop] › frontend-tests\browser\session-flow.spec.mjs:468:1 › first use confirms and starts without returning for a second Start (2.5s)
+  ok  49 [desktop] › frontend-tests\browser\session-flow.spec.mjs:510:1 › saving an area exits without starting translation (2.5s)
+  ok  48 [desktop] › frontend-tests\browser\session-flow.spec.mjs:482:1 › Start names the Automatic trial while the engine is measured (3.2s)
+  ok  50 [desktop] › frontend-tests\browser\session-flow.spec.mjs:528:1 › healthy waiting preserves Home's running controls and support text (2.5s)
+  ok  51 [desktop] › frontend-tests\browser\session-flow.spec.mjs:550:1 › Windows 10 explains the capture border once, during the first running session (2.9s)
+  ok  52 [desktop] › frontend-tests\browser\session-flow.spec.mjs:570:1 › Windows 11 never shows the capture border explanation (2.2s)
+  ok  53 [desktop] › frontend-tests\browser\session-flow.spec.mjs:576:1 › capture failures remain visible until a healthy report proves recovery (2.6s)
+  ok  54 [desktop] › frontend-tests\browser\session-flow.spec.mjs:596:1 › an interrupted startup preserves its recovery instruction and offers Start again (3.0s)
+  ok  56 [desktop] › frontend-tests\browser\session-flow.spec.mjs:637:1 › display invalidation stops a running session (2.6s)
+  ok  55 [desktop] › frontend-tests\browser\session-flow.spec.mjs:620:1 › exiting from the overlay leaves the main window on its current screen (3.2s)
+  ok  57 [desktop] › frontend-tests\browser\session-flow.spec.mjs:660:1 › logging is opt-in and shows the captured-content warning (2.8s)
+  ok  58 [desktop] › frontend-tests\browser\session-flow.spec.mjs:697:1 › Classic writes the keys on the buttons, the newer themes in their tips (2.5s)
+  ok  60 [desktop] › frontend-tests\browser\session-flow.spec.mjs:753:1 › continue without a valid region opens the same explicit confirmation flow (2.0s)
+  ok  59 [desktop] › frontend-tests\browser\session-flow.spec.mjs:712:1 › native shortcut events use the pointer display and reuse only a valid saved area (2.6s)
+  ok  61 [desktop] › frontend-tests\browser\session-flow.spec.mjs:771:1 › the first close explains the tray, and keeping the app closes the window (3.0s)
+  ok  62 [desktop] › frontend-tests\browser\session-flow.spec.mjs:795:1 › Select Area in the tray menu draws a new area over a running session (2.6s)
+  ok  63 [desktop] › frontend-tests\browser\session-flow.spec.mjs:807:1 › Home and Settings identify the single available shortcut (2.5s)
+  ok  64 [desktop] › frontend-tests\browser\session-flow.spec.mjs:837:1 › the shortcuts can be remapped and disabled without replacing an occupied binding (4.2s)
+  ok  65 [desktop] › frontend-tests\browser\session-flow.spec.mjs:897:3 › a shortcut shows model preparation in the overlay and handles cancel (4.2s)
+  ok  67 [desktop] › frontend-tests\browser\session-flow.spec.mjs:897:3 › a shortcut shows model preparation in the overlay and handles warm failure (3.2s)
+  ok  68 [desktop] › frontend-tests\browser\session-flow.spec.mjs:897:3 › a shortcut shows model preparation in the overlay and handles capture start failure (3.3s)
+  ok  66 [desktop] › frontend-tests\browser\session-flow.spec.mjs:897:3 › a shortcut shows model preparation in the overlay and handles cancel with Home unloaded (6.0s)
+  ok  70 [desktop] › frontend-tests\browser\session-flow.spec.mjs:984:1 › a settings file that cannot be written does not stop a translation (3.4s)
+  ok  71 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1003:1 › Home names a language pair that the island could not save (2.3s)
+  ok  72 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1032:1 › hides raw start codes (2.1s)
+  ok  73 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1040:1 › a start without enough free space names it and offers another try (2.0s)
+  ok  69 [desktop] › frontend-tests\browser\session-flow.spec.mjs:897:3 › a shortcut shows model preparation in the overlay and handles start (6.2s)
+  ok  75 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1070:1 › retry uses the failed start’s areas and clears only on success (2.0s)
+  ok  74 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1051:1 › keeps start failure on Exit to Home (2.2s)
+  ok  76 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1081:1 › the island’s language action opens the picker for the matching failure (3.0s)
+  ok  78 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1107:1 › the reader action downloads the failed source pack (2.8s)
+  ok  77 [desktop] › frontend-tests\browser\session-flow.spec.mjs:1097:1 › cancelling area selection keeps the original start failure (3.1s)
+  ok  79 [desktop] › frontend-tests\browser\settings-load.spec.ts:5:1 › settings edits wait for the saved profile and recover from a failed read (4.5s)
+  ok  82 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:41:1 › a normal start shows no notice (2.6s)
+  ok  80 [desktop] › frontend-tests\browser\settings-profile.spec.ts:4:1 › a profile sets the advanced recognition choices, and a manual change is custom (3.7s)
+  ok  83 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:46:1 › a restored file says which copy is in use and shows the damaged one (2.2s)
+  ok  84 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:65:1 › closing the notice lets the tour open, and it does not come back in this run (3.1s)
+  ok  85 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:93:1 › default settings offer Setup, and opening it closes the notice (2.7s)
+  ok  86 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:101:1 › a copy that cannot restart itself offers to quit (2.2s)
+  ok  89 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:151:1 › the main button stays in view in the smallest window (2.3s)
+  ok  88 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:140:1 › a button that fails says so (2.7s)
+  ok  87 [desktop] › frontend-tests\browser\settings-recovery.spec.mjs:114:1 › a change in a run that cannot save offers to reopen, and does not hide later messages (3.8s)
+  ok  90 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:95:1 › Setup returns to review if the included model disappeared (1.9s)
+  ok  91 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: no-network in en (2.1s)
+  ok  81 [desktop] › frontend-tests\browser\settings-profile.spec.ts:46:3 › GPU text detection › starts off, explains the cost and saves only the OCR choice (11.3s)
+  ok  92 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: no-network in zh-CN (2.5s)
+  ok  93 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: sign-in-page in en (2.0s)
+  ok  94 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: sign-in-page in zh-CN (2.3s)
+  ok  95 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: disk-full in en (2.2s)
+  ok  96 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: disk-full in zh-CN (2.2s)
+  ok  97 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: engine-start in en (1.9s)
+  ok  98 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:143:5 › Setup explains a failure: engine-start in zh-CN (2.1s)
+  ok 101 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:215:5 › Setup shows the failure and both buttons at 680x500 with the required items (2.3s)
+  ok 102 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:215:5 › Setup shows the failure and both buttons at 680x500 with every item (1.9s)
+  ok  99 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:182:3 › Setup says each failure on one line in en (4.2s)
+  ok 100 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:182:3 › Setup says each failure on one line in zh-CN (4.1s)
+  ok 103 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:215:5 › Setup shows the failure and both buttons at 560x430 with the required items (1.8s)
+  ok 104 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:215:5 › Setup shows the failure and both buttons at 560x430 with every item (2.1s)
+  ok 105 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:228:1 › a failed reader download offers its details and leaves retrying to the reader (2.2s)
+  ok 107 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:276:1 › trying again reinstalls engine files that are damaged after the install (2.0s)
+  ok 106 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:253:1 › a reader that failed because Core is gone still leads out of the app (2.2s)
+  ok 108 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:305:1 › Setup puts its Core back when it disappears during the install (2.5s)
+  ok 109 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:348:3 › Setup leads out of the app when it cannot repair itself: CORE_PROGRAM_READ_ONLY (2.0s)
+  ok 111 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:369:1 › Setup repairs its Core when it cannot run, and goes on (2.0s)
+  ok 110 [desktop] › frontend-tests\browser\setup-failure.spec.mjs:348:3 › Setup leads out of the app when it cannot repair itself: CORE_PROGRAM_PACKAGED (2.5s)
+  ok 113 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:68:1 › a failed reopen offers retry before continuing (1.7s)
+  ok 114 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:84:5 › Windows in zh-CN › a first setup translates into the Windows language and asks for the other (1.6s)
+  ok 115 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:84:5 › Windows in en-US › a first setup translates into the Windows language and asks for the other (1.4s)
+  ok 112 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:30:1 › reopened Setup reads the saved pair and keeps a deliberate edit (3.1s)
+  ok 116 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:84:5 › Windows in ko-KR › a first setup translates into the Windows language and asks for the other (1.6s)
+  ok 117 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:108:3 › on a Chinese PC › the keyboard picks the subtitle language, and Setup saves the pair (2.3s)
+  ok 119 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:135:3 › on a Chinese PC › a stored pair stays when Setup was closed during the download (1.9s)
+  ok 118 [desktop] › frontend-tests\browser\setup-languages.spec.mjs:125:3 › on a Chinese PC › a picked shipped language is still there when Setup opens again (3.1s)
+  ok 120 [desktop] › frontend-tests\browser\smoke.spec.mjs:4:1 › title bar distinguishes development builds in both distribution channels (2.3s)
+  ok 123 [desktop] › frontend-tests\browser\smoke.spec.mjs:89:1 › offline browser explains how to check the desktop app (2.1s)
+  x  122 [desktop] › frontend-tests\browser\smoke.spec.mjs:49:1 › browser bridge reads backend health, settings, and readiness (2.2s)
+  x  125 [desktop] › frontend-tests\browser\smoke.spec.mjs:112:1 › browser mode refuses native translation exit (298ms)
+  x  124 [desktop] › frontend-tests\browser\smoke.spec.mjs:106:1 › browser mode reports Tauri-only capture as unavailable (25ms)
+  ok 128 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on welcome (1.3s)
+  x  121 [desktop] › frontend-tests\browser\smoke.spec.mjs:28:1 › status notices do not intercept the primary action in a compact window (7.4s)
+  ok 129 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on install (993ms)
+  ok 130 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on home (884ms)
+  ok 131 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on settings (1.3s)
+  ok 132 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on existing (1.7s)
+  ok 133 [desktop] › frontend-tests\browser\store-repair.spec.mjs:80:3 › Store shows Windows repair immediately on start (1.3s)
+  x  127 [desktop] › frontend-tests\browser\smoke.spec.mjs:209:1 › guided engine setup has one install action and no infrastructure choices (6.8s)
+  ok 135 [desktop] › frontend-tests\browser\store-repair.spec.mjs:97:3 › Store points to Windows if a check first finds the missing library (1.6s)
+  ok 134 [desktop] › frontend-tests\browser\store-repair.spec.mjs:97:3 › Store points to Windows if a check first finds the missing program (1.7s)
+  ok 137 [desktop] › frontend-tests\browser\store-repair.spec.mjs:141:1 › Store setup names the app to repair in Chinese (870ms)
+  ok 136 [desktop] › frontend-tests\browser\store-repair.spec.mjs:126:1 › Store shows Windows repair on the floating Start error (1.1s)
+  ok 138 [desktop] › frontend-tests\browser\store-repair.spec.mjs:106:1 › a direct installation offers a download on Welcome for a missing Core library (694ms)
+  x  126 [desktop] › frontend-tests\browser\smoke.spec.mjs:127:1 › normal setup presents one private HY-MT engine without infrastructure choices (30.1s)
+
+
+  1) [desktop] › frontend-tests\browser\smoke.spec.mjs:28:1 › status notices do not intercept the primary action in a compact window 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.toast.notice')
+    Expected substring: "Subtitle area selected"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" locator('.toast.notice') with timeout 5000ms
+      - waiting for locator('.toast.notice')
+
+
+      41 |     };
+      42 |   });
+    > 43 |   await expect(page.locator(".toast.notice")).toContainText("Subtitle area selected");
+         |                                               ^
+      44 |   await page
+      45 |     .getByRole("button", { name: "Select subtitle area", exact: true })
+      46 |     .click({ trial: true });
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:43:47
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-smo-ac4ed--action-in-a-compact-window-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-ac4ed--action-in-a-compact-window-desktop\error-context.md
+
+  2) [desktop] › frontend-tests\browser\smoke.spec.mjs:49:1 › browser bridge reads backend health, settings, and readiness 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9
+    Call log:
+      - → GET http://127.0.0.1:9/api/health
+        - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      54 |   await expect(page.locator("#browser-mode-indicator")).toBeVisible();
+      55 |
+    > 56 |   const healthResponse = await request.get(`${backendOrigin}/api/health`);
+         |                                        ^
+      57 |   expect(healthResponse.ok()).toBe(true);
+      58 |   await expect(healthResponse.json()).resolves.toMatchObject({
+      59 |     status: "ok",
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:56:40
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-smo-42d7f-alth-settings-and-readiness-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-42d7f-alth-settings-and-readiness-desktop\error-context.md
+
+  3) [desktop] › frontend-tests\browser\smoke.spec.mjs:106:1 › browser mode reports Tauri-only capture as unavailable 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9
+    Call log:
+      - → GET http://127.0.0.1:9/api/display-context
+        - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      105 |
+      106 | test("browser mode reports Tauri-only capture as unavailable", async ({ request }) => {
+    > 107 |   const display = await request.get(`${backendOrigin}/api/display-context`);
+          |                                 ^
+      108 |   expect(display.status()).toBe(501);
+      109 |   await expect(display.json()).resolves.toMatchObject({ browserMode: true });
+      110 | });
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:107:33
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-1cc18-only-capture-as-unavailable-desktop\error-context.md
+
+  4) [desktop] › frontend-tests\browser\smoke.spec.mjs:112:1 › browser mode refuses native translation exit 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:9
+    Call log:
+      - → POST http://127.0.0.1:9/api/translation/exit
+        - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      111 |
+      112 | test("browser mode refuses native translation exit", async ({ page, request }) => {
+    > 113 |   const response = await request.post(`${backendOrigin}/api/translation/exit`);
+          |                                  ^
+      114 |   expect(response.status()).toBe(501);
+      115 |   await expect(response.json()).resolves.toMatchObject({ browserMode: true });
+      116 |   await page.goto("/");
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:113:34
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-smo-bff21-ses-native-translation-exit-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-bff21-ses-native-translation-exit-desktop\error-context.md
+
+  5) [desktop] › frontend-tests\browser\smoke.spec.mjs:127:1 › normal setup presents one private HY-MT engine without infrastructure choices 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByLabel(/Automatically check for updates/i)
+        - locator resolved to <input role="switch" class="switch" type="checkbox"/>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not stable
+        - retrying click action
+        - waiting 20ms
+        - waiting for element to be visible, enabled and stable
+        - element is not stable
+      2 × retrying click action
+          - waiting 100ms
+          - waiting for element to be visible, enabled and stable
+          - element is not enabled
+      49 × retrying click action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is not enabled
+      - retrying click action
+        - waiting 500ms
+        - waiting for element to be visible, enabled and stable
+
+
+      170 |   await expect(autoCheckInput).toBeVisible();
+      171 |   await expect(autoCheckInput).toBeChecked();
+    > 172 |   await autoCheckInput.click();
+          |                        ^
+      173 |   await expect(autoCheckInput).not.toBeChecked();
+      174 |   await autoCheckInput.click();
+      175 |   await expect(autoCheckInput).toBeChecked();
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:172:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-smo-6e9c7-hout-infrastructure-choices-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-6e9c7-hout-infrastructure-choices-desktop\error-context.md
+
+  6) [desktop] › frontend-tests\browser\smoke.spec.mjs:209:1 › guided engine setup has one install action and no infrastructure choices 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /Continue/ })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: /Continue/ }) with timeout 5000ms
+      - waiting for getByRole('button', { name: /Continue/ })
+
+
+      217 |
+      218 |   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeVisible();
+    > 219 |   await expect(page.getByRole("button", { name: /Continue/ })).toBeVisible();
+          |                                                                ^
+      220 |   await expect(page.locator("body")).not.toContainText(
+      221 |     /\b(?:Foundry|endpoint|port|model ID|cache directory)\b|llama\.cpp/i,
+      222 |   );
+        at D:\a\Meowcal-Sub\Meowcal-Sub\frontend-tests\browser\smoke.spec.mjs:219:64
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\tmp\frontend-tests-browser-smo-02867-d-no-infrastructure-choices-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\tmp\frontend-tests-browser-smo-02867-d-no-infrastructure-choices-desktop\error-context.md
+
+  6 failed
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:28:1 › status notices do not intercept the primary action in a compact window 
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:49:1 › browser bridge reads backend health, settings, and readiness 
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:106:1 › browser mode reports Tauri-only capture as unavailable 
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:112:1 › browser mode refuses native translation exit 
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:127:1 › normal setup presents one private HY-MT engine without infrastructure choices 
+    [desktop] › frontend-tests\browser\smoke.spec.mjs:209:1 › guided engine setup has one install action and no infrastructure choices 
+  132 passed (2.2m)
