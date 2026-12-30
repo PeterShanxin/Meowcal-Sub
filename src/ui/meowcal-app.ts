@@ -3,24 +3,22 @@ import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
-import { locateEngineFolder, repairEngineFolder } from "./engine-status-controller";
 import { engineNeedsWindows } from "./store-repair";
 import { renderAppearance } from "./appearance-view";
-import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
+import type { AppScreen, IconName, UiSnapshot } from "./contracts";
 import { openWindowsSettings, runMessageAction } from "./message-action";
 import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
+import { homeActions } from "./home-actions";
+import { renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
-import { dismissalKey } from "./recognition";
 import { toastMessage } from "./toast-message";
-import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
 import { reopenAction } from "./settings-recovery-state";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
-import { dueTour, tourSeen, type TourName } from "./feature-tour-state";
+import { dueTour, type TourName } from "./feature-tour-state";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -99,26 +97,6 @@ export class MeowcalApp extends LitElement {
     if (due && !this.querySelector("dialog[open]")) void this.tour?.open(due);
   }
 
-  /** The first press explains finding and offers it; later ones open its setting. */
-  private chooseFinding(event: Event): void {
-    if (this.snapshot.settings.findSubtitles || tourSeen("find")) void this.openFindSetting();
-    else
-      void this.tour?.open(
-        "find",
-        event.currentTarget as Element,
-        () => void this.openFindSetting(),
-      );
-  }
-
-  private async openFindSetting(): Promise<void> {
-    this.settingsSection = "translation";
-    this.controller.setScreen("settings");
-    await this.updateComplete;
-    const control = this.querySelector<HTMLElement>(FIND_SETTING_SELECTOR);
-    control?.scrollIntoView({ block: "center" });
-    control?.focus();
-  }
-
   protected updated(changed: Map<PropertyKey, unknown>): void {
     this.offerTour();
     const offer = this.querySelector<HTMLDialogElement>("#acceleration-offer");
@@ -132,35 +110,9 @@ export class MeowcalApp extends LitElement {
     }
   }
 
-  private async runPrimary(presentation: HomePresentation): Promise<void> {
-    switch (presentation.action) {
-      case "repair":
-        this.openRepair();
-        break;
-      case "setup":
-        return this.controller.openSetup();
-      case "repairFolder":
-        return repairEngineFolder(this.controller);
-      case "installOcr":
-        return this.controller.installOcr();
-      case "selectRegion":
-        return this.controller.selectRegion();
-      case "start":
-        await this.controller.start(this.snapshot.settings.findSubtitles ? "find" : "drawn");
-        break;
-      case "stop":
-        return this.controller.stop();
-    }
-  }
-
   private openRepair(): void {
     if (engineNeedsWindows(this.snapshot)) return void openWindowsSettings(this.controller);
     void this.querySelector<RepairDialog>("meowcal-repair")?.open();
-  }
-
-  private async stopAndRepair() {
-    if (this.snapshot.running) await this.controller.stop();
-    if (!this.snapshot.running) this.openRepair();
   }
 
   private renderScreen() {
@@ -187,23 +139,17 @@ export class MeowcalApp extends LitElement {
     }
 
     const presentation = deriveHomePresentation(snapshot);
-    return renderHome(snapshot, presentation, {
-      onSwap: () => void this.controller.setLanguage("swap"),
-      onLanguage: (side, value) => void pickLanguage(this, this.controller, side, value),
-      onPrimary: () => void this.runPrimary(presentation),
-      onLocate: () => void locateEngineFolder(this.controller),
-      onInstallReader: () => void this.controller.installOcr(true),
-      onDismissReader: () => {
-        localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
-        this.requestUpdate();
-      },
-      onHintAcknowledged: () => this.requestUpdate(),
-      onError: (error) => this.controller.publish({ error }),
-      onStartSaved: () => void this.controller.start("last"),
-      onChooseFinding: (event) => this.chooseFinding(event),
-      onReport: () => this.showFeedback(true),
-      onStopAndRepair: () => void this.stopAndRepair(),
-    });
+    return renderHome(
+      snapshot,
+      presentation,
+      homeActions(this.controller, presentation, {
+        app: this,
+        tour: () => this.tour,
+        setSection: (section) => (this.settingsSection = section),
+        showFeedback: () => this.showFeedback(true),
+        openRepair: () => this.openRepair(),
+      }),
+    );
   }
 
   private navButton(screen: AppScreen, label: string, glyph: IconName, hasIndicator = false) {

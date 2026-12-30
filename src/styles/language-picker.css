@@ -89,6 +89,18 @@ meowcal-language-picker {
 .language-swap:hover:not([aria-disabled="true"]) {
   background: var(--surface-2);
 }
+.language-swap .swap-return {
+  transition: opacity 160ms ease;
+}
+.language-swap:hover:not([aria-disabled="true"]) .swap-return,
+.language-swap:focus-visible:not([aria-disabled="true"]) .swap-return {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .language-swap .swap-return {
+    transition: none;
+  }
+}
 .language-swap[aria-disabled="true"],
 .language-trigger:disabled {
   color: var(--text-3);
@@ -171,11 +183,4 @@ meowcal-language-picker {
 }
 .language-empty {
   padding: 4px 10px 10px;
-}
-.island-picker .language-trigger {
-  padding: 6px 8px;
-  min-height: 44px;
-}
-.island-picker .language-name {
-  font-size: 13px;
 }
