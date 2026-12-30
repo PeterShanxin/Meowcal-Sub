@@ -130,20 +130,22 @@ before you can continue. If loading fails, select **Try again**.
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
 
-**Unreleased — finding subtitles automatically (Beta).** Meowcal Sub can look over
-the whole screen, find the places where subtitles appear, and translate each one,
-so you do not draw anything first. It is off by default. To turn it on, open
-**Settings** → **Translation** → **Finding subtitles** and switch on **Find
-subtitles automatically**. The main button on Home then reads **Start
-translation**; with it off, the button reads **Select subtitle area**. A light line
-under the button says how the session will start: **Finding subtitles
-automatically · Change** or **Drawing the subtitle area yourself · Try automatic
-finding (Beta)**. The first press on **Try automatic finding (Beta)** opens a short
-introduction, a few steps with a small moving picture each: how areas are found, how
-wrong guesses leave or are removed with **×**, and that areas you add or change are
-yours. It ends with **Turn it on** or **Maybe later**; **Skip** goes to the setting.
-After that, the link opens the setting. **Stop finding at this
-many areas** stops Meowcal Sub adding areas once the session has that many,
+**Unreleased — finding subtitles automatically (Beta).** Meowcal Sub can look
+over the whole screen, find the places where subtitles appear, and translate
+each one, so you do not draw anything first. It is off by default. To turn it
+on, open **Settings** → **Translation** → **Finding subtitles** and switch on
+**Find subtitles automatically**. The main button on Home then reads **Start
+translation**; with it off, the button reads **Select subtitle area**. Under the
+button, a small menu says how the session will start and changes it: **Find
+subtitles automatically** or **Draw the subtitle area**. In the Classic theme a
+light line does this, with **Change** or **Try automatic finding (Beta)** at its
+end. The first time you choose automatic finding, it opens a short introduction,
+a few steps with a small moving picture each: how areas are found, how wrong
+guesses leave or are removed with **×**, and that areas you add or change are
+yours. It ends with **Turn it on** or **Maybe later**; **Skip** turns it on
+without the steps, or goes to the setting in Classic. After that, the menu
+changes it at once and the Classic link opens the setting. **Stop finding at
+this many areas** stops Meowcal Sub adding areas once the session has that many,
 counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
 
 After the first session that translated a line, Home opens an introduction about several
@@ -445,6 +447,14 @@ General, Translation, Shortcuts, Engine, Privacy, Logs, and About. A narrow
 window shows them as tabs above the selected section. Switching sections takes
 you to the top of the selected section.
 
+**Unreleased — themes.** **Settings → General → Theme** has three themes.
+**Sketch** puts a small drawing beside the greeting, and some of the drawings
+move now and then. **Minimal** shows an example line in both of your languages.
+Both come in light and dark, and follow Windows unless you choose one. **Classic**
+keeps Midnight, Porcelain, Aurora, and Cinema. New users start with Sketch. If you
+used the app before, it keeps the look you had, and Home tells you once about the
+new themes: **Explore themes** takes you to them, **×** closes the message.
+
 **Settings → About** shows the app version and project link.
 **Help and terms → Translation model terms** there holds the provider and the
 model license and usage terms.
@@ -481,8 +491,8 @@ languages, subtitle style, and other preferences before editing.
 
 | Setting                                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | When to change it                                                                                        |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Appearance → Theme**                                                         | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows.        |
-| **Appearance → Reduce motion**                                                 | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect.                                                                                                                                                                                                                                                                                                                                                                                                                               | Turn it on if movement distracts you.                                                                    |
+| **General → Theme** | Upcoming release. **Sketch** (default for new users), **Minimal**, or **Classic**, with **Light or dark** for the first two and **Palette** for Classic. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style. | Pick the card you like. **Follow system** switches with Windows. |
+| **General → Reduce motion** | Replaces springs, slides, and fades with instant changes, and in the upcoming release stills the drawings in Sketch. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect. | Turn it on if movement distracts you. |
 | **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Stop finding at this many areas** (1 to 6 or **No limit**, 2 by default) stops it adding areas once the session has that many, counting the ones you drew. **See how it works** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                              | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
 | **Subtitle style → Subtitle position**                                         | **Where subtitles first appear**: below the area (default), above it, or over it. Upcoming release.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Choose **Over the subtitle area** to hide the original subtitles.                                        |
 | **Translate any text**                                                         | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it on for slides or apps. For video, keep it off.                                                   |
@@ -579,6 +589,7 @@ screen captures, text on the island may be read as subtitles.
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
 The pair is also available while waiting for the first subtitle. Click it to open **Translation languages**.
+In the upcoming release, select either language directly on the island to open its searchable list as soon as the session starts, including while finding subtitles or when no area exists. Automatic finding restarts with the new source language. The swap button stays between the two languages.
 In the picker, open **From** or **To**, type a name or language tag,
 and press Enter to apply the highlighted choice. When both languages are supported
 sources, choose **Swap** or select the language on the other side to reverse the pair.

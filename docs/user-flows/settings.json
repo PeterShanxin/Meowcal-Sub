@@ -399,8 +399,8 @@
         "zh": "换主题"
       },
       "note": {
-        "en": "Porcelain. The translation island follows, the subtitles keep their own style. Follow system switches between Porcelain and Midnight.",
-        "zh": "这是「白瓷」。翻译岛会一起变，字幕样式不变。「跟随系统」会在白瓷和午夜之间切换。"
+        "en": "Minimal. The translation island follows, the subtitles keep their own style. Light or dark is a separate choice. Classic has a palette there instead.",
+        "zh": "这是「极简」。翻译岛会一起变，字幕样式不变。明暗模式另外选。「经典」在这里选配色。"
       },
       "shot": "app",
       "code": ["src/ui/theme-settings-view.ts", "src/ui/theme.ts"]
@@ -1450,8 +1450,8 @@
       "to": "theme",
       "kind": "option",
       "when": {
-        "en": "Clicks Porcelain",
-        "zh": "点「白瓷」"
+        "en": "Clicks Minimal",
+        "zh": "点「极简」"
       }
     },
     {
@@ -1558,8 +1558,8 @@
       "to": "general",
       "kind": "link",
       "when": {
-        "en": "Clicks Midnight",
-        "zh": "点「午夜」"
+        "en": "Clicks Sketch",
+        "zh": "点「绘影」"
       }
     },
     {
@@ -2206,8 +2206,8 @@
       "to": "island-languages",
       "kind": "option",
       "when": {
-        "en": "Clicks the language pair",
-        "zh": "点语言对"
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
       }
     },
     {

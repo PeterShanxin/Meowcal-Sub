@@ -512,8 +512,8 @@ export const screens = {
   "fix-language": async (c) => {
     const app = await session(c);
     await islandShows(app, "waiting");
-    await app.page.locator("#island-pair").click();
-    await islandShows(app, "picker");
+    await app.page.locator("#island-pair .language-source").click();
+    await app.page.getByRole("listbox").waitFor();
     return onFilm(c, app);
   },
   slow: async (c) => {

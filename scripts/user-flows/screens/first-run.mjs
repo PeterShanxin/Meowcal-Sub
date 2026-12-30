@@ -138,7 +138,10 @@ const areasTour = (step) =>
     await app.emit("translation-exited", { returnHome: true });
   });
 
-const tryFinding = (app) => app.press("Try automatic finding (Beta)");
+const tryFinding = async (app) => {
+  await app.page.locator(".home-finding button").click();
+  await app.page.getByRole("option").first().click();
+};
 /** Page `step` of the tour that the link on Home opens. */
 const findingTour = (step) => tourPage(4, step, tryFinding);
 
@@ -321,13 +324,6 @@ export const screens = {
   "tour-find-3": findingTour(3),
   "tour-find-4": findingTour(4),
   home: homeScreen(),
-  "find-setting": async (c) => {
-    const app = await home(c);
-    await tryFinding(app);
-    await app.press("Skip");
-    await app.page.locator("[data-setting=find-subtitles] input.switch:focus").waitFor();
-    return app.picture();
-  },
   "home-find": homeScreen({ settings: { findSubtitles: true } }),
   "reader-offer": async (c) => {
     const app = await home(c);
