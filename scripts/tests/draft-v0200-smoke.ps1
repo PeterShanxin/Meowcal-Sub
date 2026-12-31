@@ -122,7 +122,7 @@ try {
     }
     # Only a clean disposable test runner gets the temporary loopback WebView policy.
     if (-not (Test-Path $policy)) {$null=New-Item $policy -Force}
-    if ((Get-ItemProperty -LiteralPath $policy -Name '*' -ErrorAction SilentlyContinue)) {throw 'Existing WebView policy; refuse overwrite.'}
+    if ((Get-Item -LiteralPath $policy).GetValueNames() -contains '*') {throw 'Existing WebView policy; refuse overwrite.'}
     $null=New-ItemProperty $policy -Name '*' -Value '--remote-debugging-port=9241' -PropertyType String
     $policySet=$true
 
