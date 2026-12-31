@@ -168,9 +168,9 @@ async function updateClickThroughState() {
         const root = document.getElementById('capture-frames');
         const adjustable = island?.canAdjustRegion() && controlsActive(root) && !root.classList.contains('entering');
         const isNear = frames.near(point);
-        const isInteractive = (adjustable && frames.takesPointer(point)) ||
-            plates.takesPointer(point) ||
-            Boolean(island?.hit(point.x, point.y));
+        const isInteractive = Boolean(island?.hit(point.x, point.y)) ||
+            (adjustable && frames.takesPointer(point)) ||
+            plates.takesPointer(point);
         const isRevealing = keepRevealed || isInteractive || isNear;
 
         setHoveringState(isRevealing);
@@ -349,7 +349,7 @@ async function reloadAreas() {
 // Meowcal's own text.
 let reportedSurfaces = '';
 function reportSurfaces() {
-    const selector = '#translation-island:not([hidden]), .subtitle-container.visible, #plate-tip:not([hidden]), .area-draw-hint';
+    const selector = '#translation-island:not([hidden]), #translation-island .language-panel:popover-open, #island-tooltip:not([hidden]), .subtitle-container.visible, #plate-tip:not([hidden]), .area-draw-hint';
     const surfaces = [...document.querySelectorAll(selector)]
         .map(element => element.getBoundingClientRect())
         .filter(rect => rect.width > 0 && rect.height > 0)

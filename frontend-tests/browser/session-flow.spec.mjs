@@ -11,8 +11,15 @@ const test = base.extend({
   },
 });
 
+const families = ["sketch", "minimal", "classic"];
+
 // The native selector and capture are mocked; the main page, controller and bridge are real.
-async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100 }) {
+async function openMain(
+  page,
+  region = { x: 100, y: 180, width: 350, height: 100 },
+  family = "sketch",
+) {
+  await page.addInitScript((name) => (window.testFamily = name), family);
   // These tests measure resting geometry, not the screen and dialog transitions.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript((entries) => (window.testCatalog = entries), subtitleCatalog);
@@ -72,7 +79,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
                 success ? resolve() : reject(new Error("Model unavailable"));
             });
           }
-          if (command === "get_settings") return { autoCheckUpdates: false, findSubtitles: false };
+          if (command === "get_settings")
+            return {
+              autoCheckUpdates: false,
+              findSubtitles: false,
+              appearance: { family: window.testFamily, origin: "chosen" },
+            };
           if (command === "get_translation_shortcuts")
             return window.partialShortcuts ?? app.shortcuts;
           if (command === "set_translation_shortcuts") {
@@ -171,7 +183,9 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
   ).toBeEnabled();
   await expect(page.locator(".status-pill, .home-screen .dot, .support-line")).toHaveCount(0);
   await expect(page.locator("#home-title")).not.toBeEmpty();
-  await expect(page.locator(".home-description")).toHaveCount(region ? 0 : 1);
+  await expect(page.locator(".home-description")).toHaveCount(
+    region || family === "minimal" ? 0 : 1,
+  );
   await expect(page.getByText("Select subtitle area to start")).toHaveCount(0);
 }
 
@@ -217,21 +231,40 @@ test("the areas tour waits for a session that translated a line", async ({ page 
   await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
 });
 
-test("the first area selection fits the zoomed minimum window", async ({ page }) => {
-  await page.setViewportSize({ width: 373, height: 287 });
-  await openMain(page, null);
-  await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeInViewport({
-    ratio: 1,
+for (const family of families) {
+  test(`the first area selection fits the zoomed minimum window in ${family}`, async ({ page }) => {
+    await page.setViewportSize({ width: 373, height: 287 });
+    await openMain(page, null, family);
+    await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeInViewport({
+      ratio: 1,
+    });
   });
-  await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeInViewport({
-    ratio: 1,
+
+  test(`nothing on Home is cut off at 320px in ${family}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openMain(page, undefined, family);
+    await expect(page.getByRole("button", { name: "Use last areas" })).toBeVisible();
+    const cut = await page.locator(".home-screen button").evaluateAll((buttons) =>
+      buttons
+        .filter((button) => button.checkVisibility())
+        .filter(
+          (button) =>
+            button.getBoundingClientRect().right > window.innerWidth ||
+            button.getBoundingClientRect().left < 0,
+        )
+        .map((button) => button.textContent.trim()),
+    );
+    expect(cut).toEqual([]);
   });
-});
+}
 
 for (const width of [320, 680, 900]) {
   test(`saved area actions fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
-    await openMain(page);
+    await openMain(page, undefined, "classic");
     const buttons = page.locator(".home-actions .primary-button");
     for (const button of await buttons.all()) {
       expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
@@ -257,17 +290,22 @@ for (const width of [320, 680, 900]) {
   });
 }
 
-for (const width of [320, 560, 900]) {
-  test(`Home elements stay aligned across session and engine states at ${width}px`, async ({
+// The newer themes let the heading breathe; what the user presses stays where it is.
+const anchors = (family) =>
+  `${family === "classic" ? ".home-title, " : ""}.language-card, .home-actions`;
+for (const [family, width] of families.flatMap((name) => [320, 560, 900].map((w) => [name, w]))) {
+  test(`${family} Home stays aligned across session and engine states at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 700 });
-    await openMain(page);
+    await openMain(page, undefined, family);
     const coordinates = () =>
-      page.locator(".home-title, .language-card, .home-actions").evaluateAll((elements) =>
+      page.locator(anchors(family)).evaluateAll((elements) =>
         elements.map((element) => {
-          const { x, y } = element.getBoundingClientRect();
-          return { x, y };
+          const { x, y, right } = element.getBoundingClientRect();
+          // Minimal's buttons end the bar, so their right edge is the one that stays.
+          const atEnd = element.matches(".home-bar .home-actions");
+          return { x: atEnd ? right : x, y };
         }),
       );
     const baseline = await coordinates();
@@ -309,28 +347,37 @@ for (const width of [320, 560, 900]) {
         });
       }, patch);
       await expect(page.locator("#home-title")).toHaveText(title);
+      // Another language takes another width in the newer themes.
+      if (family !== "classic" && patch.settings) continue;
       expect(await coordinates(), title).toEqual(baseline);
     }
   });
 }
 
-test("every Home greeting fits its reserved lines at 320px", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await openMain(page);
-  const overflowing = await page.evaluate(async () => {
-    const { allGreetings } = await import("/ui/home-greeting.ts");
-    const { messages } = await import("/i18n/index.ts");
-    const box = document.querySelector(".home-title");
-    const heading = document.querySelector("#home-title");
-    const reserved = box.clientHeight;
-    const lines = allGreetings.flatMap((line) => [line, messages[line]["zh-CN"]]);
-    return lines.filter((line) => {
-      heading.textContent = line;
-      return heading.offsetHeight > reserved;
-    });
+for (const [family, box, width] of [
+  ["classic", ".home-title", 320],
+  ["sketch", ".home-heading", 320],
+  ["sketch", ".home-heading", 560],
+  ["sketch", ".home-heading", 680],
+]) {
+  test(`every ${family} greeting fits its reserved lines at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openMain(page, undefined, family);
+    const overflowing = await page.evaluate(async (selector) => {
+      const { allGreetings } = await import("/ui/home-greeting.ts");
+      const { messages } = await import("/i18n/index.ts");
+      const box = document.querySelector(selector);
+      const heading = document.querySelector("#home-title");
+      const reserved = box.clientHeight;
+      const lines = allGreetings.flatMap((line) => [line, messages[line]["zh-CN"]]);
+      return lines.filter((line) => {
+        heading.textContent = line;
+        return heading.offsetHeight > reserved;
+      });
+    }, box);
+    expect(overflowing).toEqual([]);
   });
-  expect(overflowing).toEqual([]);
-});
+}
 
 test("a notification leaves the running controls clear in a short window", async ({ page }) => {
   await page.setViewportSize({ width: 560, height: 430 });
@@ -381,16 +428,22 @@ test("cached crop needs explicit confirmation on every start, even after a long 
   ).toHaveLength(1);
 });
 
-for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
-  test(`selection keeps Home in place with ${region ? "a saved area" : "no saved area"}`, async ({
+const savedArea = { x: 100, y: 180, width: 350, height: 100 };
+for (const [family, region] of families.flatMap((name) => [
+  [name, null],
+  [name, savedArea],
+])) {
+  test(`selection keeps ${family} Home in place with ${region ? "a saved area" : "no saved area"}`, async ({
     page,
   }) => {
-    await openMain(page, region);
+    await openMain(page, region, family);
     const home = page.locator(".home-screen");
     const boxes = () =>
       page.locator("#home-title, .language-card, .home-actions").evaluateAll((elements) =>
         elements.map((element) => {
           const { x, y, width, height } = element.getBoundingClientRect();
+          // The buttons that end Minimal's bar are as wide as what they say.
+          if (element.matches(".home-bar .home-actions")) return { end: x + width, y, height };
           return { x, y, width, height };
         }),
       );
@@ -641,6 +694,21 @@ test("logging is opt-in and shows the captured-content warning", async ({ page }
     .toBe("off");
 });
 
+test("Classic writes the keys on the buttons, the newer themes in their tips", async ({ page }) => {
+  await openMain(page, undefined, "classic");
+  const select = page.getByRole("button", { name: "Select subtitle area", exact: true });
+  await expect(select.locator("kbd")).toHaveText("Ctrl+Alt+R");
+  await page.evaluate(() => {
+    const { controller } = document.querySelector("meowcal-app");
+    const { settings } = controller.current();
+    controller.publish({
+      settings: { ...settings, appearance: { ...settings.appearance, family: "sketch" } },
+    });
+  });
+  await expect(select.locator("kbd")).toHaveCount(0);
+  await expect(select).toHaveAttribute("title", "Select subtitle area (Ctrl+Alt+R)");
+});
+
 test("native shortcut events use the pointer display and reuse only a valid saved area", async ({
   page,
 }) => {
@@ -656,7 +724,7 @@ test("native shortcut events use the pointer display and reuse only a valid save
   const stop = page.getByRole("button", { name: "Stop translation", exact: true });
   await expect(stop).toBeEnabled();
   await expect(stop).toHaveAttribute("aria-keyshortcuts", "Control+Alt+T");
-  await expect(stop.locator("kbd")).toHaveText("Ctrl+Alt+T");
+  await expect(stop).toHaveAttribute("title", "Stop translation (Ctrl+Alt+T)");
   expect(
     await page.evaluate(() =>
       window.sessionTest.calls

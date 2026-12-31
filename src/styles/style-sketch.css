@@ -1,0 +1,207 @@
+/* Subtitle style in Sketch: the film, watched from the front row, and plain controls below it. */
+
+.style-sketch {
+  & .style-cinema {
+    position: relative;
+    margin: 2px 0 16px;
+  }
+
+  & .subtitle-preview {
+    min-height: clamp(120px, 100vh - 500px, 260px);
+    /* The audience never sits in front of the subtitle. */
+    padding-inline: 16px 128px;
+    border-radius: 16px;
+  }
+
+  & .style-cinema meowcal-art {
+    position: absolute;
+    right: 6px;
+    bottom: -16px;
+    z-index: 1;
+    width: 124px;
+    aspect-ratio: 300 / 190;
+    pointer-events: none;
+  }
+
+  & .style-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 40px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Both halves share their rows, so the names stand level. */
+  & .style-column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: start;
+    row-gap: 14px;
+  }
+
+  & .slider-control {
+    min-height: 30px;
+  }
+
+  & .list-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .slider {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .ink-choice,
+  & .segmented button {
+    flex: 1;
+  }
+
+  & .ink-sample {
+    min-width: 0;
+    padding: 0 4px;
+  }
+
+  & .place-row {
+    grid-column: 1 / -1;
+    padding-top: 16px;
+    background: linear-gradient(var(--line) 0 0) top / 100% 1px no-repeat;
+  }
+
+  & .place-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  & .place-choice {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    color: var(--text-2);
+    font-size: 13px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  & .place-choice:has(:checked) {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  & .place-picture {
+    width: min(100%, 124px);
+    overflow: hidden;
+    color: var(--text-3);
+    background: var(--well);
+    border-radius: 12px;
+  }
+
+  & .place-choice:hover .place-picture {
+    background: var(--surface-hover);
+  }
+
+  & .place-choice:has(:checked) .place-picture {
+    color: var(--accent);
+    background: var(--pill);
+  }
+
+  & .place-picture svg {
+    display: block;
+    width: 100%;
+  }
+}
+
+/* The window's usual height: each picture stands beside its name, so every choice is in view. */
+@media (min-width: 620px) and (max-height: 619px) {
+  .style-sketch {
+    & .style-cinema {
+      margin-bottom: 12px;
+    }
+
+    & .style-controls {
+      row-gap: 10px;
+    }
+
+    & .style-column {
+      gap: 10px;
+    }
+
+    & .place-row {
+      gap: 6px;
+      padding-top: 8px;
+    }
+
+    & .place-choice {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      line-height: 1.3;
+      text-align: start;
+    }
+
+    & .place-picture {
+      flex: none;
+      width: 66px;
+      border-radius: 9px;
+    }
+  }
+}
+
+/* A small window gives the subtitle most of the screen. */
+@media (max-width: 619px) {
+  .style-sketch {
+    & .subtitle-preview {
+      padding-inline: 10px 84px;
+    }
+
+    & .style-cinema meowcal-art {
+      right: 2px;
+      width: 88px;
+    }
+  }
+}
+
+/* At high zoom the two halves stand one above the other. */
+@media (max-width: 450px) {
+  .style-sketch .style-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .style-sketch .place-choices {
+    gap: 8px;
+  }
+}
+
+.place-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.place-choice:has(:focus-visible) .place-picture {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.place-original {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.place-plate {
+  fill: currentColor;
+}
+
+fieldset:disabled .place-choice {
+  opacity: 0.55;
+  cursor: default;
+}

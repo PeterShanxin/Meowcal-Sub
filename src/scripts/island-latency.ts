@@ -22,11 +22,11 @@ export function paintLatency(time: HTMLElement, backend: HTMLElement, view: Time
   setText(backend, backend.hidden ? "" : t(`overlay.backend.${view.acceleration}`));
   time.setAttribute("role", view.latency === undefined ? "timer" : "img");
   if (view.latency !== undefined) {
-    time.title = t("overlay.recentLatency");
-    const label = `${time.title}, ${time.textContent}`;
+    time.dataset.islandTooltip = t("overlay.recentLatency");
+    const label = `${time.dataset.islandTooltip}, ${time.textContent}`;
     time.setAttribute("aria-label", backend.hidden ? label : `${backend.textContent}, ${label}`);
   } else {
-    time.removeAttribute("title");
+    delete time.dataset.islandTooltip;
     time.removeAttribute("aria-label");
   }
 }

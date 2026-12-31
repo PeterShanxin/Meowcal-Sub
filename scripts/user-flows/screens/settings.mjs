@@ -134,7 +134,7 @@ async function unsaved(c, answers) {
   await app.page.locator(".toast.warning").waitFor();
   return app;
 }
-const styleSlider = (app, index) => app.page.locator(".appearance-page .slider").nth(index);
+const styleSlider = (app, index) => app.page.locator("main .slider").nth(index);
 
 // Settings
 
@@ -311,8 +311,8 @@ async function live(c, options) {
 
 async function islandPicker(c, answers) {
   const app = await live(c, { answers });
-  await app.page.locator("#island-pair").click();
-  await islandShows(app, "picker");
+  await app.page.locator("#island-pair .language-source").click();
+  await app.page.getByRole("listbox").waitFor();
   return app;
 }
 
@@ -388,7 +388,7 @@ export const screens = {
   },
   "style-color": async (c) => {
     const app = await style(c);
-    await app.page.locator(".appearance-page .ink-choice").nth(1).click();
+    await app.page.locator("main .ink-choice").nth(1).click();
     return app.picture();
   },
   "style-light": async (c) => {
@@ -403,9 +403,7 @@ export const screens = {
   },
   "style-position": async (c) => {
     const app = await style(c);
-    await app.page.locator("meowcal-choice-menu button").click();
-    await app.page.locator("meowcal-choice-menu [popover]:popover-open").waitFor();
-    await restPointer(app);
+    await app.page.locator(".appearance-reset").scrollIntoViewIfNeeded();
     return app.picture();
   },
   "style-cover": async (c) => {
@@ -429,8 +427,8 @@ export const screens = {
   general: section("General"),
   theme: async (c) => {
     const app = await settings(c, "General");
-    await app.page.locator(".theme-choice").nth(2).click();
-    await app.page.locator('html[data-theme="porcelain"]:not(.theme-fading)').waitFor();
+    await app.page.locator(".family-card").nth(1).click();
+    await app.page.locator('html[data-theme="minimal-dark"]:not(.theme-fading)').waitFor();
     return app.picture();
   },
   "app-language": async (c) => {
@@ -736,7 +734,7 @@ export const screens = {
     const app = await islandPicker(c, {
       change_translation_languages: fail({ code: "OCR_UNAVAILABLE", detail: "packMissing" }),
     });
-    await pickSource(app, language(c, "ru"));
+    await app.page.getByRole("option", { name: language(c, "ru"), exact: true }).click();
     await app.page.locator("#island-exit-error:not([hidden])").waitFor();
     return onFilm(c, app);
   },

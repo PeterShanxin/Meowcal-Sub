@@ -1,0 +1,120 @@
+/* The Minimal palettes: one blue-grey from ground to ink, light and dark. */
+
+[data-theme="minimal-light"] {
+  color-scheme: light;
+
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --surface-2: #e4eaf0;
+  --surface-raised: #ffffff;
+  --surface-hover: rgba(28, 42, 62, 0.06);
+  --surface-menu: #ffffff;
+  --line: rgba(28, 42, 62, 0.12);
+  --line-control: rgba(28, 42, 62, 0.57);
+
+  --text-1: #1c2736;
+  --text-2: #4b596b;
+  --text-3: #5c6879;
+  --accent: #2f4a70;
+  --accent-soft: rgba(47, 74, 112, 0.1);
+  --focus: #2f4a70;
+
+  --success: #17794a;
+  --warning: #96590a;
+  --danger: #c02a41;
+
+  --primary-fill: #2f4a70;
+  --primary-fill-hover: #3b5a85;
+  --primary-ink: #ffffff;
+  --switch-on: #2f4a70;
+  --switch-knob-on: #ffffff;
+  --logo-card: #ffffff;
+  --confirm-fill: var(--primary-fill);
+  --confirm-fill-hover: var(--primary-fill-hover);
+  --confirm-ink: var(--primary-ink);
+  --confirm-line: transparent;
+  --pill: #ffffff;
+  --pill-hover: #eef2f6;
+
+  --scrollbar: rgba(92, 104, 121, 0.45);
+  --shadow-deep: rgba(28, 42, 62, 0.18);
+  --well: rgba(28, 42, 62, 0.05);
+  --segment-on: rgba(47, 74, 112, 0.1);
+  --track: rgba(28, 42, 62, 0.15);
+  --thumb: #ffffff;
+  --thumb-ring: rgba(28, 42, 62, 0.57);
+  --option-bg: #ffffff;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b596b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #fbfcfd;
+  --backdrop: rgb(24 34 48 / 35%);
+  --link: #2f4a70;
+  --float-bg: rgba(255, 255, 255, 0.95);
+  --float-ink: #1c2736;
+  --success-soft: #17794a14;
+  --step-dot: rgba(28, 42, 62, 0.2);
+
+  --band: #dde5ed;
+  --band-running: #cdd9e6;
+
+  --exit: #c02a41;
+  --island-bg: #ffffff;
+  --island-ring: rgb(28 42 62 / 13%);
+  --island-shadow: rgb(28 42 62 / 22%);
+}
+
+[data-theme="minimal-dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1215;
+  --surface: #181d23;
+  --surface-2: #28313b;
+  --surface-raised: rgba(214, 228, 245, 0.05);
+  --surface-hover: rgba(214, 228, 245, 0.08);
+  --surface-menu: #181d23;
+  --line: rgba(214, 228, 245, 0.1);
+  --line-control: rgba(214, 228, 245, 0.45);
+
+  --text-1: #eef3f9;
+  --text-2: #b4c0cd;
+  --text-3: #8d9aa9;
+  --accent: #b7cbe6;
+  --accent-soft: rgba(183, 203, 230, 0.14);
+  --focus: #b7cbe6;
+
+  --success: #5fd6a0;
+  --warning: #f2bf62;
+  --danger: #ff8494;
+
+  --primary-fill: #b7cbe6;
+  --primary-fill-hover: #c8d8ee;
+  --primary-ink: #10161e;
+  --switch-on: #b7cbe6;
+  --switch-knob-on: #10161e;
+  --pill: #11161b;
+  --pill-hover: #0b0f13;
+
+  --scrollbar: rgba(141, 154, 169, 0.45);
+  --shadow-deep: rgba(0, 0, 0, 0.6);
+  --well: rgba(0, 0, 0, 0.25);
+  --segment-on: rgba(183, 203, 230, 0.14);
+  --track: rgba(214, 228, 245, 0.15);
+  --thumb: #eef3f9;
+  --thumb-ring: rgba(214, 228, 245, 0.46);
+  --option-bg: #181d23;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c0cd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #181d23;
+  --backdrop: rgb(6 8 11 / 74%);
+  --link: #b7cbe6;
+  --float-bg: #1b2129e6;
+  --float-ink: #eef3f9;
+  --success-soft: #5fd6a014;
+  --step-dot: rgba(214, 228, 245, 0.22);
+
+  --band: #222b35;
+  --band-running: #2d3a49;
+
+  --exit: #b3364a;
+  --island-bg: #0b0e11;
+  --island-ring: rgb(214 228 245 / 14%);
+  --island-shadow: rgb(0 0 0 / 68%);
+}

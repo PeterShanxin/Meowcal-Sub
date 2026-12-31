@@ -580,11 +580,31 @@ Ordinary `save_settings` calls preserve the live language preference, so a stale
 setup or overlay snapshot cannot undo a newer language choice. Failed writes
 do not publish a saved preference.
 
-The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
-in `config.json` through the `AppConfig` map for unmodelled fields. The main
-window applies it and emits `ui-appearance-changed`. The overlay uses that event
-to theme the translation island. Subtitle plates use the overlay's style fields,
-including `textColor` and `plateOpacity`.
+The `appearance` preference is persisted by the app in `config.json` through the
+`AppConfig` map for unmodelled fields. `src/ui/theme.ts` owns its shape:
+
+- `family` is the theme: `sketch`, `minimal` or `classic`. `mode` is `system`,
+  `light` or `dark` for Sketch and Minimal; `theme` is the Classic palette.
+- `origin` says how the theme came to be the current one: `default` or `chosen`
+  for a new user, `kept`, `switched` or `returned` for an earlier one. `notice`
+  is what became of the one-time notice about the new themes: `none`, `shown` or
+  `explored`.
+- Settings with a `theme` and no `family` come from before 0.20.0 and are read as
+  Classic. Settings without an appearance get Classic Midnight if they hold an
+  engine, which only an earlier user's do, and Sketch if they don't.
+
+The resolved name (`sketch-dark`, `minimal-light`, `midnight`, …) goes on
+`data-theme`, which picks one block of design tokens, and the family goes on
+`data-family` for the rules that differ in layout and shape. `appearance-parts.ts`
+holds the controls of the Subtitle style page once; `appearance-view.ts` lays them
+out for each family. `styles/sketch-controls.css` gives Sketch’s controls the soft
+shapes of its Home. The main window emits `ui-appearance-changed`, which the overlay uses
+to theme the translation island. The island has one light and one dark look, those of
+Porcelain and Midnight, for Sketch and every Classic palette (`island-theme.ts`);
+Minimal has an island of its own, whose shapes are in `overlay-minimal.css`.
+Subtitle plates use the overlay's style fields, including `textColor` and
+`plateOpacity`. `home-art.ts` holds Sketch’s drawings; `home-lines.ts` holds the
+example lines of Minimal's Home.
 
 `textColor` keeps the color for a dark plate. `overlay-appearance.js` owns the
 offered colors and their darker pairs for a light plate, so `lightBackground`
@@ -871,8 +891,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session reports; `ui/session-status-controller.ts` filters stale reports and
   preserves actionable interruptions on Home. The translation island also waits
   for the first translated line. Later gaps use the 15-second activity threshold.
-  `translation-island.ts` presents preparation, the language pair for 2.4 seconds
-  from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
+  `translation-island.ts` presents preparation, the interactive language pair for 2.4 seconds
+  from session start, waiting, controls, interruption and failure. Language changes are available immediately once the native session starts. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`. A local-engine line also
   carries `acceleration` (`cpu`, `gpu` or `npu`) from Core's cached status; the
   island names the latest one beside the median.
@@ -921,20 +941,20 @@ Shared contracts have one owner before parallel decomposition begins:
   `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
   The island waits one second before showing recovery. Success clears the
   notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
-- Running language changes: the compact and waiting faces open the island picker. It keeps
+- Running language changes: the compact, waiting, finding and no-area faces expose the two searchable language triggers and the swap button. Lists open from the clicked trigger, without replacing the island. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. If the file cannot be written, the event says `saved: false` and the
+  monitor. The fresh recognizer and scout use the new source language; an empty automatic search starts its 30-second timer again. If the file cannot be written, the event says `saved: false` and the
   translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
   keeps the model loaded. The overlay clears the plate and latency samples;
   Home updates both selects and preserves the live pair on unrelated saves.
-  Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
+  Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade. The open list is included in capture exclusion surfaces. The island tooltip uses the native cursor sample from hit testing, with a 450 ms dwell; it never takes pointer input and its bounds are reported for capture exclusion.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. `complete_area_selection`
   resolves the pending `request_area_selection` call with its outcome. The
@@ -1084,8 +1104,9 @@ Shared contracts have one owner before parallel decomposition begins:
   `translation-update` whose `displayState` is `translated`, in WebView local
   storage under `meowcal.translatedOnce.v1`. An idle Home then offers the tour of
   several areas and, straight after it closes, the one about finding, in the same
-  run or at the next start. The first press of **Try automatic finding (Beta)** on
-  Home opens the one about finding earlier; later presses go to the setting. Each
+  run or at the next start. Choosing automatic finding on Home for the first time
+  opens the one about finding earlier; later the menu switches it at once, and
+  the link in Classic goes to the setting. Each
   opens once and is remembered in WebView local storage under
   `meowcal.featureTour.findSubtitles.v1` and
   `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists

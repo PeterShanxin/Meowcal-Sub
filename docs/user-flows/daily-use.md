@@ -150,7 +150,10 @@ flowchart TB
   found -->|"Keeps watching"| faded
   found -->|"The first line stays for 15 seconds, or later there is no readable text for 60 seconds or no new line for 10 minutes"| finding
   finding_slow -->|"A subtitle appears"| found
-  reading -->|"Clicks the language pair"| island_languages
+  finding -->|"Clicks either language"| island_languages
+  finding_slow -->|"Clicks either language"| island_languages
+  no_areas -->|"Clicks either language"| island_languages
+  reading -->|"Clicks either language"| island_languages
   reading -->|"Clicks Subtitle style"| island_style
   reading -->|"Looks at Home"| home_running
   reading -->|"The area covers almost the whole screen"| inside_box
@@ -264,13 +267,13 @@ flowchart TB
 | `loading` | Loading the translation model | 加载翻译模型 | app | The model leaves memory five minutes after the last session, so the first start of the evening waits here. With the model still loaded, this passes in a moment. |
 | `last-areas` | The last areas are back | 上次的区域回来了 | app | Nothing to draw. The areas, the places of the translations and the joined ones are as the last session left them. |
 | `home-starting` | Home while translation starts | 启动时的首页 | app | The languages and the button are locked until the start ends. Only × on the island cancels it. |
-| `finding` | Looking for subtitles | 正在寻找字幕 | app | The app looks over the whole screen for text in the script of the original language. The island waits at the top. |
+| `finding` | Looking for subtitles | 正在寻找字幕 | app | The app looks over the whole screen for text in the script of the original language. The island waits at the top; its language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | A dashed frame marks an area that the app found. If the first line stays on screen for 15 seconds, the area goes away. Once the line changes, the area stays when the film is paused. It goes away after 60 seconds without readable text or 10 minutes without a new line. Once the user moves its translation, it stays. |
-| `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The spinner stops and the text stays the same. The app goes on looking, less often. |
+| `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The animation stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search. |
 | `started` | Translation starts | 翻译开始 | app | The language pair shows for about two seconds. Then the island waits for the first subtitle. |
 | `reading` | The film with its translation | 边看边翻 | app | The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area. |
 | `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player. |
-| `island-languages` | Changing the languages while watching | 边看边换语言 | app | The same two lists and swap button as on Home. |
+| `island-languages` | Changing the languages while watching | 边看边换语言 | app | The original language and target open their searchable lists directly on the island; the swap button stays between them. |
 | `language-changed` | The new translation language | 换成新语言了 | app | The old line clears, and the subtitle on the screen is translated again into the new language. The new pair is saved for the next session too. |
 | `language-refused` | The language cannot be read yet | 这个语言还读不了 | app | The list also holds languages whose subtitle pack is not installed. The film goes on with the old pair. The pack is installed in the main window, and only after the translation stops. |
 | `island-style` | The subtitle style on the island | 在翻译岛上调样式 | app | The translation changes while the user moves a slider. The Subtitle style page has the same settings, and also the place where a translation starts out. |
@@ -301,7 +304,7 @@ flowchart TB
 | `screen-changed-home` | The reason in Home | 首页说明原因 | app | Home explains in the app’s language that the display changed and asks the user to select the subtitle area again. |
 | `area-drag` | Moving the area | 把区域挪过去 | app | A drag just inside the outline moves the area. A drag on the edge or a corner resizes it. |
 | `area-fits` | The area fits again | 又对上了 | app | Reading goes on at the new place at once, without a stop. Use last areas remembers this place. |
-| `no-areas` | No area left | 一个区域都没有了 | app | The session goes on without an area, and the island moves to the top of the screen. With automatic finding on, the app starts to look again instead. |
+| `no-areas` | No area left | 一个区域都没有了 | app | The session goes on without an area, and the island moves to the top of the screen. Its language pair remains available. With automatic finding on, the app starts to look again instead. |
 | `farewell` | The island says goodbye | 翻译岛说再见 | app | The line shows for about a second, then the island closes. No window opens. With reduced motion, the island closes without the line. |
 | `exit-stuck` | Translation does not stop yet | 一时停不下来 | app | The screen capture did not end within two seconds. The same button tries again. |
 | `home-stopped` | Home after the film | 看完回到首页 | app | The message goes away after four seconds. When Home or the shortcut stops the translation, the island fades without the goodbye. |

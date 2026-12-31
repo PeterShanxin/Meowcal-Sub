@@ -60,7 +60,6 @@ flowchart TB
     tour_find_2["Finding tour, page 2: wrong guesses"]
     tour_find_3["Finding tour, page 3: your own areas"]
     tour_find_4["Finding tour, page 4: turn it on?"]
-    find_setting["The automatic finding setting"]
     home_find["Home with automatic finding on"]
     reader_offer["The new language needs a pack"]
     reader_missing["Home without the pack"]
@@ -156,14 +155,13 @@ flowchart TB
   sample_failed -->|"Clicks Try again"| all_done
   stats_on -->|"Closes the details"| ready
   home ==>|"Plays the video and clicks Select subtitle area"| select
-  home -->|"Clicks Try automatic finding"| tour_find_1
+  home -->|"Picks Find subtitles automatically in the menu"| tour_find_1
   tour_find_1 -->|"Clicks Next"| tour_find_2
   tour_find_2 -->|"Clicks Next"| tour_find_3
   tour_find_3 -->|"Clicks Next"| tour_find_4
   tour_find_4 -->|"Clicks Turn it on"| home_find
   tour_find_4 -->|"Clicks Maybe later"| home
-  tour_find_1 -->|"Clicks Skip"| find_setting
-  find_setting -->|"Turns it on and returns to Home"| home_find
+  tour_find_1 -->|"Clicks Skip"| home_find
   home -->|"Changes the original language to Russian"| reader_offer
   reader_offer -->|"Clicks Not now"| reader_missing
   reader_offer -->|"Installs the pack"| home
@@ -256,12 +254,11 @@ flowchart TB
 | `pack-failed` | A subtitle pack fails | 字幕包下载失败 | app | The model is already installed. The user can retry or skip this pack. |
 | `engine-failed` | The engine does not start | 引擎启动不了 | app | The engine answered during the installation, but does not start again. If it already fails during the installation, the page shows only the general sentence. |
 | `sample-failed` | The sample translation fails | 示例翻译失败 | app | The engine runs but returns no usable translation. |
-| `home` | Home | 首页 | app | The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or try automatic finding. |
-| `tour-find-1` | Finding tour, page 1: automatic finding | 自动找字幕介绍，第 1 页 | app | Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the link goes straight to the setting. |
+| `home` | Home | 首页 | app | The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or find subtitles automatically. |
+| `tour-find-1` | Finding tour, page 1: automatic finding | 自动找字幕介绍，第 1 页 | app | Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the menu switches it at once. |
 | `tour-find-2` | Finding tour, page 2: wrong guesses | 自动找字幕介绍，第 2 页：认错了会自己走 | app | Explains found areas that go away. |
 | `tour-find-3` | Finding tour, page 3: your own areas | 自动找字幕介绍，第 3 页：动过就归你 | app | Explains areas the user has changed. |
 | `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. |
-| `find-setting` | The automatic finding setting | 自动找字幕的设置 | app | The switch has the focus. Home then shows the same choice. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |
@@ -283,7 +280,7 @@ flowchart TB
 | `measuring` | Home during a speed test | 正在测速时的首页 | app | Only when setup could not finish the speed test, or after a Core update. Home names the option being tested. |
 | `npu-offer` | Snapdragon: use acceleration? | 骁龙电脑：要不要加速 | app | Asked at the first start when setup did not install the NPU files. |
 | `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
-| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. |
+| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The animation stops after 30 seconds without a find. The language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
 | `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on Home after the first translated line, or at the next start if the app was closed first. |
 | `tour-areas-2` | Areas tour, page 2: keep translations together | 区域介绍，第 2 页：合并译文 | app | Explains how to combine two translations. |

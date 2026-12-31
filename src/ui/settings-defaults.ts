@@ -2,7 +2,7 @@ import { normalizePreference } from "../i18n";
 import { AUTO_AREA_LIMIT_DEFAULT, normalizeAutoAreaLimit } from "./auto-area-limit";
 import type { AppSettings, OcrConfig, UiSnapshot } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
-import { defaultAppearance, normalizeAppearance } from "./theme";
+import { defaultAppearance, savedAppearance } from "./theme";
 
 type RecognitionPreset = Omit<OcrConfig, "engine" | "gpuDetection">;
 
@@ -74,14 +74,14 @@ export const defaultSettings: AppSettings = {
 };
 
 export function mergeSettings(value: Partial<AppSettings> | null): AppSettings {
-  if (!value) return structuredClone(defaultSettings);
+  if (!value) return { ...structuredClone(defaultSettings), appearance: savedAppearance(null) };
   const base = defaultSettings.translation;
   const lastCheck = value.lastUpdateCheckTimeMs;
   return ensureDistinctLanguagePair({
     ...structuredClone(defaultSettings),
     ...value,
     uiLanguage: normalizePreference(value.uiLanguage),
-    appearance: normalizeAppearance(value.appearance),
+    appearance: savedAppearance(value),
     autoCheckUpdates: value.autoCheckUpdates !== false,
     autoAreaLimit: normalizeAutoAreaLimit(value.autoAreaLimit),
     lastUpdateCheckTimeMs:

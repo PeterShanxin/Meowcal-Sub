@@ -1,0 +1,43 @@
+/* The row while the island changes width; see island-glide.ts. */
+#translation-island {
+  container-type: inline-size;
+}
+.island-face.resting meowcal-language-picker {
+  width: auto !important;
+}
+.island-face.gliding {
+  width: var(--glide-width);
+  max-width: none;
+}
+/* The face is anchored at the right, so this is how far the island's edge is from its left. */
+.island-face.gliding .island-row {
+  margin-left: calc(var(--glide-width) - 100cqw);
+}
+.island-face.gliding .island-pair {
+  flex: none;
+  margin-right: auto;
+}
+/* The middle may close to nothing, so its space at the start is part of what is covered. */
+.island-face.gliding .island-message,
+.island-face.gliding[data-kind="controls"] .island-meta {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: -3px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.island-face.gliding .island-message {
+  text-indent: 3px;
+}
+.island-face.gliding:is([data-kind="finding"], [data-kind="noAreas"]) .island-message {
+  text-indent: 9px;
+}
+.island-face.gliding[data-kind="controls"] .island-meta::before {
+  content: "";
+  flex: none;
+  width: 11px;
+}
+.island-face.gliding .island-meta > * {
+  flex: none;
+}

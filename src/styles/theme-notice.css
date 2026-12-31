@@ -1,0 +1,89 @@
+/* The one-time row about the new themes, in the place the usage notice takes. */
+meowcal-theme-notice {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.home-content:has(.usage-notice) meowcal-theme-notice {
+  display: none;
+}
+
+.home-screen:has(.theme-notice) {
+  padding-top: max(12px, calc(50vh - 218px));
+  padding-bottom: 12px;
+}
+
+.theme-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px 7px 7px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.theme-notice p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.theme-notice-art {
+  flex: none;
+  width: 52px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.theme-notice-art meowcal-art {
+  display: block;
+  aspect-ratio: 5 / 4;
+}
+
+.theme-notice-art .art-ink-fill {
+  stroke: var(--art-ink);
+  stroke-width: 3;
+}
+
+.theme-notice .secondary-button {
+  flex: none;
+}
+
+.theme-notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.theme-notice-close:hover {
+  color: var(--text-1);
+  background: var(--surface-hover);
+}
+
+@media (max-height: 470px) {
+  meowcal-theme-notice {
+    margin-top: 8px;
+  }
+
+  .home-screen:has(.theme-notice) {
+    padding-top: 24px;
+    padding-bottom: 8px;
+  }
+
+  .home-content:has(.theme-notice) :is(.home-title, .home-description-slot) {
+    min-height: 0;
+  }
+}
