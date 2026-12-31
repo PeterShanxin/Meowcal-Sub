@@ -1,0 +1,38 @@
+/* Match the Minimal family's angular, two-tone surfaces without changing the
+   shared dialog layout or the feedback workflow. */
+[data-family="minimal"] meowcal-feedback {
+  --confirm-fill: var(--primary-fill);
+  --confirm-fill-hover: var(--primary-fill-hover);
+  --confirm-ink: var(--primary-ink);
+  --confirm-line: transparent;
+}
+[data-family="minimal"]
+  meowcal-feedback
+  :is(.feedback-dialog, .feedback-confirm, .feedback-history-popover) {
+  border-radius: 4px;
+}
+[data-family="minimal"] meowcal-feedback .feedback-header h2 {
+  font-size: 21px;
+  font-weight: 650;
+}
+[data-family="minimal"]
+  meowcal-feedback
+  :is(.feedback-preview, .feedback-confirm > .feedback-header) {
+  background: var(--band);
+}
+[data-family="minimal"]
+  meowcal-feedback
+  :is(
+    .feedback-title,
+    .feedback-fields .select,
+    .feedback-editor,
+    .feedback-pane-switch,
+    .feedback-confirm-chips li,
+    .feedback-footer button,
+    .feedback-confirm footer button
+  ) {
+  border-radius: 3px;
+}
+[data-family="minimal"] meowcal-feedback .feedback-receipt {
+  border-inline-start: 3px solid var(--success);
+}

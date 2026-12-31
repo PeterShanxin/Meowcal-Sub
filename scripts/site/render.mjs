@@ -26,7 +26,11 @@ const HOLIDAY_SCRIPT = readFileSync(
 // The GitHub Pages copy carries the same pages and points search engines here.
 export const SITE_URL = "https://meowcal.shanxin.dev/";
 export const CONTENT = { en: { ...en, ...guidesEn }, "zh-CN": { ...zhCN, ...guidesZhCN } };
-export const IMAGE_WIDTHS = [800, 1600];
+const IMAGE_WIDTHS = [800, 1600];
+
+const DARK = "(prefers-color-scheme: dark)";
+// Where styles.css turns the film to run down the page.
+const PHONE = "(max-width: 44rem)";
 
 const SUB1_REPO = "https://github.com/PeterShanxin/Meowcal-Sub";
 const SUB2_REPO = "https://github.com/PeterShanxin/Meowcal-Sub-2";
@@ -50,7 +54,11 @@ const DEFAULT_LOCALE = "en";
 export const IMAGES = {
   coast: { width: 1672, height: 941, sources: { en: "docs/assets/store/coast.webp" } },
   "sub1-overlay": storeScreenshot("01-overlay"),
-  "sub1-selection": appPicture("selection", { width: 1110, height: 678 }),
+  "sub1-selection": {
+    ...appPicture("selection", { width: 1110, height: 678 }),
+    phone: "sub1-selection-phone",
+  },
+  "sub1-selection-phone": appPicture("selection-phone", { width: 512, height: 464, widths: [512] }),
   "sub1-style": appPicture("style", { width: 1360, height: 1120 }),
   "sub2-studio": {
     width: 2880,
@@ -108,6 +116,8 @@ function appPicture(name, size) {
 export function pagePath(product, locale) {
   return LOCALE_PATHS[locale] + PAGE_PATHS[product];
 }
+
+export const imageWidths = (id) => IMAGES[id].widths ?? IMAGE_WIDTHS;
 
 export function imageFile(id, locale, width, scheme = "light") {
   const variant = IMAGES[id].sources[locale] ? locale : DEFAULT_LOCALE;
@@ -211,21 +221,29 @@ function pageContext(pageId, locale, release) {
 }
 
 function image(context, id, alt, { sizes, eager = false }) {
-  const { width, height, dark } = IMAGES[id];
-  const largest = IMAGE_WIDTHS.at(-1);
-  const files = (scheme) =>
-    IMAGE_WIDTHS.map(
-      (candidate) =>
-        `${context.asset(imageFile(id, context.locale, candidate, scheme))} ${candidate}w`,
-    ).join(", ");
+  const { width, height, dark, phone } = IMAGES[id];
+  const largest = imageWidths(id).at(-1);
+  const files = (picture, scheme) =>
+    imageWidths(picture)
+      .map(
+        (candidate) =>
+          `${context.asset(imageFile(picture, context.locale, candidate, scheme))} ${candidate}w`,
+      )
+      .join(", ");
+  const source = (media, picture, scheme) =>
+    `<source media="${media}" srcset="${files(picture, scheme)}" sizes="${sizes}">`;
   const loading = eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"';
   const picture =
-    `<img src="${context.asset(imageFile(id, context.locale, largest))}" srcset="${files("light")}" ` +
+    `<img src="${context.asset(imageFile(id, context.locale, largest))}" srcset="${files(id, "light")}" ` +
     `sizes="${sizes}" width="${largest}" height="${Math.round((largest * height) / width)}" ` +
     `alt="${context.text(alt)}" ${loading}>`;
-  return dark
-    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${files("dark")}" sizes="${sizes}">${picture}</picture>`
-    : picture;
+  // The browser takes the first source that fits.
+  const sources = [
+    phone && source(`${PHONE} and ${DARK}`, phone, "dark"),
+    phone && source(PHONE, phone, "light"),
+    dark && source(DARK, id, "dark"),
+  ].filter(Boolean);
+  return sources.length ? `<picture>${sources.join("")}${picture}</picture>` : picture;
 }
 
 const art = (context, id, className) => artMarkup(id, context.asset, className);
@@ -521,7 +539,9 @@ function structuredData(page, context, release) {
     description: page.description,
     url: context.url,
     image: SITE_URL + product.socialImage.file,
-    screenshot: SITE_URL + imageFile(product.screenshot, context.locale, IMAGE_WIDTHS.at(-1)),
+    screenshot:
+      SITE_URL +
+      imageFile(product.screenshot, context.locale, imageWidths(product.screenshot).at(-1)),
     applicationCategory: "MultimediaApplication",
     operatingSystem: product.operatingSystem,
     softwareVersion: context.product === "sub1" ? release.version : SUB2_VERSION,

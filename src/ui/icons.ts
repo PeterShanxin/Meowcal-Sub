@@ -71,17 +71,32 @@ export function brandLogo(): TemplateResult {
     aria-hidden="true"
     focusable="false"
   >
-    <rect x="7.5" y="8" width="14.5" height="11" rx="2.5" fill="#b5a4e5" opacity=".8" />
+    <rect
+      x="7.5"
+      y="8"
+      width="14.5"
+      height="11"
+      rx="2.5"
+      fill="#b5a4e5"
+      opacity=".8"
+      style="fill: var(--brand-logo-back, #b5a4e5); opacity: var(--brand-logo-opacity, .8); rx: var(--brand-logo-radius, 2.5px)"
+    />
     <rect
       x="2"
       y="4.5"
       width="16"
       height="11.5"
       rx="2.5"
-      style="fill: var(--logo-card, #191b21)"
+      style="fill: var(--logo-card, #191b21); stroke: var(--brand-logo-ink, currentColor); rx: var(--brand-logo-radius, 2.5px)"
       stroke="currentColor"
       stroke-width="1.6"
     />
-    <path d="M5.5 8.5h9M5.5 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    <path
+      d="M5.5 8.5h9M5.5 12h6"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      style="stroke: var(--brand-logo-ink, currentColor); stroke-linecap: var(--brand-logo-linecap, round); d: var(--brand-logo-path, path('M5.5 8.5h9M5.5 12h6'))"
+    />
   </svg>`;
 }

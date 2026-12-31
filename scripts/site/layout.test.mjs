@@ -56,3 +56,30 @@ test("the Chinese product links do not overlap on a 320px phone", async (t) => {
   });
   assert.equal(overlap, 0);
 });
+
+test("the film of the steps stays whole on a phone and shows the picture made for it", async (t) => {
+  const page = await sitePage(t);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("https://site.test/sub1/en/");
+  const steps = await page.locator(".steps li:not(.blank)").evaluateAll((items) =>
+    items.map((item) => {
+      const box = (part) => part.getBoundingClientRect();
+      const [step, film, picture] = [
+        item,
+        item.querySelector(".strip.down"),
+        item.querySelector(".picture"),
+      ].map(box);
+      return {
+        gap: Math.round(Math.abs(step.height - film.height)),
+        inside: picture.top >= film.top - 1 && picture.bottom <= film.bottom + 1,
+      };
+    }),
+  );
+  assert.deepEqual(steps, Array(3).fill({ gap: 0, inside: true }));
+  const source = await page
+    .locator(".crop picture source")
+    .evaluateAll(
+      (sources) => sources.find((item) => globalThis.matchMedia(item.media).matches).srcset,
+    );
+  assert.match(source, /sub1-selection-phone\.en-dark-512\.webp/);
+});

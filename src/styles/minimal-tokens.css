@@ -118,3 +118,13 @@
   --island-ring: rgb(214 228 245 / 14%);
   --island-shadow: rgb(0 0 0 / 68%);
 }
+
+/* The title bar and About use the theme mark; the tray illustration keeps the installed mark. */
+[data-theme^="minimal-"] :is(.titlebar-identity, .about-tile) .logo {
+  --logo-card: var(--surface);
+  --brand-logo-back: var(--accent);
+  --brand-logo-ink: var(--text-1);
+  --brand-logo-opacity: 1;
+  --brand-logo-radius: 0.55px;
+  --brand-logo-linecap: square;
+}
