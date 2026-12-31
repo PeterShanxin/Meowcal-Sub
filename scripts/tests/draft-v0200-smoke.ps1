@@ -151,8 +151,11 @@ await app.setLanguage('source','ja-JP');await app.setLanguage('target','en-US');
     $core=@(Get-ChildItem -LiteralPath $install -Recurse -File -Filter meowcal-core.exe)
     if($core.Count -ne 1){throw 'Missing unique installed Core executable.'}
     $handshake=& $core[0].FullName --version-json|ConvertFrom-Json
-    if($LASTEXITCODE -ne 0 -or $handshake.coreVersion -ne '0.4.0' -or $handshake.apiVersion -ne 1 -or $handshake.architecture -ne $architecture){throw 'Installed Core handshake mismatch.'}
-    $result.core=$handshake.coreVersion
+    if($LASTEXITCODE -ne 0 -or $handshake.version -ne '0.4.0' -or $handshake.api -ne 1 -or ($store -and -not $handshake.packagedRuntime)){throw 'Installed Core handshake mismatch.'}
+    $meta=Get-Content -LiteralPath (Join-Path $core[0].DirectoryName 'meowcal-core.json') -Raw|ConvertFrom-Json
+    if($meta.coreVersion -ne '0.4.0' -or $meta.apiVersion -ne 1 -or $meta.architecture -ne $architecture){throw 'Installed Core metadata mismatch.'}
+    Assert-Hash $core[0].FullName $meta.executableSha256
+    $result.core=$handshake.version;$result.packagedRuntime=[bool]$handshake.packagedRuntime
     Stop-OwnedApp
     $result.stage='candidate-restart'
     Start-AndInspect '0.20.0'
