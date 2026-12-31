@@ -133,3 +133,54 @@ jobs:
           path: ${{ runner.temp }}/draft-v0200-result.json
           if-no-files-found: error
           retention-days: 14
+  verify-signatures:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0200-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: 53006610024
+          github-token: ${{ github.token }}
+          name: meowcal-sub-${{ matrix.architecture }}-packages
+          path: ${{ runner.temp }}/draft-signature
+      - name: Install public signature verifier
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends minisign
+      - name: Verify exact draft updater signature with shipped public key
+        env:
+          ARCH: ${{ matrix.architecture }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "draft-signature"
+          arch = os.environ["ARCH"]
+          expected = {
+              "x64": ("98dde965fb393a4aa7203d4de1b9ceae3e65754c60f6fd8266eb163c3ce6b494", "ba5f0eda992cefa2079a6761f6f47a62739fd37786a3380e1fe4c510f97ceaf2"),
+              "arm64": ("cfc7f8a860ec63cb7f809c9909fb595ff805de360cb4685a9e4d9fae9efd6c75", "135937443299ea801169fabf33d4418d0e67e1b0a40a610d2c368bd82443a71c")
+          }[arch]
+          files = [p for p in root.rglob("*.exe") if p.name in (f"Meowcal Sub_0.20.0_{arch}-setup.exe", f"Meowcal.Sub_0.20.0_{arch}-setup.exe")]
+          assert len(files) == 1, "expected one exact draft setup"
+          installer = files[0]
+          with installer.open("rb") as f:
+              assert hashlib.file_digest(f, "sha256").hexdigest() == expected[0], "installer release hash mismatch"
+          sig_text = pathlib.Path(str(installer) + ".sig").read_text().strip()
+          assert hashlib.sha256(sig_text.encode()).hexdigest() == expected[1], "signature differs from authenticated draft latest.json"
+          key = json.loads(pathlib.Path("src-tauri/tauri.conf.json").read_text())["plugins"]["updater"]["pubkey"]
+          pub = root / "verify.pub"
+          sig = root / "verify.minisig"
+          pub.write_bytes(base64.b64decode(key, validate=True))
+          sig.write_bytes(base64.b64decode(sig_text, validate=True))
+          subprocess.run(["minisign", "-V", "-m", str(installer), "-p", str(pub), "-x", str(sig)], check=True)
+          print("Exact installer, draft manifest signature and shipped public key verified for", arch)
+          PY
