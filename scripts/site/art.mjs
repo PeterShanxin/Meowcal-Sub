@@ -207,9 +207,10 @@ const filmAcross = {
   },
 };
 
-/** One frame of a film that runs down a phone. */
+/** One frame of a film that runs down a phone, as long as the words beside it. */
 const filmDown = {
   box: [0, 0, 300, 250],
+  stretch: true,
   draw(sketch) {
     const [w, h] = [300, 250];
     for (const x of [3, w - 3]) {
