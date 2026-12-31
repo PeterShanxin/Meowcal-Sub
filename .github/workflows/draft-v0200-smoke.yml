@@ -1,0 +1,135 @@
+name: v0.20.0 draft smoke (temporary evidence only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/draft-v0200-smoke.yml'
+      - 'scripts/tests/draft-v0200-smoke.ps1'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: draft-v0200-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-x64:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0200-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: windows-2025
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [direct, store]
+    env:
+      DRAFT_ARCH: x64
+      DRAFT_CHANNEL: ${{ matrix.channel }}
+      MEOWCAL_USAGE_DISABLED: '1'
+    steps:
+      - name: Verify official draft run provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api repos/PeterShanxin/Meowcal-Sub/actions/runs/53006610024 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.id -ne 53006610024 -or $r.head_sha -ne '0dd2cab98fb75b131be4fec6515475b5a8d1ebb3' -or
+              $r.repository.full_name -ne 'PeterShanxin/Meowcal-Sub' -or $r.head_repository.id -ne $r.repository.id -or
+              $r.path -ne '.github/workflows/release.yml' -or $r.event -ne 'workflow_dispatch' -or $r.head_branch -ne 'main' -or
+              $r.actor.login -ne 'PeterShanxin' -or $r.conclusion -ne 'success' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'Draft run provenance mismatch.'
+          }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download exact direct package artifact
+        if: matrix.channel == 'direct'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53006610024
+          github-token: ${{ github.token }}
+          name: meowcal-sub-x64-packages
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Download exact Store package artifact
+        if: matrix.channel == 'store'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53006610024
+          github-token: ${{ github.token }}
+          name: meowcal-sub-store-x64
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Install previous version, upgrade exact draft and restart
+        shell: powershell
+        run: ./scripts/tests/draft-v0200-smoke.ps1 -CandidateDirectory "$env:RUNNER_TEMP/draft-qa-candidate"
+      - name: Preserve non-sensitive result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: draft-v0200-x64-${{ matrix.channel }}-result
+          path: ${{ runner.temp }}/draft-v0200-result.json
+          if-no-files-found: error
+          retention-days: 14
+  smoke-arm64:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0200-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [direct, store]
+    env:
+      DRAFT_ARCH: arm64
+      DRAFT_CHANNEL: ${{ matrix.channel }}
+      MEOWCAL_USAGE_DISABLED: '1'
+    steps:
+      - name: Verify official draft run provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api repos/PeterShanxin/Meowcal-Sub/actions/runs/53006610024 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.id -ne 53006610024 -or $r.head_sha -ne '0dd2cab98fb75b131be4fec6515475b5a8d1ebb3' -or
+              $r.repository.full_name -ne 'PeterShanxin/Meowcal-Sub' -or $r.head_repository.id -ne $r.repository.id -or
+              $r.path -ne '.github/workflows/release.yml' -or $r.event -ne 'workflow_dispatch' -or $r.head_branch -ne 'main' -or
+              $r.actor.login -ne 'PeterShanxin' -or $r.conclusion -ne 'success' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'Draft run provenance mismatch.'
+          }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download exact direct package artifact
+        if: matrix.channel == 'direct'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53006610024
+          github-token: ${{ github.token }}
+          name: meowcal-sub-arm64-packages
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Download exact Store package artifact
+        if: matrix.channel == 'store'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53006610024
+          github-token: ${{ github.token }}
+          name: meowcal-sub-store-arm64
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Install previous version, upgrade exact draft and restart
+        shell: powershell
+        run: ./scripts/tests/draft-v0200-smoke.ps1 -CandidateDirectory "$env:RUNNER_TEMP/draft-qa-candidate"
+      - name: Preserve non-sensitive result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: draft-v0200-arm64-${{ matrix.channel }}-result
+          path: ${{ runner.temp }}/draft-v0200-result.json
+          if-no-files-found: error
+          retention-days: 14
