@@ -8,6 +8,7 @@ import {
   isSessionLocked,
   recoveringEngine,
 } from "../../src/ui/home-state";
+import { defaultAppearance } from "../../src/ui/theme";
 
 vi.stubGlobal("window", {
   OcrLanguageTags: {
@@ -113,7 +114,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
       autoAreaLimit: 2,
       suggestNewPlace: true,
       minimizeToTray: true,
-      appearance: { theme: "midnight", reduceMotion: false },
+      appearance: defaultAppearance,
     },
     region: { x: 0, y: 0, width: 1000, height: 120 },
     engine: { phase: "ready", serviceRunning: true },

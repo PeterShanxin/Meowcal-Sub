@@ -124,6 +124,11 @@ describe("overlay toolbar placement", () => {
       { x: -100, y: -30, width: 350, height: 100 },
       { left: 264, top: 8 },
     ],
+    // Wider than its area and held at the screen's edge, it clears the remove button.
+    [
+      { x: 4, y: 200, width: 80, height: 60 },
+      { left: 8, top: 120 },
+    ],
   ])(
     "keeps controls accessible and clear of small-frame handles for %j",
     (region, expected, screen) => {

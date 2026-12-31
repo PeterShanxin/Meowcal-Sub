@@ -413,8 +413,8 @@
         "zh": "正在寻找字幕"
       },
       "note": {
-        "en": "The app looks over the whole screen for text in the script of the original language. The island waits at the top.",
-        "zh": "妙影在整块屏幕上找原字幕语言那种文字。翻译岛待在屏幕上方。"
+        "en": "The app looks over the whole screen for text in the script of the original language. The island waits at the top; its language pair remains available.",
+        "zh": "妙影在整块屏幕上找原字幕语言那种文字。翻译岛待在屏幕上方，仍可切换语言对。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/capture_scan.rs"]
@@ -441,8 +441,8 @@
         "zh": "30 秒还没找到"
       },
       "note": {
-        "en": "The spinner stops and the text stays the same. The app goes on looking, less often.",
-        "zh": "转圈停了，文字没变。妙影还在找，只是没那么勤了。"
+        "en": "The animation stops and the text stays the same. The app goes on looking, less often. Changing the languages restarts the search.",
+        "zh": "动画停了，文字没变。妙影还在找，只是没那么勤了。切换语言会重新开始寻找。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/capture_scan.rs"]
@@ -497,8 +497,8 @@
         "zh": "边看边换语言"
       },
       "note": {
-        "en": "The same two lists and swap button as on Home.",
-        "zh": "和首页一样，有两个语言列表和互换按钮。"
+        "en": "The original language and target open their searchable lists directly on the island; the swap button stays between them.",
+        "zh": "点击岛上的原语言或目标语言直接展开对应列表，互换按钮保留在中间。"
       },
       "shot": "app",
       "code": ["src/scripts/island-language-picker.ts"]
@@ -931,8 +931,8 @@
         "zh": "一个区域都没有了"
       },
       "note": {
-        "en": "The session goes on without an area, and the island moves to the top of the screen. With automatic finding on, the app starts to look again instead.",
-        "zh": "翻译没有停，翻译岛移到屏幕上方。要是开着自动找字幕，这时会重新开始找。"
+        "en": "The session goes on without an area, and the island moves to the top of the screen. Its language pair remains available. With automatic finding on, the app starts to look again instead.",
+        "zh": "翻译没有停，翻译岛移到屏幕上方，仍可切换语言对。要是开着自动找字幕，这时会重新开始找。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src/scripts/capture-frames.ts"]
@@ -1572,12 +1572,39 @@
       }
     },
     {
+      "from": "finding",
+      "to": "island-languages",
+      "kind": "link",
+      "when": {
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
+      }
+    },
+    {
+      "from": "finding-slow",
+      "to": "island-languages",
+      "kind": "link",
+      "when": {
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
+      }
+    },
+    {
+      "from": "no-areas",
+      "to": "island-languages",
+      "kind": "link",
+      "when": {
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
+      }
+    },
+    {
       "from": "reading",
       "to": "island-languages",
       "kind": "option",
       "when": {
-        "en": "Clicks the language pair",
-        "zh": "点语言对"
+        "en": "Clicks either language",
+        "zh": "点其中一种语言"
       }
     },
     {

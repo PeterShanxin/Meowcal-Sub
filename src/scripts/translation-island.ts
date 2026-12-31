@@ -68,7 +68,12 @@ export class TranslationIsland {
   changeError: unknown = null;
 
   openPicker(now: number) {
-    if (!["controls", "slow", "waiting"].includes(this.view(now).kind)) return;
+    if (
+      !["started", "controls", "slow", "waiting", "finding", "noAreas"].includes(
+        this.view(now).kind,
+      )
+    )
+      return;
     this.panel = "picker";
     this.changeError = "";
   }
@@ -157,7 +162,7 @@ export class TranslationIsland {
     return this.session?.targetLanguage;
   }
 
-  replace(session: Session) {
+  replace(session: Session, now = performance.now()) {
     if (!this.session || session.sessionId <= this.latestSession || this.interrupted) return false;
     this.latestSession = session.sessionId;
     this.session = session;
@@ -171,6 +176,7 @@ export class TranslationIsland {
     this.hasLine = this.hasLine && !this.waiting;
     this.waiting = this.captureFailed = false;
     this.recovery.reset();
+    if (this.areaCount === 0 && this.autoFind) this.emptySince = now;
     this.changed = true;
     return true;
   }
@@ -342,20 +348,15 @@ export class TranslationIsland {
     if (this.recovery.kind === "engineStopped") return { kind: "engineStopped" } as const;
     if (this.recovery.kind && (!this.panel || faded)) return { kind: "recovering" } as const;
     if (this.panel === "style" && !faded) return { kind: "style" } as const;
-    const remaining = this.startedAt + PAIR_MS - now;
-    if (remaining > 0)
-      return {
-        kind: "started",
-        source: this.session.sourceLanguage,
-        target: this.session.targetLanguage,
-        nextTick: remaining,
-      } as const;
     if (this.panel === "picker" && !faded)
       return {
         kind: "picker",
         ocrEngine: this.session.ocrEngine,
         recognition: this.session.recognition,
       } as const;
+    const pair = { source: this.session.sourceLanguage, target: this.session.targetLanguage };
+    const remaining = this.startedAt + PAIR_MS - now;
+    if (remaining > 0) return { kind: "started", ...pair, nextTick: remaining } as const;
     if (this.suggestion && this.suggestion.until > now)
       return {
         kind: "suggestion",
@@ -368,19 +369,15 @@ export class TranslationIsland {
       } as const;
     // With no area there is nothing to wait at, so say what is going on.
     if (this.areaCount === 0) {
-      if (!this.autoFind) return { kind: "noAreas" } as const;
-      const left = (this.emptySince ?? this.startedAt) + EAGER_MS - now;
-      return { kind: "finding", eager: left > 0, nextTick: left > 0 ? left : undefined } as const;
+      if (!this.autoFind) return { kind: "noAreas", ...pair } as const;
+      const nextTick =
+        Math.max(0, (this.emptySince ?? this.startedAt) + EAGER_MS - now) || undefined;
+      return { kind: "finding", ...pair, eager: nextTick !== undefined, nextTick } as const;
     }
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
     // Lines that keep timing out before the first one lands are slow too.
     const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;
-    if (this.waiting || (!this.hasLine && !slow))
-      return {
-        kind: "waiting",
-        source: this.session.sourceLanguage,
-        target: this.session.targetLanguage,
-      } as const;
+    if (this.waiting || (!this.hasLine && !slow)) return { kind: "waiting", ...pair } as const;
     // A slow computer stays visible when the frame fades, as a notice only.
     if (faded && !slow) return { kind: "hidden" } as const;
     const sorted = [...this.totals].sort((a, b) => a - b);
@@ -389,8 +386,7 @@ export class TranslationIsland {
       ? (sorted[Math.ceil(mid) - 1] + sorted[Math.floor(mid)]) / 2
       : undefined;
     const controls = {
-      source: this.session.sourceLanguage,
-      target: this.session.targetLanguage,
+      ...pair,
       latency: median,
       acceleration: this.acceleration,
     };

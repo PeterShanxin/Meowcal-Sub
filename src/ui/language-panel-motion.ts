@@ -11,9 +11,14 @@ export function placePanel(panel: HTMLElement, button: HTMLElement): void {
   // Keep the window's own controls usable: never cover the title bar or the main navigation.
   const ceiling = Math.max(inset, edge(".titlebar", "bottom") + gap);
   const floor = Math.max(ceiling, Math.min(innerHeight - inset, edge(".app-nav", "top") - gap));
+  // On the island the list hangs from the island's edge, on the side with more room.
+  const island = button.closest("#translation-island")?.getBoundingClientRect();
+  const below = island ? floor - island.bottom : 0;
+  const above = island ? island.top - ceiling : 0;
+  const extendsDown = below >= above;
   const width = Math.min(innerWidth - 2 * inset, Math.max(anchor.width, 264));
   const left = Math.max(inset, Math.min(anchor.left, innerWidth - inset - width));
-  const limit = Math.min(420, floor - ceiling);
+  const limit = Math.min(420, island ? Math.max(below, above) : floor - ceiling);
   Object.assign(panel.style, {
     width: `${width}px`,
     left: `${left}px`,
@@ -29,7 +34,13 @@ export function placePanel(panel: HTMLElement, button: HTMLElement): void {
   panel.dataset.openedHeight = String(height);
   panel.style.height = `${height}px`;
   const centre = anchor.top + anchor.height / 2;
-  panel.style.top = `${Math.max(ceiling, Math.min(centre - height / 2, floor - height))}px`;
+  panel.style.top = `${
+    island
+      ? extendsDown
+        ? island.bottom - 2
+        : island.top - height + 2
+      : Math.max(ceiling, Math.min(centre - height / 2, floor - height))
+  }px`;
 }
 
 function edge(selector: string, side: "top" | "bottom"): number {
@@ -54,7 +65,12 @@ export function morphPanel(panel: HTMLElement, button: HTMLElement, closing: boo
   const y = clamp(from.top + from.height / 2 - to.top, to.height);
   panel.style.transformOrigin = `${x}px ${y}px`;
   const rest = { transform: "none", opacity: 1 };
-  const away = { transform: `scale(${closing ? 0.97 : 0.95})`, opacity: 0 };
+  const away = {
+    transform: button.closest("#translation-island")
+      ? "scaleY(.08)"
+      : `scale(${closing ? 0.97 : 0.95})`,
+    opacity: 0,
+  };
   panel.style.willChange = "transform, opacity";
   const motion = panel.animate(closing ? [rest, away] : [away, rest], closing ? close : open);
   const settle = () => (panel.style.willChange = "");

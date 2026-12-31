@@ -5,6 +5,7 @@ import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { languageLabel, sameLanguage } from "./languages";
 import { morphPanel, placePanel } from "./language-panel-motion";
+import { prefersReducedMotion } from "../scripts/island-motion";
 import {
   recentLanguages,
   rememberLanguage,
@@ -36,6 +37,8 @@ export class LanguagePicker extends LitElement {
   private readonly listId = `language-list-${++nextId}`;
   private recent: string[] = [];
   private motion?: Animation;
+  private widthMotion?: Animation;
+  private previousWidth?: number;
   private listeners?: AbortController;
 
   constructor() {
@@ -49,6 +52,7 @@ export class LanguagePicker extends LitElement {
 
   disconnectedCallback() {
     this.dismiss();
+    this.widthMotion?.cancel();
     super.disconnectedCallback();
   }
 
@@ -110,6 +114,10 @@ export class LanguagePicker extends LitElement {
   }
 
   private readonly place = () => placePanel(this.panel, this.button);
+
+  reposition() {
+    if (this.expanded && this.panel?.matches(":popover-open")) this.place();
+  }
 
   // Also called when the enclosing island folds or the session locks.
   dismiss() {
@@ -189,6 +197,17 @@ export class LanguagePicker extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues) {
+    if (
+      changed.has("value") &&
+      changed.get("value") &&
+      this.closest("#island-pair, .session-panel") &&
+      this.offsetWidth &&
+      !prefersReducedMotion()
+    ) {
+      this.previousWidth = this.getBoundingClientRect().width;
+      this.widthMotion?.cancel();
+      this.removeAttribute("data-language-width-morph");
+    }
     if (this.disabled && this.expanded) this.dismiss();
     if (
       this.expanded &&
@@ -196,6 +215,23 @@ export class LanguagePicker extends LitElement {
       !this.navigation.some(({ value }) => value === this.active)
     )
       this.active = this.navigation[0]?.value ?? "";
+  }
+
+  protected updated() {
+    const before = this.previousWidth;
+    this.previousWidth = undefined;
+    const after = this.getBoundingClientRect().width;
+    if (!before || !after || Math.abs(after - before) < 1) return;
+    this.setAttribute("data-language-width-morph", "");
+    const animation = this.animate([{ width: `${before}px` }, { width: `${after}px` }], {
+      duration: 210,
+      easing: "cubic-bezier(.2,.7,.25,1)",
+    });
+    this.widthMotion = animation;
+    const settle = () => {
+      if (this.widthMotion === animation) this.removeAttribute("data-language-width-morph");
+    };
+    animation.onfinish = animation.oncancel = settle;
   }
 
   protected render() {
@@ -206,6 +242,7 @@ export class LanguagePicker extends LitElement {
       <button
         type="button"
         class=${`language-trigger language-${this.side}${this.value ? "" : " language-unset"}`}
+        data-island-tooltip=${this.closest("#island-pair") ? search : nothing}
         aria-haspopup="listbox"
         aria-expanded=${String(this.expanded)}
         aria-controls=${this.listId}

@@ -11,10 +11,11 @@ const defaults = {
 };
 
 /** Opens the Subtitle style page; returns a reader for the settings it saved. */
-async function openStyle(page, overlay = {}, targetLanguage = "en-US") {
+async function openStyle(page, overlay = {}, targetLanguage = "en-US", family = "sketch") {
   let stored = {
     uiLanguage: "en",
     findSubtitles: false,
+    appearance: { family, origin: "chosen" },
     sourceLanguage: "ko-KR",
     targetLanguage,
     overlay: { fontFamily: "Segoe UI", ...defaults, ...overlay },
@@ -131,32 +132,42 @@ test("reset restores this page and leaves other overlay settings alone", async (
   await expect(page.getByRole("radio", { name: "White" })).toBeChecked();
 });
 
-test("the keyboard reaches and changes every setting in order", async ({ page }) => {
-  const saved = await openStyle(page);
-  await page.getByRole("heading", { name: "Subtitle style" }).focus();
-  const tabTo = async (target) => {
+const placeMenu = (page) => page.locator("meowcal-choice-menu button").first();
+const placePictures = (page) => page.getByRole("radio", { name: "Below the subtitle area" });
+for (const [family, place] of [
+  ["classic", placeMenu],
+  ["sketch", placePictures],
+]) {
+  test(`the keyboard reaches and changes every setting in order in ${family}`, async ({ page }) => {
+    const saved = await openStyle(page, {}, "en-US", family);
+    await page.getByRole("heading", { name: "Subtitle style" }).focus();
+    const tabTo = async (target) => {
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+    };
+    await tabTo(page.getByRole("slider", { name: "Text size" }));
+    await page.keyboard.press("ArrowRight");
+    await tabTo(page.getByRole("radio", { name: "White" }));
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Yellow" })).toBeFocused();
+    await tabTo(page.getByRole("button", { name: "Dark", exact: true }));
+    await tabTo(page.getByRole("button", { name: "Light", exact: true }));
+    await page.keyboard.press("Enter");
+    await tabTo(page.getByRole("slider", { name: "Background opacity" }));
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(saved).toMatchObject({
+      fontSize: 29,
+      textColor: "#FFE27A",
+      lightBackground: true,
+      plateOpacity: 77,
+    });
     await page.keyboard.press("Tab");
-    await expect(target).toBeFocused();
-  };
-  await tabTo(page.getByRole("slider", { name: "Text size" }));
-  await page.keyboard.press("ArrowRight");
-  await tabTo(page.getByRole("radio", { name: "White" }));
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Yellow" })).toBeFocused();
-  await tabTo(page.getByRole("button", { name: "Dark", exact: true }));
-  await tabTo(page.getByRole("button", { name: "Light", exact: true }));
-  await page.keyboard.press("Enter");
-  await tabTo(page.getByRole("slider", { name: "Background opacity" }));
-  await page.keyboard.press("ArrowLeft");
-  await expect
-    .poll(saved)
-    .toMatchObject({ fontSize: 29, textColor: "#FFE27A", lightBackground: true, plateOpacity: 77 });
-  await page.keyboard.press("Tab");
-  await expect(page.locator("meowcal-choice-menu button").first()).toBeFocused();
-  await tabTo(page.getByRole("button", { name: "Reset to defaults" }));
-  await page.keyboard.press("Enter");
-  await expect.poll(saved).toMatchObject(defaults);
-});
+    await expect(place(page)).toBeFocused();
+    await tabTo(page.getByRole("button", { name: "Reset to defaults" }));
+    await page.keyboard.press("Enter");
+    await expect.poll(saved).toMatchObject(defaults);
+  });
+}
 
 for (const [target, text] of [
   ["zh-CN", "先不提时钟塔"],
@@ -224,8 +235,7 @@ test("a language swap clears the old subtitle from the live region", async ({ pa
   await page.evaluate(() => window.overlayTest.line(1, 800, "cpu", 1, "等一下。"));
   const live = page.locator("#subtitle-announcer");
   await expect(live).toHaveText("等一下。");
-  await page.locator("#island-pair").click();
-  await page.locator("#island-picker .language-swap").click();
+  await page.locator("#island-pair .language-swap").click();
   await expect(page.locator(".subtitle-text")).toBeHidden();
   await expect(live).toHaveText("");
 });
@@ -244,8 +254,7 @@ test("only a successful swap or interruption clears both announcements", async (
       throw new Error("OCR_UNAVAILABLE");
     };
   });
-  await page.locator("#island-pair").click();
-  const swap = page.locator("#island-picker .language-swap");
+  const swap = page.locator("#island-pair .language-swap");
   await swap.click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(live).toHaveText(["First", "Second"]);

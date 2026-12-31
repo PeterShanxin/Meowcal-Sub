@@ -34,9 +34,9 @@ test("a new session uses the catalog script and canonical tag on the plate", asy
   await expect(text).toHaveAttribute("lang", "zh-Hant");
   await expect(text).toHaveAttribute("dir", "ltr");
   // The island describes the language pair in the interface language.
-  await expect(page.locator(".island-face:not([inert]) .island-target")).toHaveText(
-    "Traditional Chinese",
-  );
+  await expect(
+    page.locator(".island-face:not([inert]) #island-pair .language-target .language-name"),
+  ).toHaveText("Traditional Chinese");
 });
 
 test("a custom font keeps the target script fallback after it", async ({ page }) => {

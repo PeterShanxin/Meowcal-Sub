@@ -32,6 +32,12 @@ export class LanguagePairPicker extends LitElement {
     return this;
   }
 
+  reposition() {
+    this.querySelectorAll<LanguagePicker>("meowcal-language-picker").forEach((picker) =>
+      picker.reposition(),
+    );
+  }
+
   dismiss() {
     this.querySelectorAll<LanguagePicker>("meowcal-language-picker").forEach((picker) =>
       picker.dismiss(),
@@ -74,7 +80,8 @@ export class LanguagePairPicker extends LitElement {
         type="button"
         class="language-swap"
         aria-label=${swap}
-        title=${hintId ? nothing : canSwap ? swap : reason}
+        title=${this.island || hintId ? nothing : canSwap ? swap : reason}
+        data-island-tooltip=${this.island ? (canSwap ? swap : reason) : nothing}
         aria-describedby=${this.describedBy || hintId || nothing}
         aria-description=${canSwap || hintId || this.describedBy ? nothing : reason}
         ?disabled=${this.disabled}

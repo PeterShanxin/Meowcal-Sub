@@ -38,6 +38,7 @@ export type IconName =
   | "lock"
   | "paperclip"
   | "play"
+  | "history"
   | "redo"
   | "ring"
   | "shield"
