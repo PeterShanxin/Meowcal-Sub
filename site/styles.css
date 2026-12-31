@@ -1400,18 +1400,25 @@ figcaption {
     display: none;
   }
 
-  .strip.down {
-    display: block;
-  }
-
   .steps li {
     display: grid;
-    grid-template-columns: 11.25rem minmax(0, 1fr);
     align-items: center;
+    min-height: 9.375rem;
+    padding-left: 11.25rem;
+  }
+
+  /* The film stays whole beside words that need more room than one frame. */
+  .strip.down {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 11.25rem;
+    height: 100%;
   }
 
   .picture {
-    inset: 0 auto auto 0;
+    inset: 50% auto auto 0;
+    translate: 0 -50%;
     width: 11.25rem;
     aspect-ratio: 300 / 250;
     padding: 5% 7.5%;
@@ -1422,7 +1429,7 @@ figcaption {
   }
 
   .step {
-    padding: 0 0 0 1.125rem;
+    padding: 0.625rem 0 0.625rem 1.125rem;
   }
 
   .step h3 {

@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
-import { IMAGES, IMAGE_WIDTHS, imageFile, readSub1Release, renderSite } from "./render.mjs";
+import { IMAGES, imageFile, imageWidths, readSub1Release, renderSite } from "./render.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { values } = parseArgs({ options: { out: { type: "string", default: ".local/site" } } });
@@ -67,7 +67,7 @@ for (const [from, to] of STATIC_FILES) {
 for (const [id, { sources, dark = {} }] of Object.entries(IMAGES)) {
   for (const [scheme, files] of Object.entries({ light: sources, dark })) {
     for (const [locale, file] of Object.entries(files)) {
-      for (const width of IMAGE_WIDTHS) {
+      for (const width of imageWidths(id)) {
         await sharp(source(file))
           .resize({ width })
           .webp({ quality: 82 })
