@@ -151,12 +151,40 @@ await window.__TAURI__.core.invoke('save_settings',{settings});})()
     $result.version='0.20.0';$result.settingsRetained=$true
     $core=@(Get-ChildItem -LiteralPath $install -Recurse -File -Filter meowcal-core.exe)
     if($core.Count -ne 1){throw 'Missing unique installed Core executable.'}
-    $handshake=& $core[0].FullName --version-json|ConvertFrom-Json
-    if($LASTEXITCODE -ne 0 -or $handshake.version -ne '0.4.0' -or $handshake.api -ne 1 -or ($store -and -not $handshake.packagedRuntime)){throw 'Installed Core handshake mismatch.'}
+    $result.stage='candidate-core-metadata'
     $meta=Get-Content -LiteralPath (Join-Path $core[0].DirectoryName 'meowcal-core.json') -Raw|ConvertFrom-Json
     if($meta.coreVersion -ne '0.4.0' -or $meta.apiVersion -ne 1 -or $meta.architecture -ne $architecture){throw 'Installed Core metadata mismatch.'}
     Assert-Hash $core[0].FullName $meta.executableSha256
-    $result.core=$handshake.version;$result.packagedRuntime=[bool]$handshake.packagedRuntime
+    $result.core=$meta.coreVersion
+    if($store){
+        # Launching a Store executable directly outside its package activation does
+        # not supply the package framework context. Exercise the real running App's
+        # Core status request instead (the consumer enforces its pinned handshake).
+        $result.stage='candidate-store-owned-core'
+        Wait-Check "(async()=>{const s=await window.__TAURI__.core.invoke('get_engine_status');return s.phase==='notInstalled' && s.serviceRunning===false})()"
+        $owned=@(Get-Process meowcal-core -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq $core[0].FullName})
+        if($owned.Count -ne 1){throw 'Expected actual Core running from the installed Store package.'}
+        $result.realPackageCoreStatus='notInstalled';$result.realPackageCorePathMatch=$true
+        $result.stage='candidate-store-runtime-file-pins'
+        $runtimeId=if($architecture -eq 'arm64'){'llama-b10155-opencl-adreno-arm64'}else{'llama-b10155-vulkan-x64'}
+        $pins=Get-Content -LiteralPath "$PSScriptRoot/../../core/config/packaged-runtimes.v1.json" -Raw | ConvertFrom-Json
+        $runtime=Join-Path $core[0].DirectoryName "runtime/$runtimeId"
+        $members=@($pins.$runtimeId)
+        if(-not $members.Count -or -not (Test-Path -LiteralPath $runtime -PathType Container)){throw 'Packaged runtime missing.'}
+        $actual=@(Get-ChildItem -LiteralPath $runtime -File -Recurse)
+        if($actual.Count -ne $members.Count){throw 'Packaged runtime member count mismatch.'}
+        foreach($member in $members){
+            $file=Get-Item -LiteralPath (Join-Path $runtime $member.name)
+            if($file.Length -ne $member.sizeBytes){throw 'Packaged runtime size mismatch.'}
+            Assert-Hash $file.FullName $member.sha256
+        }
+        $result.packagedRuntime=$runtimeId;$result.runtimePinnedFiles=$members.Count
+    }else{
+        $result.stage='candidate-direct-core-handshake'
+        $handshake=& $core[0].FullName --version-json|ConvertFrom-Json
+        if($LASTEXITCODE -ne 0 -or $handshake.version -ne '0.4.0' -or $handshake.api -ne 1){throw 'Installed direct Core handshake mismatch.'}
+        $result.packagedRuntime=[bool]$handshake.packagedRuntime
+    }
     Stop-OwnedApp
     $result.stage='candidate-restart'
     Start-AndInspect '0.20.0'
