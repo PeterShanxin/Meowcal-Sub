@@ -79,6 +79,12 @@ const ROW_KEYS = [...DIMENSIONS, "latency"].sort();
 const NEW_KEYS = [...ROW_KEYS, "errorCounts"].sort();
 const TOP_KEYS = ["schema", "sessions", "summary"].sort();
 const DEVICE_KEYS = [...TOP_KEYS, "installation"].sort();
+// A new current schema must not remove support for earlier wire formats.
+const TOP_KEYS_BY_SCHEMA = new Map([
+  [1, TOP_KEYS],
+  [2, TOP_KEYS],
+  [3, DEVICE_KEYS],
+]);
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
 const exactKeys = (value, keys) => {
@@ -138,10 +144,10 @@ export function parseUsage(text) {
   } catch {
     return null;
   }
+  const topKeys = plain(body) ? TOP_KEYS_BY_SCHEMA.get(body.schema) : undefined;
   if (
-    !plain(body) ||
-    !exactKeys(body, body.schema === 3 ? DEVICE_KEYS : TOP_KEYS) ||
-    ![1, 2, SCHEMA_VERSION].includes(body.schema) ||
+    !topKeys ||
+    !exactKeys(body, topKeys) ||
     typeof body.summary !== "string" ||
     !UUID.test(body.summary) ||
     !Array.isArray(body.sessions) ||
