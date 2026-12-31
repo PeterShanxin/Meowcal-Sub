@@ -37,7 +37,6 @@ for (
 
 const STATIC_FILES = [
   ["site/styles.css", "styles.css"],
-  ["site/assets/cinema-light.webp", "assets/cinema-light.webp"],
   ["site/assets/holiday", "assets/holiday"],
   // Proves ownership of the site to Google Search Console. Removing it ends the verification.
   ["site/google4bfbcf53cdd665f4.html", "google4bfbcf53cdd665f4.html"],

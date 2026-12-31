@@ -29,43 +29,50 @@ lists all eight pages.
 - [`scripts/site/render.mjs`](../scripts/site/render.mjs) owns the markup, the
   URLs, and the structured data.
 - [`styles.css`](styles.css) owns the presentation.
-- CSS motion adds a single settling light effect to the hero, scroll-linked
-  text and image entrances, and a brief highlight on buttons. Reduced-motion
-  preferences disable these effects and smooth scrolling. Browsers without
-  view-timeline support show the content normally; no script is required.
+- [`scripts/site/art.mjs`](../scripts/site/art.mjs) owns the drawings. They come
+  from the app's own illustrations in
+  [`scripts/illustrations/`](../scripts/illustrations/), with a few made for the
+  site: the peeking cat, the film, the frames, the ground, and the light of the
+  projector. The build writes each one to `assets/art/` as one SVG file. Its
+  colours are the `--art-*` properties at the top of the stylesheet, so one file
+  serves light and dark pages. The moving parts of a drawing (a tail, a reel, a
+  pair of eyes) are layers of their own that the stylesheet animates.
+- The site follows the visitor's light or dark setting. Change a colour in both
+  sets of properties.
+- A page shows one idea at a time: a picture, a heading, and a sentence or two.
+  Everything longer waits in a `fold`, a `<details>` element with `points`,
+  `paragraphs`, a `note`, or `columns`. A column item can fold its own fine print:
+  give it `{ summary, details: [...] }` instead of a string. The section types are
+  `film` (steps as the frames of a film, which runs down the page on phones),
+  `feature`, `download`, `needs`, `pairs` (the comparison table of the guides),
+  `faq`, and `links`. Pictures of features stand left and right by turns.
+- The Sub 1 hero is the app at work, set in type over
+  [`coast.webp`](../docs/assets/store/coast.webp), the film still of the Store
+  screenshots. The boxes sit where the app draws them in `01-overlay`. Its subtitle
+  changes language in time with the headline.
 - The Sub 1 headline reads `rest` + `fixed` (“多语言翻译神器”). With motion on,
   its first line shows each of the six `words` once, for about 12 seconds in
   all, and rests on `rest` again. The words come from attributes, so search
   engines and screen readers get only the plain headline. Keep six words in each
   language: the stylesheet counts them. Every word must name something whose
-  subtitles are already on the screen.
-- The cinematic hero uses `assets/cinema-light.webp`, an original generated
-  decorative background. Product screenshots remain separate, unaltered images.
-  The shared layout puts the product preview before the installer choices and
-  works without client-side scripts or motion. Wide screens put the hero copy
-  beside the preview; phones keep the centred stack. A product page can list
-  `facts`, short figures shown in a strip under the hero; each must be stated
-  in full further down the page.
-- On product pages, setup steps and features are cards: each step shows its
-  screenshot, which becomes a thumbnail beside the text on phones. Guides keep
-  the reading list and the comparison table. Requirements keep their heading
-  and summary in a column that stays in view on wide screens, beside two
-  bordered panels. A section of panels that has `highlights` shows those
-  cards first and folds the panels under `foldLabel`, as Sub 1 privacy does. A
-  panel item can fold its fine print into a `<details>` element: give it
-  `{ summary, details: [...] }` instead of a string. Each FAQ answer folds
-  under its question, with the first one open. On the Sub 1 page that is the
-  answer about the Windows warning, which the line at the installer buttons
-  links to. [`sketch.mjs`](../scripts/site/sketch.mjs) draws its picture of
-  Windows' two steps in HTML and labels it as a sketch. Related products use
-  open text columns. The mobile header keeps one row when the links fit.
-  On narrower screens the product and language links move below the brand.
-  The source link moves to the footer and the language switch shortens.
-  The footer contains repository and support links. Sub 1 downloads link to
-  the separately downloaded translation model terms.
+  subtitles are already on the screen. The product name leads the same heading,
+  visually hidden, because the header beside it shows it.
+- The line under it ends the same way: its two `words` whoosh past twice, when
+  words of the headline turn, and `end` stays with both. `end` must be the widest,
+  because it keeps the room for them.
+- All motion is CSS. Reduced-motion preferences leave still drawings, the plain
+  headline, and one subtitle.
+- Each FAQ answer folds under its question, with the first one open. On the Sub 1
+  page that is the answer about the Windows warning, which the line at the
+  installer buttons links to. [`sketch.mjs`](../scripts/site/sketch.mjs) draws its
+  picture of Windows' two steps in HTML and labels it as a sketch.
+- The mobile header keeps one row: the source link moves to the footer and the
+  language switch shortens. The footer contains repository and support links. Sub 1
+  downloads link to the separately downloaded translation model terms.
 - Sub 1 screenshots are the Store screenshots in
   [`docs/assets/store/`](../docs/assets/store/). The build converts them, so
-  regenerating those screenshots updates the site.
+  regenerating those screenshots updates the site. When a release changes the look of
+  the app, check the hero's boxes and the crops in `IMAGES` in `render.mjs` too.
 - [`assets/`](assets/) holds what comes from the Sub 2 repository: its icon, its
   social preview, and `sub2-studio.png`.
 
@@ -88,7 +95,7 @@ the page opens. On a slow connection the page comes first and the theme fades in
   as `?holiday=2026-12-31T23:59:50` to watch the year change.
 - [`site.js`](assets/holiday/site.js) says where the scene stands and what snow
   settles on here. The scene appears only where it covers no text or control, so
-  a new layout needs a look at its `perches`.
+  a new layout needs a look at its `perches` on every page, on a phone too.
 - The other files are shared with the maintainer's other sites. Keep them the
   same in each: change them once and copy them.
 - The theme takes no clicks, stands still for reduced motion, and removes itself

@@ -7,66 +7,89 @@ export default {
       "Translate burned-in or on-screen subtitles without an SRT file. Select the subtitle area in Meowcal Sub and read a local AI translation in a floating overlay.",
     name: "How to translate hardcoded subtitles while watching",
     lead: "When a video has subtitles in a language you cannot read, Meowcal Sub can translate the text visible on screen. Select the subtitle area, choose your language, and read the translation in a floating overlay on Windows 10 22H2 or Windows 11. You do not need an SRT file, an account, or an API key.",
+    art: "popcorn",
     sections: [
       {
         type: "pairs",
         id: "subtitle-source",
-        heading: "Start with the subtitles you have",
+        heading: "Which kind of subtitles does your video have?",
         termLabel: "Your video",
         detailLabel: "How to watch",
         items: [
           {
             term: "Subtitles are part of the picture",
             detail:
-              "Hardcoded or burned-in subtitles stay in the picture even when a player's subtitle track is turned off. Meowcal Sub reads those words directly from the screen.",
+              "These are hardcoded, or burned-in, subtitles: you can’t turn them off. Meowcal Sub reads them straight from the screen.",
           },
           {
             term: "The player displays a subtitle track",
             detail:
-              "Keep that track visible and select its text. Screen translation works from the displayed words, regardless of where the track came from.",
+              "Keep the track on and select the subtitles. Meowcal Sub translates whatever is shown on screen.",
           },
           {
             term: "You have found a good subtitle translation",
             detail:
-              "[Meowcal Sub 2](@compare) automatically aligns existing subtitles to your video. You keep the translation its creator worked on, with the lines following playback.",
+              "[Meowcal Sub 2](@compare) syncs those subtitles to your video, so you can watch with the translation you like.",
           },
           {
-            term: "There are no words on screen",
+            term: "There are no subtitles at all",
             detail:
-              "Enable an available subtitle track first. If there is none, you need a speech-to-text tool to create captions before screen translation can read them.",
+              "Check whether your player has a subtitle track to turn on. If not, create subtitles with a speech-to-text tool first.",
           },
         ],
       },
       {
-        type: "steps",
+        type: "film",
         id: "setup",
         heading: "Translate the subtitles on your screen",
         items: [
           {
             title: "Install and choose your languages",
-            body: "[Download Meowcal Sub](@sub1#download) for your Windows PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
+            body: "Follow the setup. It downloads the translation engine for you.",
+            art: "box",
           },
           {
-            title: "Frame the subtitle area",
-            body: "Play a scene with a visible subtitle. Move the Meowcal Sub window to the video's screen and choose **Select subtitle area**. Draw a box around the subtitle band, leaving room for two-line captions, then choose **Confirm and start**.",
+            title: "Select the subtitle area",
+            body: "Draw a box around the subtitles, not the whole video.",
+            image: "sub1-selection",
+            alt: "The subtitle-area selector with a box drawn around a subtitle, and the Confirm and start button.",
           },
           {
             title: "Read the floating translation",
-            body: "Keep the original subtitles visible while watching. In **Subtitle style**, adjust text size and choose a Dark or Light background. When finished, choose **Stop translation**.",
+            body: "The translation floats over your video.",
+            art: "sofa",
           },
         ],
+        fold: {
+          open: true,
+          label: "Detailed steps",
+          points: [
+            {
+              title: "Install and choose your languages",
+              body: "[Download Meowcal Sub](@sub1#download) for your Windows PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
+            },
+            {
+              title: "Select the subtitle area",
+              body: "Play a scene with a visible subtitle. Move the Meowcal Sub window to the video's screen and choose **Select subtitle area**. Draw a box around the subtitle band, leaving room for two-line captions, then choose **Confirm and start**.",
+            },
+            {
+              title: "Read the floating translation",
+              body: "Keep the original subtitles visible while watching. In **Subtitle style**, adjust text size and choose a Dark or Light background. When finished, choose **Stop translation**.",
+            },
+          ],
+        },
       },
       {
         type: "pairs",
         id: "adjustments",
-        heading: "Keep the text easy to read",
-        termLabel: "What changed",
+        heading: "If something looks wrong",
+        termLabel: "What happened",
         detailLabel: "What to do",
         items: [
           {
             term: "You moved the video or switched to fullscreen",
             detail:
-              "Select the subtitle area again. The saved box refers to a fixed area of the screen.",
+              "Select the subtitle area again. The box stays at a fixed place on the screen and doesn’t follow the video.",
           },
           {
             term: "Words are missing or misread",
@@ -76,7 +99,7 @@ export default {
           {
             term: "The translation falls behind",
             detail:
-              "A short pause gives you time to read. If a good subtitle translation is available, [Sub 2](@compare) can show those existing lines in sync with the video.",
+              "Pause for a moment to catch up. If good subtitles already exist for what you’re watching, [Sub 2](@compare) can play them in sync with the video.",
           },
           {
             term: "Capture shows a blank video",
@@ -88,35 +111,38 @@ export default {
       {
         type: "faq",
         id: "questions",
-        heading: "Before you start",
+        art: "cup",
+        heading: "Common questions",
         items: [
           {
             q: "Does it change the video file?",
-            a: "The translation appears in a floating window while you watch. Your video stays unchanged; this workflow does not export a subtitled video.",
+            a: "No. The translation appears in a floating window while you watch. Your video stays as it is, and nothing is exported.",
           },
           {
             q: "Can I use it offline?",
-            a: "Once setup and any required recognition-language installation are complete, OCR and translation run locally. For offline viewing, keep the video on your PC too. See [downloads, network use, and local logs](@sub1#privacy).",
+            a: "Yes. Once setup is done and any recognition language you need is installed, reading and translating work without a connection. To watch offline, save the video to your PC too. See [downloads, network use, and local logs](@sub1#privacy).",
           },
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "Start watching",
-        intro: "Choose the workflow that fits your video.",
         items: [
           {
+            art: "headphones",
             name: "Download Meowcal Sub",
             body: "Windows 10 22H2 and Windows 11, with x64 and ARM64 installers.",
             href: "@sub1#download",
           },
           {
+            art: "noodles",
             name: "Compare Sub and Sub 2",
-            body: "Translate whatever you watch, or sync existing subtitles to the film.",
+            body: "One translates the subtitles on your screen. The other syncs subtitles you already have.",
             href: "@compare",
           },
           {
+            art: "tangled",
             name: "Setup and troubleshooting",
             body: "Settings, recognition languages, and help with common problems.",
             href: `${REPO}/blob/main/docs/USAGE.md`,
@@ -130,53 +156,55 @@ export default {
     description:
       "Meowcal Sub translates the subtitles already on your screen. Sub 2 automatically syncs existing translations made for your film or series. Compare both Windows apps.",
     name: "Meowcal Sub or Sub 2: which should you use?",
-    lead: "For everyday watching, use Meowcal Sub: select the subtitles on screen and read the translation. When a film or series already has a good subtitle translation, Sub 2 automatically aligns it to playback so you can enjoy the work its creator put into it.",
+    lead: "For everyday watching, use Meowcal Sub: select the subtitles on screen and read the translation. When good subtitles already exist for a film or series, use Sub 2: it syncs them to the video for you.",
+    art: "headphones",
     sections: [
       {
         type: "pairs",
         id: "choose",
-        heading: "Choose by what you want to do",
+        heading: "What do you want to do?",
         termLabel: "Your goal",
         detailLabel: "Start here",
         items: [
           {
             term: "Understand foreign subtitles in any video",
             detail:
-              "[Meowcal Sub](@sub1). A versatile starting point: select the words on screen and read the translation. No subtitle file, account, or API key needed.",
+              "[Meowcal Sub](@sub1). It works with almost anything you watch: select the subtitles and read the translation. No subtitle file, account or API key needed.",
           },
           {
             term: "Watch a film or series with good subtitles already available",
             detail:
-              "[Meowcal Sub 2](@sub2). Choose an existing translation made for the title and let the app align it to playback. A good fit for films and series with an established subtitle community.",
+              "[Meowcal Sub 2](@sub2). Pick the subtitles you like and the app syncs them to the video. The more popular the title, the more subtitles you’ll find.",
           },
           {
-            term: "The subtitles you want are out of sync",
+            term: "Fix subtitles that are out of sync",
             detail:
-              "[Meowcal Sub 2](@sub2). Its matching system uses the original subtitles visible in the video to find the playback position and line up your chosen translation.",
+              "[Meowcal Sub 2](@sub2). It reads the original subtitles on screen to work out where you are, then shows the matching line of your translation.",
           },
           {
-            term: "Watch together on two computers",
+            term: "Watch with a friend on another computer",
             detail:
-              "[MeowWatch](https://github.com/PeterShanxin/MeowWatch) synchronizes playback and adds floating chat.",
+              "[MeowWatch](https://github.com/PeterShanxin/MeowWatch) keeps both videos in sync and lets you chat as you watch.",
           },
         ],
       },
       {
         type: "faq",
         id: "questions",
-        heading: "Common choices",
+        art: "cup",
+        heading: "Common questions",
         items: [
           {
             q: "Is Sub 2 an upgrade I need to install?",
-            a: "Both apps run independently. Keep Sub 1 as your everyday translator and choose Sub 2 when you want to watch with an existing subtitle translation.",
+            a: "No, they are separate apps. Use Sub 1 for everyday watching, and Sub 2 when you want to watch with subtitles someone has already made.",
           },
           {
             q: "Which one should I try first?",
-            a: "Not sure where to start? Try [Meowcal Sub](@hardcoded): select the subtitles on screen and read the translation. If your film or series already has a translation you like, choose Sub 2 to watch with those subtitles.",
+            a: "Start with [Meowcal Sub](@hardcoded): select the subtitles on screen and read the translation. Once you find subtitles you like for a film or series, use Sub 2 to sync them.",
           },
           {
             q: "Can Sub 2 follow a video with no visible subtitles?",
-            a: "Sub 2 needs readable captions to find your place. Turn them on in your player. If you only have a translated subtitle file, the app translates several on-screen lines to locate the scene in that file.",
+            a: "No. Sub 2 needs to see subtitles on screen to find your place, so turn them on in your player. A translated file on its own is enough: the app translates a few lines from the screen to find the scene in it.",
           },
           {
             q: "What needs the internet?",
@@ -185,19 +213,20 @@ export default {
         ],
       },
       {
-        type: "products",
+        type: "links",
         id: "next",
         heading: "Get the app",
-        intro: "Each product page has its downloads and setup instructions.",
         items: [
           {
+            art: "birds",
             name: "Meowcal Sub",
             body: "Translate the subtitles already on your screen.",
             href: "@sub1",
           },
           {
+            art: "wheel",
             name: "Meowcal Sub 2",
-            body: "Watch with existing translations, automatically synced to playback.",
+            body: "Watch with subtitles you already have, synced automatically.",
             href: "@sub2",
           },
         ],

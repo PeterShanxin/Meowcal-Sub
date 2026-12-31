@@ -6,12 +6,11 @@ export default {
   greeting: true,
   // The scene stands on the first of these with enough empty room above it.
   perches: [
-    { on: ".facts", cell: 6, x: 0.39 },
-    { on: ".facts", cell: 5, x: 0.4 },
-    { on: ".facts", cell: 5, x: 0.452, small: true },
-    { on: ".steps", cell: 6, room: true },
-    { on: ".section", cell: 6, room: true },
+    { on: ".ground", cell: 6, x: 0.06 },
+    { on: ".ground", cell: 5, x: 0.05 },
+    { on: ".screen", cell: 5, x: 0.5 },
+    { on: ".reel", cell: 5, x: 0.5, room: true },
   ],
   // Snow, confetti and petals settle on these.
-  ledges: ".site-header .wrap, .showcase, .button, .facts, .steps > li, .cards > li, .panel",
+  ledges: ".screen, .button, .ground, .rim, .shot",
 };
