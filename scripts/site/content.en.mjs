@@ -228,7 +228,7 @@ export default {
         heading: "Make the subtitles your own",
         body: "Change the size, background and opacity as you watch.",
         image: "sub1-style",
-        alt: "The Subtitle style page with a live preview over a film scene, a Text size slider, a Dark or Light background choice, and a Background opacity slider.",
+        alt: "The Subtitle style page with a live preview over a film scene, and the text size, text color, background, opacity and position of the subtitles.",
       },
       {
         type: "feature",

@@ -15,6 +15,10 @@
   --soft-hover: #e7e1d5;
   --raised: #fffdf9;
 
+  /* The app's translation island */
+  --island: #fbfbf9;
+  --island-ink: #262931;
+
   --art-ink: #26272b;
   --art-paper: var(--bg);
   --art-solid: #26272b;
@@ -46,6 +50,9 @@
     --soft: #262e45;
     --soft-hover: #303a56;
     --raised: #1d2437;
+
+    --island: #05070b;
+    --island-ink: #f3f5fa;
 
     --art-ink: #cfc8ba;
     --art-solid: #090c15;
@@ -417,14 +424,33 @@ body:has(> [data-holiday]) .hero-copy {
   height: 5.6cqw;
   padding: 0 2.2cqw;
   border-radius: 3cqw;
-  background: #050609;
+  background: var(--island);
+  color: var(--island-ink);
   font-size: 1.9cqw;
   white-space: nowrap;
 }
 
-.pill em {
-  font-style: normal;
+.pill svg {
+  width: 2.1cqw;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* The arrow that opens each list of languages stands close to its word. */
+.pill svg:not(:nth-of-type(even)) {
+  width: 1.5cqw;
+  margin-left: -0.5cqw;
   opacity: 0.6;
+}
+
+.pill > i {
+  width: 1px;
+  height: 45%;
+  background: currentcolor;
+  opacity: 0.2;
 }
 
 .film .heard,
@@ -592,6 +618,10 @@ body:has(> [data-holiday]) .hero-copy {
   min-height: 0;
   overflow: hidden;
   border-radius: 3px;
+}
+
+.crop picture {
+  display: contents;
 }
 
 .crop img {
