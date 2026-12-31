@@ -131,3 +131,15 @@
   --art-crease: #cfc8ba;
   --art-caption: #e2dbcc;
 }
+
+[data-theme^="sketch-"] :is(.titlebar-identity, .about-tile) .logo {
+  --brand-logo-ink: var(--text-1);
+  --brand-logo-opacity: 1;
+  --brand-logo-path: path("M5.5 8.5 Q10 8.35 14.5 8.5 M5.5 12 Q8.5 11.9 11.5 12");
+}
+[data-theme="sketch-light"] :is(.titlebar-identity, .about-tile) .logo {
+  --brand-logo-back: var(--art-accent);
+}
+[data-theme="sketch-dark"] :is(.titlebar-identity, .about-tile) .logo {
+  --brand-logo-back: var(--switch-on);
+}
