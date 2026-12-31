@@ -132,9 +132,10 @@ try {
     Start-AndInspect '0.19.0'
     $result.stage='baseline-settings'
     $null=Invoke-AppScript @'
-(async()=>{const app=document.querySelector('meowcal-app').controller;
-await app.updatePreference('autoCheckUpdates',false); await app.setCpuOnly(true);
-await app.setLanguage('source','ja-JP');await app.setLanguage('target','en-US');})()
+(async()=>{const settings=await window.__TAURI__.core.invoke('get_settings');
+settings.autoCheckUpdates=false; settings.translation.localEngine.cpuOnly=true;
+settings.sourceLanguage='ja-JP'; settings.targetLanguage='en-US';
+await window.__TAURI__.core.invoke('save_settings',{settings});})()
 '@
     Wait-Check "(async()=>{const s=await window.__TAURI__.core.invoke('get_settings');return s.sourceLanguage==='ja-JP' && s.targetLanguage==='en-US' && s.autoCheckUpdates===false && s.translation.localEngine.cpuOnly===true})()"
     Stop-OwnedApp
