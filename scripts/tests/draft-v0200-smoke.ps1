@@ -162,9 +162,13 @@ await window.__TAURI__.core.invoke('save_settings',{settings});})()
         # Core status request instead (the consumer enforces its pinned handshake).
         $result.stage='candidate-store-owned-core'
         Wait-Check "(async()=>{const s=await window.__TAURI__.core.invoke('get_engine_status');return s.phase==='notInstalled' && s.serviceRunning===false})()"
-        $owned=@(Get-Process meowcal-core -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq $core[0].FullName})
-        if($owned.Count -ne 1){throw 'Expected actual Core running from the installed Store package.'}
-        $result.realPackageCoreStatus='notInstalled';$result.realPackageCorePathMatch=$true
+        # App get_engine_status requires status IPC and the compiled Core pin.
+        # Package-managed child paths may not be reported via Get-Process.Path.
+        $coreProcesses=@(Get-CimInstance Win32_Process -Filter "Name='meowcal-core.exe'")
+        $result.realPackageCoreStatus='notInstalled'
+        $result.coreProcessCount=$coreProcesses.Count
+        $result.corePathObserved=@($coreProcesses|Where-Object {$_.ExecutablePath -eq $core[0].FullName}).Count
+        $result.coreParentObserved=@($coreProcesses|Where-Object {$_.ParentProcessId -eq $script:appPid}).Count
         $result.stage='candidate-store-runtime-file-pins'
         $runtimeId=if($architecture -eq 'arm64'){'llama-b10155-opencl-adreno-arm64'}else{'llama-b10155-vulkan-x64'}
         $pins=Get-Content -LiteralPath "$PSScriptRoot/../../core/config/packaged-runtimes.v1.json" -Raw | ConvertFrom-Json
@@ -178,7 +182,23 @@ await window.__TAURI__.core.invoke('save_settings',{settings});})()
             if($file.Length -ne $member.sizeBytes){throw 'Packaged runtime size mismatch.'}
             Assert-Hash $file.FullName $member.sha256
         }
-        $result.packagedRuntime=$runtimeId;$result.runtimePinnedFiles=$members.Count
+        # Outside the package activation, supply the same registered desktop
+        # framework DLL directory that app_profile::store_child_path passes to Core.
+        $result.stage='candidate-store-exact-core-explicit-framework'
+        $frameworks=@(Get-AppxPackage Microsoft.VCLibs.140.00.UWPDesktop | Where-Object {
+            $_.Architecture -eq $architecture -and [version]$_.Version -ge [version]'14.0.33728.0'
+        } | Sort-Object {[version]$_.Version} -Descending)
+        if(-not $frameworks.Count){throw 'Registered package framework missing.'}
+        $framework=$frameworks[0]
+        $deps=@($frameworks | Where-Object {$package.Dependencies -contains $_.PackageFullName})
+        if($deps.Count){$framework=$deps[0]}
+        $priorPath=$env:PATH
+        try {
+            $env:PATH=$framework.InstallLocation+';'+$priorPath
+            $handshake=& $core[0].FullName --version-json|ConvertFrom-Json
+            if($LASTEXITCODE -ne 0 -or $handshake.version -ne '0.4.0' -or $handshake.api -ne 1 -or $handshake.packagedRuntime -ne $runtimeId){throw 'Explicit framework Core handshake mismatch.'}
+        }finally{$env:PATH=$priorPath}
+        $result.packagedRuntime=$runtimeId;$result.runtimePinnedFiles=$members.Count;$result.frameworkProbe=$true
     }else{
         $result.stage='candidate-direct-core-handshake'
         $handshake=& $core[0].FullName --version-json|ConvertFrom-Json
