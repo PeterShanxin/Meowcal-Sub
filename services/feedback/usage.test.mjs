@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixture } from "./test-fixture.mjs";
 import { DAILY_KEYS, DAILY_SUMMARIES, retentionCutoff } from "./usage.mjs";
-import { LATENCY_BUCKETS, MAX_ROWS, parseUsage } from "./usage-schema.mjs";
+import { LATENCY_BUCKETS, MAX_ROWS, SCHEMA_VERSION, parseUsage } from "./usage-schema.mjs";
 
 const row = (over = {}) => ({
   version: "0.16.0",
@@ -56,6 +56,41 @@ test("the desktop client's schema fixture is accepted by the receiver", async (t
   const f = fixture(t);
   const raw = readFileSync(new URL("./usage-example.v1.json", import.meta.url), "utf8");
   assert.equal((await send(f, null, { raw })).status, 200);
+});
+
+test("published usage schemas retain their exact wire contracts", () => {
+  for (const version of [1, 2, 3]) {
+    const raw = readFileSync(new URL(`./usage-example.v${version}.json`, import.meta.url), "utf8");
+    const body = JSON.parse(raw);
+    const expected =
+      version === 3
+        ? ["installation", "rows", "schema", "summary"]
+        : ["rows", "schema", "summary"];
+    assert.deepEqual(Object.keys(parseUsage(raw)).sort(), expected);
+    for (const key of Object.keys(body)) {
+      const missing = { ...body };
+      delete missing[key];
+      assert.equal(parseUsage(JSON.stringify(missing)), null, `${version} missing ${key}`);
+    }
+    for (const extra of ["appearance", "unexpected"]) {
+      assert.equal(parseUsage(JSON.stringify({ ...body, [extra]: "synthetic" })), null);
+    }
+    if (version === 3) {
+      assert.equal(
+        parseUsage(
+          JSON.stringify({ ...body, installation: { ...body.installation, extra: "synthetic" } }),
+        ),
+        null,
+      );
+    }
+    // A future version must have its own defined wire contract before it is accepted.
+    assert.equal(parseUsage(JSON.stringify({ ...body, schema: SCHEMA_VERSION + 1 })), null);
+  }
+  const current = readFileSync(
+    new URL(`./usage-example.v${SCHEMA_VERSION}.json`, import.meta.url),
+    "utf8",
+  );
+  assert.equal(parseUsage(current).schema, SCHEMA_VERSION);
 });
 
 test("usage adds counts to the acceptance day and merges summaries of unequal size", async (t) => {
