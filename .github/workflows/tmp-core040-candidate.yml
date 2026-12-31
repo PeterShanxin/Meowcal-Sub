@@ -1,0 +1,62 @@
+name: Core 0.4.0 test candidate
+on:
+  push:
+    branches: [tmp/core040-candidate]
+permissions:
+  contents: read
+jobs:
+  core-x64:
+    uses: ./.github/workflows/core-package.yml
+    with: { architecture: x64 }
+  core-arm64:
+    uses: ./.github/workflows/core-package.yml
+    with: { architecture: arm64 }
+  app:
+    needs: [core-x64, core-arm64]
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    runs-on: ${{ matrix.architecture == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: ./.github/actions/windows-package-build
+        with:
+          target: ${{ matrix.architecture == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
+          target-directory: package-output
+          variant: direct
+      - uses: actions/download-artifact@v8
+        with:
+          path: core-candidate
+          merge-multiple: true
+      - name: Lock the candidate Core
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.architecture }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = Join-Path $env:RUNNER_TEMP 'core-candidate'
+          Move-Item core-candidate $d
+          ./scripts/write-meowcal-core-lock.ps1 -Version 0.4.0 -X64ChecksumPath "$d/meowcal-core-v0.4.0-windows-x64.zip.sha256" -Arm64ChecksumPath "$d/meowcal-core-v0.4.0-windows-arm64.zip.sha256"
+          Get-Content config/meowcal-core.lock.json
+          "MEOWCAL_CORE_ARCHIVE=$d/meowcal-core-v0.4.0-windows-$env:ARCH.zip" >> $env:GITHUB_ENV
+      - shell: pwsh
+        run: npm ci --ignore-scripts
+      - shell: pwsh
+        run: .\scripts\build-package.ps1 -Architecture ${{ matrix.architecture }} -Bundles nsis -CargoTargetDir "$env:GITHUB_WORKSPACE\package-output"
+      - name: Checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Get-ChildItem package-output/*/release/bundle/*/* -File | Copy-Item -Destination out
+          Get-ChildItem out -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Tee-Object "out/SHA256-${{ matrix.architecture }}.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-${{ matrix.architecture }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 10
