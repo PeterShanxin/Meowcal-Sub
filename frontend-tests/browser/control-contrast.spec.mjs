@@ -204,6 +204,32 @@ test("controls in the feedback dialog stand out in every theme", async ({ page }
   await checkThemes(page, /select.*feedback-title.*feedback-editor/);
 });
 
+for (const family of ["classic", "sketch", "minimal"]) {
+  test(`feedback surfaces follow only the ${family} family`, async ({ page }) => {
+    await openPage(page, "/", family);
+    await page
+      .getByRole("button", { name: /feedback/i })
+      .first()
+      .click();
+    await expect(page.locator(".feedback-title")).toBeVisible();
+    const dialog = page.locator("meowcal-feedback .feedback-dialog");
+    await expect(dialog).toHaveCSS("border-radius", family === "minimal" ? "4px" : "14px");
+    if (family === "minimal") {
+      await expect(page.locator(".feedback-editor")).toHaveCSS("border-radius", "3px");
+      await checkThemes(page, /select.*feedback-title.*feedback-editor/, "body", [
+        "minimal-light",
+        "minimal-dark",
+      ]);
+      const preview = page.locator(".feedback-preview");
+      await expect(preview).toHaveCSS("background-color", "rgb(34, 43, 53)");
+    } else {
+      await expect(page.locator(".feedback-preview")).toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      );
+    }
+  });
+}
 test("controls in setup stand out in every theme", async ({ page }) => {
   await openPage(page, "/wizard.html");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
