@@ -1,0 +1,112 @@
+/* Sketch: pencil lines between the parts, the title underlined like the current page in the
+   navigation, and soft wells to write in, as in the usage details. */
+[data-family="sketch"] meowcal-feedback {
+  --pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 5' preserveAspectRatio='none'%3E%3Cpath d='M2 2.500C50 1.300 120 2.300 205 1.700S372 2.500 455 1.500 530 2.200 558 1.800c1 0 1 1.400 0 1.500C520 3.400 462 2.900 372 3.800S200 2.900 118 3.700 30 3.100 2.300 4c-1.100 0-1.300-1.400-.3-1.500z'/%3E%3C/svg%3E");
+  --pencil-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 560' preserveAspectRatio='none'%3E%3Cpath d='M2.500 2C1.300 50 2.300 120 1.700 205S2.500 372 1.500 455 2.200 530 1.800 558c0 1 1.400 1 1.500 0C3.400 520 2.900 462 3.800 372S2.900 200 3.700 118 3.100 30 4 2.300c0-1.100-1.400-1.300-1.500-.3z'/%3E%3C/svg%3E");
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 7' preserveAspectRatio='none'%3E%3Cpath d='M1 4.400C26 2.200 58 1.800 106 3.200c1 0 .9 1.700-.1 1.700C70 3.800 38 4.300 1.400 6.200c-1.100 0-1.400-1.600-.4-1.800z'/%3E%3C/svg%3E");
+
+  & :is(.feedback-dialog, .feedback-confirm) {
+    border-color: var(--line);
+    border-radius: 20px;
+  }
+
+  & .feedback-header,
+  & .feedback-footer {
+    position: relative;
+    border: 0;
+  }
+
+  & .feedback-header::after,
+  & .feedback-footer::before,
+  & .feedback-toolbar::after {
+    content: "";
+    position: absolute;
+    inset: auto 16px -2px;
+    height: 4px;
+    background: var(--art-ink);
+    mask: var(--pencil) center / 100% 100% no-repeat;
+    opacity: 0.42;
+    pointer-events: none;
+  }
+
+  & .feedback-footer::before {
+    inset: -2px 16px auto;
+  }
+
+  & .feedback-header h2 {
+    position: relative;
+    font-weight: 700;
+  }
+
+  & .feedback-header h2::after {
+    content: "";
+    position: absolute;
+    inset: auto -6px -15px -38px;
+    height: 7px;
+    background: var(--accent);
+    mask: var(--stroke) center / 100% 100% no-repeat;
+  }
+
+  & .feedback-header-icon {
+    color: var(--text-1);
+  }
+
+  & .feedback-preview {
+    position: relative;
+    border: 0;
+  }
+
+  & .feedback-preview::before {
+    content: "";
+    position: absolute;
+    inset: 16px auto 16px -2px;
+    width: 4px;
+    background: var(--art-ink);
+    mask: var(--pencil-down) center / 100% 100% no-repeat;
+    opacity: 0.42;
+  }
+
+  & :is(.feedback-title, .feedback-fields .select, .feedback-editor) {
+    background-color: var(--well);
+    border-color: transparent;
+    border-radius: 14px;
+  }
+
+  & :is(.feedback-title, .feedback-fields .select) {
+    padding-inline: 14px;
+  }
+
+  & :is(.feedback-title, .feedback-fields .select):hover,
+  & .feedback-editor:hover {
+    border-color: var(--line);
+  }
+
+  & :is(.feedback-title, .feedback-fields .select):focus-visible,
+  & .feedback-editor:focus-within {
+    border-color: var(--focus);
+  }
+
+  & .feedback-toolbar {
+    position: relative;
+    padding: 4px 8px;
+    border: 0;
+  }
+
+  & .feedback-toolbar::after {
+    inset: auto 10px -2px;
+    opacity: 0.3;
+  }
+
+  & .feedback-toolbar button {
+    border-radius: 9px;
+  }
+
+  & :is(.feedback-footer, footer) button,
+  & .feedback-history-button {
+    border-radius: 999px;
+  }
+
+  & .feedback-history-popover {
+    border-radius: 18px;
+  }
+}

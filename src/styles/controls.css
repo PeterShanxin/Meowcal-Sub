@@ -7,6 +7,34 @@
   height: 16px;
 }
 
+/* Every icon carries one drawing for each theme, and the theme around it shows its own. */
+.glyph-sketch,
+.glyph-minimal,
+[data-family="sketch"] .glyph-classic,
+[data-family="minimal"] .glyph-classic {
+  display: none;
+}
+
+[data-family="sketch"] .glyph-sketch,
+[data-family="minimal"] .glyph-minimal {
+  display: inline;
+}
+
+/* Minimal: an even fine line with square corners and cut ends. */
+.glyph-minimal {
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.icon-wash {
+  display: none;
+  opacity: 0.24;
+}
+[data-wash] .icon-wash {
+  display: inline;
+}
+
 .spin {
   animation: meowcal-spin 1.1s linear infinite;
 }
