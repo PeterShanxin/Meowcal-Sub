@@ -170,7 +170,7 @@ export default {
             },
             {
               title: "Optional usage statistics",
-              body: "Current eligible versions require opt-in. A planned update uses a short default-on notice, subject to release privacy review; existing off choices remain off. No subtitle text, translations or screenshots are sent.",
+              body: "Sharing usage statistics is optional and requires your explicit choice. Version 0.20.0 does not send usage statistics. Starting with 0.20.1, Setup or Home asks once where appropriate; existing off choices remain off unless you turn sharing on. No subtitle text, translations or screenshots are sent.",
             },
           ],
           note: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain operational details such as timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
