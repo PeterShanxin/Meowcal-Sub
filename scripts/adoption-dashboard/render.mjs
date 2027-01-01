@@ -95,7 +95,7 @@ function usageSections(usage) {
     ),
     section(
       "Session errors",
-      "affected sessions per code divided by measured schema 2 or 3 sessions. Groups need five measured sessions, including sessions without a translation or timing. A session counts once per code and can have several codes.",
+      "affected sessions per code divided by measured schema 2–4 sessions. Groups need five measured sessions, including sessions without a translation or timing. A session counts once per code and can have several codes.",
       table(
         ["Session error code", "Affected sessions", "Measured sessions", "Share"],
         usage.errors.map(({ code, affected, measured }) => [
