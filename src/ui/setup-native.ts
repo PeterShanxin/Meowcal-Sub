@@ -104,3 +104,11 @@ export async function savePair({ sourceLanguage, targetLanguage }: LanguagePair)
     preserveLanguages: false,
   });
 }
+
+export async function closeSetup(modelDownloaded: boolean, openPrivacy: boolean): Promise<void> {
+  await window.TauriBridge.invoke("close_engine_wizard", {
+    modelDownloaded,
+    selectedModel: null,
+    openPrivacy,
+  });
+}

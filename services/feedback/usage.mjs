@@ -13,6 +13,11 @@ import {
   pruneDeviceCounters,
   exportDeviceCounters,
 } from "./usage-devices.mjs";
+import {
+  initEstimateCounters,
+  acceptEstimateCounters,
+  exportEstimatedCounters,
+} from "./usage-estimates.mjs";
 
 const DAY = 86400000;
 const RETENTION_MONTHS = 13;
@@ -20,7 +25,7 @@ const RETENTION_MONTHS = 13;
 const DEDUPE_DAYS = 8;
 export const DAILY_SUMMARIES = 5000;
 export const DAILY_KEYS = 5000;
-const MONTH = /^\/v([123])\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
+const MONTH = /^\/v([1234])\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
 const ERROR_COLUMNS = ERROR_CODES.map((_, i) => "e" + i);
 const LATENCY = Array.from({ length: LATENCY_BUCKETS }, (_, i) => "l" + i);
 
@@ -56,7 +61,7 @@ async function hasDigestedBearer(request, digest) {
 // Handles the usage routes in the stateless Worker; null means "not a usage route".
 export async function routeUsage(request, env, pathname) {
   const counters = () => env.USAGE.get(env.USAGE.idFromName("counters"));
-  if (["/v1/usage", "/v2/usage", "/v3/usage"].includes(pathname) && request.method === "POST") {
+  if (["/v1/usage", "/v2/usage", "/v3/usage", "/v4/usage"].includes(pathname) && request.method === "POST") {
     const length = request.headers.get("Content-Length");
     if (request.headers.get("Content-Type") !== "application/json") return reply(415);
     if (!/^\d+$/.test(length) || Number(length) < 2 || Number(length) > MAX_BODY_BYTES)
@@ -117,10 +122,12 @@ export class UsageCounters {
     // Only schema 3 reports, with the new disclosed retention, are archived.
     // Existing reports keep their original 13-month policy.
     initAggregateCounters(this.sql, "_archive");
+    initAggregateCounters(this.sql, "_v4_archive");
     // Random per-summary ids only; they carry no installation identity and expire quickly.
     this.sql.exec("CREATE TABLE IF NOT EXISTS usage_seen (id TEXT PRIMARY KEY, day TEXT NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS usage_seen_day ON usage_seen(day)");
     initDeviceCounters(this.sql);
+    initEstimateCounters(this.sql);
   }
 
   prune(now) {
@@ -156,6 +163,16 @@ export class UsageCounters {
     if (usage.rows.some((row) => !versions.has(row.version))) {
       return reply(503, { error: "USAGE_UNAVAILABLE" });
     }
+    // A v4 contribution is tied to its original UTC day, not the arrival date.
+    // The maximum age is shorter than the dedupe lifetime, so an expired retry
+    // cannot be accepted under the same contribution a second time.
+    if (
+      usage.schema === 4 &&
+      (usage.contribution.day > dayOf(now) ||
+        usage.contribution.day < dayOf(now - (DEDUPE_DAYS - 1) * DAY))
+    ) {
+      return reply(400, { error: "USAGE_INVALID" });
+    }
     try {
       const observations = await deviceObservation(usage, dayOf(now));
       this.storage.transactionSync(() => this.accept(usage, now, observations));
@@ -166,13 +183,21 @@ export class UsageCounters {
     return reply(200, { accepted: true });
   }
 
-  accept({ schema, summary, rows }, now, observations = []) {
-    const day = dayOf(now);
+  accept({ schema, summary, rows, contribution }, now, observations = []) {
+    const received = dayOf(now);
+    const day = contribution?.day ?? received;
     this.prune(now);
     if (this.sql.exec("SELECT 1 FROM usage_seen WHERE id=?", summary).toArray().length) return;
     this.sql.exec("INSERT OR IGNORE INTO usage_days (day, summaries) VALUES (?, 0)", day);
     const today = this.sql.exec("SELECT summaries FROM usage_days WHERE day=?", day).toArray()[0];
     if (today.summaries >= DAILY_SUMMARIES) throw new Full();
+    if (
+      contribution &&
+      this.sql.exec("SELECT COUNT(*) AS n FROM usage_seen WHERE day=?", received).toArray()[0].n >=
+        DAILY_SUMMARIES
+    ) {
+      throw new Full();
+    }
     this.recordRows(rows, day);
     // Bounds storage against a flood of distinct dimension values.
     const keys = this.sql.exec("SELECT COUNT(*) AS n FROM usage_counters WHERE day=?", day);
@@ -183,7 +208,13 @@ export class UsageCounters {
       this.recordRows(rows, day, "_archive");
       this.sql.exec("UPDATE usage_days_archive SET summaries=summaries+1 WHERE day=?", day);
     }
-    this.sql.exec("INSERT INTO usage_seen (id, day) VALUES (?, ?)", summary, day);
+    if (schema === 4) {
+      this.sql.exec("INSERT OR IGNORE INTO usage_days_v4_archive (day, summaries) VALUES (?, 0)", day);
+      this.recordRows(rows, day, "_v4_archive");
+      this.sql.exec("UPDATE usage_days_v4_archive SET summaries=summaries+1 WHERE day=?", day);
+      acceptEstimateCounters(this.sql, contribution);
+    }
+    this.sql.exec("INSERT INTO usage_seen (id, day) VALUES (?, ?)", summary, received);
     acceptDeviceCounters(this.sql, observations);
   }
 
@@ -215,54 +246,86 @@ export class UsageCounters {
   export(month, now, schema) {
     this.storage.transactionSync(() => this.prune(now));
     const cutoff = retentionCutoff(now);
-    // The recent view includes all schemas; expired days contain only
-    // the schema 3 aggregates. Never add the archive to the recent view.
+    // The recent view includes all schemas; expired days use separate
+    // schema 3 and 4 aggregates. Never add the archive to the recent view.
+    const extraDays =
+      schema === 4
+        ? "UNION ALL SELECT day, summaries FROM usage_days_v4_archive WHERE day LIKE ? AND day<?"
+        : "";
     const days = this.sql
       .exec(
-        `SELECT day, summaries FROM usage_days WHERE day LIKE ? AND day>=?
-         UNION ALL
-         SELECT day, summaries FROM usage_days_archive WHERE day LIKE ? AND day<?
-         ORDER BY day`,
+        `SELECT day, SUM(summaries) AS summaries FROM (
+          SELECT day, summaries FROM usage_days WHERE day LIKE ? AND day>=?
+          UNION ALL
+          SELECT day, summaries FROM usage_days_archive WHERE day LIKE ? AND day<?
+          ${extraDays}
+         ) GROUP BY day ORDER BY day`,
         month + "-%",
         cutoff,
         month + "-%",
         cutoff,
+        ...(schema === 4 ? [month + "-%", cutoff] : []),
       )
       .toArray();
+    const counts = (period) =>
+      schema === 4 ? exportEstimatedCounters(this.sql, period) : exportDeviceCounters(this.sql, period);
     return reply(200, {
       schema,
-      ...(schema === 3 ? { month, installations: exportDeviceCounters(this.sql, month) } : {}),
+      ...(schema >= 3 ? { month, installations: counts(month) } : {}),
       days: days.map(({ day, summaries }) => ({
         day,
         summaries,
-        ...(schema === 3
+        ...(schema >= 3
           ? {
-              installations: exportDeviceCounters(this.sql, day),
-              coverage: day < cutoff ? "schema3-only" : "all-reporting-schemas",
+              installations: counts(day),
+              coverage:
+                day < cutoff
+                  ? schema === 4
+                    ? "schema3-and-4"
+                    : "schema3-only"
+                  : "all-reporting-schemas",
             }
           : {}),
-        sessions: this.sql
-          .exec(
-            `SELECT * FROM usage_counters${day < cutoff ? "_archive" : ""}
-            LEFT JOIN usage_errors${day < cutoff ? "_archive" : ""}
-            USING (day, ${DIMENSIONS.join(",")}) WHERE day=? ORDER BY ${DIMENSIONS.join(",")}`,
-            day,
-          )
-          .toArray()
-          .map((row) => ({
-            ...Object.fromEntries(DIMENSIONS.map((d) => [d, row[d]])),
-            latency: LATENCY.map((l) => row[l]),
-            ...(schema >= 2
-              ? {
-                  measuredSessions: row.measured ?? 0,
-                  errorCounts: Object.fromEntries(
-                    ERROR_CODES.map((c, i) => [c, row[ERROR_COLUMNS[i]] ?? 0]),
-                  ),
-                }
-              : {}),
-          })),
+        sessions: this.exportRows(day, cutoff, schema).map((row) => ({
+          ...Object.fromEntries(DIMENSIONS.map((d) => [d, row[d]])),
+          latency: LATENCY.map((l) => row[l]),
+          ...(schema >= 2
+            ? {
+                measuredSessions: row.measured ?? 0,
+                errorCounts: Object.fromEntries(
+                  ERROR_CODES.map((c, i) => [c, row[ERROR_COLUMNS[i]] ?? 0]),
+                ),
+              }
+            : {}),
+        })),
       })),
     });
+  }
+
+  exportRows(day, cutoff, schema) {
+    const read = (suffix) =>
+      this.sql
+        .exec(
+          `SELECT * FROM usage_counters${suffix}
+          LEFT JOIN usage_errors${suffix}
+          USING (day, ${DIMENSIONS.join(",")}) WHERE day=? ORDER BY ${DIMENSIONS.join(",")}`,
+          day,
+        )
+        .toArray();
+    if (day >= cutoff) return read("");
+    const legacy = read("_archive");
+    if (schema !== 4) return legacy;
+    const rows = new Map();
+    for (const row of [...legacy, ...read("_v4_archive")]) {
+      const key = JSON.stringify(DIMENSIONS.map((dimension) => row[dimension]));
+      const existing = rows.get(key);
+      if (!existing) rows.set(key, row);
+      else {
+        for (const column of [...LATENCY, "measured", ...ERROR_COLUMNS])
+          existing[column] = (existing[column] ?? 0) + (row[column] ?? 0);
+      }
+    }
+    return [...rows.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
   }
 }
 

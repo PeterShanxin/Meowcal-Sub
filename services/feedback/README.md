@@ -94,31 +94,40 @@ client sends. [`USAGE_SCHEMA.md`](USAGE_SCHEMA.md) defines the payload and
 [`usage-schema.mjs`](usage-schema.mjs) is the validator the app mirrors.
 
 **What it stores.** A second SQLite-backed Durable Object, `UsageCounters`, holds one counter row per
-UTC acceptance day and combination of app version, architecture, source tag, target tag, Profile,
+UTC reporting day and combination (acceptance day for schemas 1–3) of app version, architecture, source tag, target tag, Profile,
 reader, routing origin, translation backend and fallback reason, with seven latency-bucket counts. A
 schema 2 row also contributes one denominator count per measured session and
 one count per affected session for each of six fixed error codes. The
 [wire schema](USAGE_SCHEMA.md) lists them. A summary counts reported sessions, and the day totals count accepted summaries. Neither measures active
-users. The body is discarded after validation, and the receiver never stores or logs an IP address. The
+users. The body is discarded after validation, and the receiver application does not store IP addresses in its statistics tables or emit them in its own logs. The
 rate limiter sees the address only to key its bucket. A random per-summary ID is kept for eight days so
 that a retry after a lost response is not counted twice; it identifies no installation.
 
-**Schema 3 (unreleased).** The proposed default-on counting scope adds a random monthly
+**Schema 3 (legacy).** This previous counting scope used a random monthly
 installation code. The receiver stores period-scoped membership digests and
 error-presence bits only until the period ends, retaining daily/monthly
 aggregate installation totals separately. No identifiers appear in the
 authenticated v3 export; older exports remain unchanged. The production
 enablement and Store disclosure remain separate release gates. Before enabling default-on, verify the audience-measurement exemption across the distribution scope; no personal/account/hardware identifiers, cross-service use, advertising, raw payload retention or live test uploads. Preserve existing off choices.
 
-**Limits.** `POST /v3/usage` (schema 2 uses `/v2/usage`; legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
+**Schema 4.** New builds no longer send a device identifier. Instead, a
+per-summary contribution records the original UTC reporting day and local
+first-report/error markers per day and month. Retry receipts are still random
+per-summary IDs and the same request is deduplicated. V4 totals are estimates:
+missing reports and clearing/reinstalling/reenabling the app may change them.
+No device digests are created for v4. Treat old and new periods as distinct
+measurement coverage; see the [wire contract](USAGE_SCHEMA.md#schema-4-identifier-free-estimated-installation-counts).
+The privacy and Store release gates still apply.
+
+**Limits.** `POST /v4/usage` (legacy `/v3/usage`) (schema 2 uses `/v2/usage`; legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
 64 KiB. The edge limit (`USAGE_LIMIT`) is three summaries per network address per minute and is
 independent of `INTAKE_LIMIT`. A day accepts at most 5,000 summaries and 5,000 distinct counter keys; a
 summary beyond either bound returns 429 and changes nothing. Invalid payloads return
-`400 {"error":"USAGE_INVALID"}`. Counts for a delayed summary go to the day it is accepted.
+`400 {"error":"USAGE_INVALID"}`. Schemas 1–3 use the day of acceptance; v4 uses the original UTC report day within a seven-day late window.
 
-**Retention.** The recent combined counter tables keep the 13-month rolling window. Schema 3 submissions alone also contribute to a separate long-term aggregate archive with no summary or installation identifiers. Existing schema 1/2 data is not copied into that archive. The scheduled trigger, accepted summaries and exports delete expired recent counters, expired summary IDs, and expired daily/monthly membership keys; they do not delete archived aggregates or installation totals. Exports use the combined view for recent days and the schema 3 aggregate archive for older days, without double-counting. Document the coverage change when charting history and monitor archive storage growth.
+**Retention.** The recent combined counter tables keep the 13-month rolling window. Schema 3 and 4 submissions contribute to separate long-term aggregate archives with no summary or installation identifiers. Existing schema 1/2 data is not copied into that archive. The scheduled trigger, accepted summaries and exports delete expired recent counters, expired summary IDs, and expired daily/monthly membership keys; they do not delete archived aggregates or installation totals. Exports use the combined view for recent days and the schema 3 archive for old exports and schema 3/4 archives for older v4 exports, without double-counting. Document the coverage change when charting history and monitor archive storage growth.
 
-**Export.** `GET /v2/usage/export/{YYYY-MM}` returns that UTC month's days, with each day's accepted
+**Export.** `GET /v4/usage/export/{YYYY-MM}` (legacy v1–3 remain supported) returns that UTC month's days, with each day's accepted
 summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>`, separate from
 `ARCHIVE_READ_TOKEN`; any other request gets 404. The Adoption Dashboard reads it from the
 `feedback-access` Environment, so its secret `FEEDBACK_USAGE_EXPORT_TOKEN` carries the same access

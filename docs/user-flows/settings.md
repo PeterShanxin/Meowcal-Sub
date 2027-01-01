@@ -291,8 +291,8 @@ flowchart TB
 | `logs` | Settings: Logs | 设置：日志 | app | Basic is the default. Off stops new logs. Saved ones go away after 7 days at every level. |
 | `about` | Settings: About | 设置：关于 | app | The version, the updates, feedback and the model terms. No section has a button that resets all settings. |
 | `home-changed` | Home with the changes | 改好之后的首页 | app | The new language, automatic finding and the new shortcut are all in place. They stay after a restart. |
-| `stats-details` | Usage details before sharing | 没分享时看统计详情 | app | Opening this sends nothing. It explains each field. |
-| `stats-summary` | What will be sent | 会发送的内容 | app | Sharing is on. This is the exact text of the next summary, sent at most once a day. In a small window this text shrinks to one line, and the user scrolls in it. |
+| `stats-details` | Usage details before sharing | 没分享时看统计详情 | app | Opening this sends nothing. It explains the data and retention. |
+| `stats-summary` | What will be sent | 会发送的内容 | app | Sharing is on. The same readable details explain the reported data, how often it is sent and how it is stored. |
 | `stats-unavailable` | Sharing is not available | 这个版本不能分享 | app | The switch is locked in a build that has no permission to send statistics. |
 | `stats-failed` | The choice is not saved | 选择没存下来 | app | The switch goes back to where it was. |
 | `logs-verbose` | Verbose logs | 详细日志 | app | Saves pictures of the subtitles and the text on this PC. They are sent only if the user adds them to feedback. The change applies at once, with no question. |

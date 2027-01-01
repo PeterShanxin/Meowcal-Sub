@@ -66,6 +66,7 @@ export interface SetupActions {
   next(): void;
   back(): void;
   close(): void;
+  openPrivacy(): void;
   acceptModelTerms(accepted: boolean): void;
   pickLanguage(side: LanguageSide, value: string): void;
   swapLanguages(): void;
@@ -247,7 +248,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
   </section>`;
 }
 
-function finish(view: SetupView): TemplateResult {
+function finish(view: SetupView, actions: SetupActions): TemplateResult {
   return html`<section class="wizard-content">
     ${drawing("popcorn")}${icon("check-circle", "finish-mark")}
     ${
@@ -265,7 +266,7 @@ function finish(view: SetupView): TemplateResult {
                 <p>${view.sampleSource}</p>
                 <p><strong>${view.sample?.translatedText}</strong></p>
               </figure>
-              <meowcal-usage surface="setup"></meowcal-usage>
+              <meowcal-usage surface="setup" .onSettings=${actions.openPrivacy}></meowcal-usage>
             `
       }
       ${errorNote(view)}
@@ -284,7 +285,7 @@ export function renderStep(view: SetupView, actions: SetupActions): TemplateResu
     case "install":
       return install(view, actions);
     default:
-      return finish(view);
+      return finish(view, actions);
   }
 }
 

@@ -1,5 +1,5 @@
 //! Optional daily counts (ADR-0013). Only the native worker owns the network
-//! path. The webview can change consent or inspect an exact, local preview.
+//! path. The webview can change consent or read its status.
 mod installation;
 mod queue;
 mod summary;
@@ -75,6 +75,7 @@ pub struct UsageStatus {
     available: bool,
     enabled: bool,
     ask: bool,
+    reinvite: bool,
     installation_consent: bool,
 }
 
@@ -156,6 +157,7 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
             available,
             enabled: false,
             ask: false,
+            reinvite: false,
             installation_consent: false,
         });
     }
@@ -168,6 +170,7 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
             available,
             enabled: ledger.choice == Some(true),
             ask,
+            reinvite: prompt && ledger.choice == Some(false) && !ledger.installation_notice_seen,
             installation_consent: ledger.installation_consent,
         })
     })
@@ -176,12 +179,18 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
 #[tauri::command]
 pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageStatus, String> {
     let (files, available) = context(&window)?;
-    blocking(move || status(&files, available, prompt)).await
+    let home = window.label() == "main";
+    blocking(move || {
+        let mut result = status(&files, available, prompt)?;
+        result.reinvite &= home;
+        Ok(result)
+    })
+    .await
 }
 
 // The frontend calls this only after the default-on notice is rendered. A
 // prior or concurrent explicit off choice always wins; merely reading status
-// or opening a preview cannot enable sharing.
+// or opening usage details cannot enable sharing.
 fn notice_shown(files: &Files) -> io::Result<bool> {
     files.update(|ledger| {
         let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
@@ -199,6 +208,27 @@ pub async fn usage_notice_shown(window: WebviewWindow) -> Result<bool, String> {
         return Err(ERROR.into());
     }
     blocking(move || notice_shown(&files)).await
+}
+
+// Claim the optional Home invitation only after it has rendered. A legacy
+// off choice remains off; this is not an enrollment or migration.
+fn reinvite_shown(files: &Files) -> io::Result<bool> {
+    files.update(|ledger| {
+        let shown = ledger.choice == Some(false) && !ledger.installation_notice_seen;
+        if shown {
+            ledger.installation_notice_seen = true;
+        }
+        Ok(shown)
+    })
+}
+
+#[tauri::command]
+pub async fn usage_reinvite_shown(window: WebviewWindow) -> Result<bool, String> {
+    let (files, available) = context(&window)?;
+    if !available || window.label() != "main" {
+        return Err(ERROR.into());
+    }
+    blocking(move || reinvite_shown(&files)).await
 }
 
 fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Result<()> {
@@ -224,23 +254,14 @@ pub async fn usage_choose(window: WebviewWindow, enabled: bool) -> Result<(), St
     blocking(move || choose(&files, &CANCEL, enabled)).await
 }
 
-#[tauri::command]
-pub async fn usage_preview(window: WebviewWindow) -> Result<Option<String>, String> {
-    let (files, available) = context(&window)?;
-    if !available {
-        return Ok(None);
-    }
-    blocking(move || files.preview(SystemTime::now())).await
-}
-
 enum Outcome {
     Settled,
     Retry,
 }
 
 fn request(client: &Client, mut endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
-    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 3) {
-        endpoint.set_path("/v3/usage");
+    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 4) {
+        endpoint.set_path("/v4/usage");
     }
     client
         .post(endpoint)

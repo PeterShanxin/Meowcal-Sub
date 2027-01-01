@@ -166,7 +166,7 @@ export default {
             },
             {
               title: "Online only when needed",
-              body: "For setup downloads, updates, feedback you send, usage statistics you opt in to on eligible versions, or cloud AI name recognition you enable.",
+              body: "For setup downloads, updates, feedback you send, optional usage statistics on eligible versions, or cloud AI name recognition you enable.",
             },
             {
               title: "Optional usage statistics",
@@ -185,7 +185,7 @@ export default {
                 {
                   summary: "Session records",
                   details: [
-                    "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. From v0.19.0 they count from memory only: the app saves no session record and discards unsent counts when you close it.",
+                    "The app deletes records older than seven days at startup. Only completed sessions started during the current sharing period count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. From v0.19.0 they count from memory only: the app saves no session record and discards unsent counts when you close it.",
                   ],
                 },
               ],
@@ -211,10 +211,10 @@ export default {
                 {
                   summary: "Usage statistics",
                   details: [
-                    "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
+                    "Version 0.20.0 does not send usage statistics. Earlier eligible versions require opt-in. In the proposed update, previously unasked users receive a notice before sharing starts, subject to release privacy review; prior off choices stay off unless you turn sharing on. Choose **Usage details** in **Settings → Privacy** to review what is sent. Turning off sharing cancels pending sends. Counts already received cannot be withdrawn.",
                     `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
-                    "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and legacy daily totals for 13 months.",
-                    "The proposed update adds a random monthly installation code to count active reporting installations and installations affected by errors. No account or hardware identifiers are sent; counting keys expire after each day or month. New aggregate totals are kept long term. The app will show a short default-on notice only in releases approved for this scope, and keep prior off choices unchanged.",
+                    "The service uses your IP address to limit requests, discards the summary body and does not store IP addresses in the statistics database. It keeps a random ID per summary for eight days to avoid counting retries twice and legacy daily totals for 13 months.",
+                    "The proposed update estimates active reporting installations and those affected by errors from first-report and first-error markers by UTC day and month, without an installation identifier. Reinstalling, re-enabling or missed reports can change the estimates. New aggregate totals are kept long term. Prior monthly counting keys, if any, expire under their existing policy.",
                   ],
                 },
               ],

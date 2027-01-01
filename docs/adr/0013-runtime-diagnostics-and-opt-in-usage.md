@@ -103,7 +103,7 @@ Usage statistics are **off until the user turns them on**.
   request that ships the upload. A Store release enables upload only after the
   Partner Center disclosure is updated.
 
-### Amendment: monthly installation counts (unreleased, schema 3)
+### Historical candidate: monthly installation counts (legacy schema 3)
 
 A usage-heavy installation must not dominate the reliability picture. The
 candidate default-on scope sends a locally generated random v4 UUID for the
@@ -111,9 +111,12 @@ current UTC calendar month, never a hardware identifier. For an unchosen
 profile or an existing enabled participant, a rendered one-time notice
 enables the new scope; only after the notice is visible may new session data
 be enrolled. A recorded off choice, including an old dismissed invitation,
-is never overridden. Setup uses one short notice instead of an extra toggle;
-Home uses one compact dismiss-only row. Settings retains one clear switch
-and the full field details.
+is never overridden. A profile recorded off before the new policy may see one
+optional Home invitation, only after the invitation renders; seeing, ignoring
+or dismissing it never enables reporting. A new explicit off choice marks the
+invitation handled. A default-on notice and the optional invitation have
+separate native callbacks. The latter is not shown until the matching Home UI
+is ready. Settings retains a clear switch and a readable disclosure.
 
 The receiver separates daily and monthly period-scoped hashes and records only
 membership and six error-presence bits per period, not per-installation language,
@@ -133,6 +136,28 @@ where affirmative consent is required. If the exemption cannot be established
 for the distribution scope, retain opt-in collection. Existing Store upload
 and exact-version authorization gates remain in place; a UI prototype is
 not production authorization.
+
+### Amendment, 2027-01-01 (#759): identifier-free installation estimates (schema 4)
+
+Peter chose to remove the monthly random installation identifier from both
+distribution channels. The next release sends only an original UTC report day
+and local first-report/error markers per day and month, together with the
+existing bounded session rows and a random one-time summary receipt ID.
+No new installation code is generated, transmitted or retained. A new explicit
+wire schema preserves the ability to read earlier schemas and historical data.
+The server stores aggregate period totals without a device key. Legacy v3
+membership digests retain their existing expiry; this change does not rewrite
+historical server data.
+
+Read the old local ledger without changing consent or notice state; discard
+obsolete identifier/pending data before preparing any request. Internal exact-body tests verify that preparing a preview
+does not spend a marker; the UI no longer offers a raw summary. All first-report/error markers are durably reserved
+before sending, and retries reuse the exact original summary and date. A
+missing first contribution can cause under-counts, and clearing local state
+or re-enabling can cause over-counts. The dashboard must mark estimates and
+omit error shares with invalid denominators. This changes measurement scope,
+not the user's choice or the release's consent/disclosure gate. No old data
+is reconstructed or newly backfilled.
 
 ### Adoption Dashboard
 
@@ -174,7 +199,7 @@ of the repository.
   and the usage request are each inspected; feedback includes the record only
   when kept in the preview; nothing is sent while off, and turning it off
   cancels a pending send but keeps local records; each record is counted once
-  across a restart; the preview matches the request body; logging
+  across a restart; internal exact-body checks match the request body; logging
   Off leaves no record on disk; saved records expire.
 - Receiver tests: invalid payload rejected; counts added by acceptance day; no
   payload or IP address stored; unequal summaries, delayed delivery and a lost

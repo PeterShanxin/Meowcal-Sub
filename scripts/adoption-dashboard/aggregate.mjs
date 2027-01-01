@@ -120,27 +120,32 @@ export function buildUsageViews({
   const days = allRows.map((row) => row.day).sort();
   return {
     period: days.length ? { from: days[0], to: days.at(-1) } : null,
-    activeDaily: dailyInstallations.map(({ day, activeInstallations }) => ({
+    activeDaily: dailyInstallations.map(({ day, activeInstallations, estimated }) => ({
       day,
       activeInstallations,
+      ...(estimated ? { estimated: true } : {}),
     })),
-    activeMonthly: monthlyInstallations.map(({ month, activeInstallations }) => ({
+    activeMonthly: monthlyInstallations.map(({ month, activeInstallations, estimated }) => ({
       month,
       activeInstallations,
+      ...(estimated ? { estimated: true } : {}),
     })),
     deviceErrors: monthlyInstallations.flatMap(
-      ({ month, activeInstallations: measured, affectedInstallations }) =>
+      ({ month, activeInstallations: measured, affectedInstallations, estimated }) =>
         ERROR_CODES.flatMap((code) => {
           const affected = affectedInstallations[code];
-          return affected >= MIN_CELL && (affected === measured || measured - affected >= MIN_CELL)
-            ? [{ month, code, affected, measured }]
+          return affected >= MIN_CELL &&
+            ((estimated && affected > measured) ||
+              affected === measured ||
+              measured - affected >= MIN_CELL)
+            ? [{ month, code, affected, measured, ...(estimated ? { estimated: true } : {}) }]
             : [];
         }),
     ),
     ...(summaries.some((entry) => entry.coverage)
       ? {
           archivedSchema3Days: summaries
-            .filter((entry) => entry.coverage === "schema3-only")
+            .filter((entry) => ["schema3-only", "schema3-and-4"].includes(entry.coverage))
             .map((entry) => entry.day)
             .sort(),
         }

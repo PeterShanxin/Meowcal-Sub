@@ -136,7 +136,7 @@ flowchart TB
   model -.->|"The pack cannot be downloaded"| pack_failed
   all_done -.->|"The engine is not ready in time"| engine_failed
   all_done -.->|"No translation comes back"| sample_failed
-  ready -->|"Clicks Usage details"| stats_on
+  ready -->|"Clicks Go to Settings, then Usage details"| stats_on
   waiting_data -->|"Data arrives again"| model
   backup_source -->|"The backup source answers"| model
   pack_download -->|"The pack is installed"| all_done
@@ -246,7 +246,7 @@ flowchart TB
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
 | `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | The model is already installed. Setup goes on without the NPU files. |
-| `stats-on` | Statistics details | 统计详情 | app | The setup notice opens the details of the statistics, including what is excluded, counted and retained. Close the dialog to continue. |
+| `stats-on` | Statistics details | 统计详情 | app | From Setup, open Settings → Privacy and view Usage details, including what is excluded, counted and retained. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
 | `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |

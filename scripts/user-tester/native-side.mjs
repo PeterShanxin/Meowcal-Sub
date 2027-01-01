@@ -595,7 +595,6 @@ function canUse({ kind, installed, tag }, windowsLanguages) {
 export const FIXED_ANSWERS = {
   installed_from_msi: false,
   automatic_profile: null,
-  usage_preview: null,
   get_recognition_packs: { packs: [], installing: null },
   get_active_reader: null,
   set_overlay_surfaces: null,

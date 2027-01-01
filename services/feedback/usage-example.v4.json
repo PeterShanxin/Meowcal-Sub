@@ -1,0 +1,47 @@
+{
+  "schema": 4,
+  "summary": "a8ff46d2-bd26-4a2b-8371-8b1d6c80a919",
+  "sessions": [
+    {
+      "version": "0.16.0",
+      "arch": "arm64",
+      "source": "ru",
+      "target": "en",
+      "profile": "automatic",
+      "reader": "pack-eslav",
+      "routing": "default",
+      "backend": "npu",
+      "fallback": "packMissing",
+      "latency": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "errorCounts": {
+        "CAPTURE_FAILED": 0,
+        "DISPLAY_CHANGED": 0,
+        "OCR_FAILED": 1,
+        "OVERLAY_SEND_FAILED": 0,
+        "TRANSLATION_FAILED": 0,
+        "TRANSLATION_TIMEOUT": 7
+      }
+    }
+  ],
+  "contribution": {
+    "day": "2027-01-01",
+    "firstDay": true,
+    "firstMonth": true,
+    "dayErrors": [
+      "OCR_FAILED",
+      "TRANSLATION_TIMEOUT"
+    ],
+    "monthErrors": [
+      "OCR_FAILED",
+      "TRANSLATION_TIMEOUT"
+    ]
+  }
+}

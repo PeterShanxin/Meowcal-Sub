@@ -32,6 +32,7 @@ import {
   type SetupStep,
 } from "./setup-plan";
 import {
+  closeSetup,
   hasEngine,
   listenForSetup,
   loadDownloads,
@@ -328,12 +329,9 @@ export class MeowcalSetup extends LitElement implements SetupView {
     }
   }
 
-  private async close(): Promise<void> {
+  private async close(openPrivacy = false): Promise<void> {
     try {
-      await window.TauriBridge.invoke("close_engine_wizard", {
-        modelDownloaded: Boolean(this.sample) || this.existingEngine,
-        selectedModel: null,
-      });
+      await closeSetup(Boolean(this.sample) || this.existingEngine, openPrivacy);
     } catch (error) {
       this.error = errorMessage(error);
     }
@@ -378,6 +376,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       next: () => this.go(1),
       back: () => this.go(-1),
       close: () => void this.close(),
+      openPrivacy: () => void this.close(true),
       acceptModelTerms: (accepted: boolean) => (this.modelTermsAccepted = accepted),
       pickLanguage: (side: LanguageSide, value: string) => this.pickLanguage(side, value),
       swapLanguages: () => this.pickLanguage("swap"),

@@ -1,9 +1,9 @@
-//! The receiver owns schemas 2 and 3 in services/feedback/usage-schema.mjs.
+//! The receiver owns schemas 2 and 4 in services/feedback/usage-schema.mjs.
 //! Only fields defined here can cross the network.
 use super::super::record::{
     Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
 };
-use super::installation::Installation;
+use super::installation::Contribution;
 use meowcal_core::language_catalog::{LanguageCatalog, Reader};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -17,7 +17,7 @@ const MAX_COUNT: usize = 10_000;
 
 // Only diagnostics emitted as failed stages in feedback::trace::observe.
 // Each code counts affected sessions, never individual frame failures.
-const CODES: [&str; 6] = [
+pub(super) const CODES: [&str; 6] = [
     "CAPTURE_FAILED",
     "DISPLAY_CHANGED",
     "OCR_FAILED",
@@ -60,7 +60,7 @@ struct Summary<'a> {
     schema: u8,
     summary: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
-    installation: Option<&'a Installation>,
+    contribution: Option<&'a Contribution>,
     sessions: Vec<Row>,
 }
 
@@ -124,6 +124,7 @@ pub(super) struct Batch {
     pub id: Uuid,
     pub keys: Vec<String>,
     pub body: String,
+    pub observed_errors: Vec<String>,
 }
 
 impl Batch {
@@ -132,13 +133,13 @@ impl Batch {
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
     ) -> Option<Self> {
-        Self::build_with_installation(id, records, None)
+        Self::build_with_contribution(id, records, None)
     }
 
-    pub fn build_with_installation<'a>(
+    pub fn build_with_contribution<'a>(
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
-        installation: Option<&Installation>,
+        contribution: Option<&Contribution>,
     ) -> Option<Self> {
         if id.get_version() != Some(uuid::Version::Random)
             || id.get_variant() != uuid::Variant::RFC4122
@@ -146,9 +147,9 @@ impl Batch {
             return None;
         }
         let mut summary = Summary {
-            schema: if installation.is_some() { 3 } else { 2 },
+            schema: if contribution.is_some() { 4 } else { 2 },
             summary: id,
-            installation,
+            contribution,
             sessions: Vec::new(),
         };
         let mut keys = Vec::new();
@@ -209,7 +210,34 @@ impl Batch {
                 break;
             }
         }
-        let body = serde_json::to_string(&summary).ok()?;
-        (!keys.is_empty() && body.len() <= MAX_BYTES).then_some(Self { id, keys, body })
+        let body = if contribution.is_some() {
+            // The candidate and an exact retry use the same serialized key order.
+            serde_json::to_string(&serde_json::to_value(&summary).ok()?).ok()?
+        } else {
+            serde_json::to_string(&summary).ok()?
+        };
+        let observed_errors = CODES
+            .iter()
+            .filter(|code| {
+                summary
+                    .sessions
+                    .iter()
+                    .any(|row| row.errors.get(**code).is_some_and(|count| *count > 0))
+            })
+            .map(|code| (*code).to_owned())
+            .collect();
+        (!keys.is_empty() && body.len() <= MAX_BYTES).then_some(Self {
+            id,
+            keys,
+            body,
+            observed_errors,
+        })
+    }
+
+    pub fn set_contribution(&mut self, contribution: &Contribution) -> Option<()> {
+        let mut body: serde_json::Value = serde_json::from_str(&self.body).ok()?;
+        body["contribution"] = serde_json::to_value(contribution).ok()?;
+        self.body = serde_json::to_string(&body).ok()?;
+        (self.body.len() <= MAX_BYTES).then_some(())
     }
 }

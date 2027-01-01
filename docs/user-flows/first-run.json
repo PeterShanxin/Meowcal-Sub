@@ -503,8 +503,8 @@
         "zh": "统计详情"
       },
       "note": {
-        "en": "The setup notice opens the details of the statistics, including what is excluded, counted and retained. Close the dialog to continue.",
-        "zh": "从安装完成页打开统计详情，查看不分享的内容、统计范围与保留时间。关闭详情后继续。"
+        "en": "From Setup, open Settings → Privacy and view Usage details, including what is excluded, counted and retained.",
+        "zh": "从安装完成页进入设置 → 隐私，查看统计详情和不分享的内容、统计范围与保留时间。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -1479,8 +1479,8 @@
       "to": "stats-on",
       "kind": "option",
       "when": {
-        "en": "Clicks Usage details",
-        "zh": "点「统计详情」"
+        "en": "Clicks Go to Settings, then Usage details",
+        "zh": "点「去设置」后查看「统计详情」"
       }
     },
     {

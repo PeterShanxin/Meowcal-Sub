@@ -921,8 +921,8 @@
         "zh": "没分享时看统计详情"
       },
       "note": {
-        "en": "Opening this sends nothing. It explains each field.",
-        "zh": "打开看看不会发送任何东西。下面逐项说明会统计什么。"
+        "en": "Opening this sends nothing. It explains the data and retention.",
+        "zh": "打开看看不会发送任何东西。详情说明统计内容和保存方式。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -935,8 +935,8 @@
         "zh": "会发送的内容"
       },
       "note": {
-        "en": "Sharing is on. This is the exact text of the next summary, sent at most once a day. In a small window this text shrinks to one line, and the user scrolls in it.",
-        "zh": "已经打开分享。这就是下一次要发的原文，一天最多发一次。窗口小的时候，原文只剩一行高，要在里面滚动看。"
+        "en": "Sharing is on. The same readable details explain the reported data, how often it is sent and how it is stored.",
+        "zh": "已开启分享。详情说明发送的数据、发送频率和保存方式。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]

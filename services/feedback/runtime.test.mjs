@@ -28,6 +28,7 @@ function fixture(t) {
         "usage.mjs",
         "usage-schema.mjs",
         "usage-devices.mjs",
+        "usage-estimates.mjs",
       ]
         .map((name) => ({ type: "ESModule", path: join(root, name) }))
         .concat({ type: "ESModule", path: join(root, "marked"), contents: marked }),
@@ -352,4 +353,38 @@ test("workerd validates the desktop v2 fixture entirely inside the disposable wo
   const row = (await result.json()).days[0].sessions[0];
   assert.equal(row.measuredSessions, 7);
   assert.equal(row.errorCounts.TRANSLATION_TIMEOUT, 7);
+});
+
+test("workerd accepts identifier-free v4 contributions once and retains the legacy route", async (t) => {
+  const { runtime, usageToken } = fixture(t);
+  const body = JSON.parse(readFileSync(new URL("./usage-example.v4.json", import.meta.url), "utf8"));
+  const day = new Date().toISOString().slice(0, 10);
+  body.contribution.day = day;
+  const data = JSON.stringify(body);
+  const local = "https://feedback.test/v4/usage";
+  const send = () => runtime.dispatchFetch(local, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(data)) },
+    body: data,
+  });
+  for (let i = 0; i < 2; i++) {
+    const response = await send();
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { accepted: true });
+  }
+  const auth = { headers: { Authorization: "Bearer " + usageToken } };
+  const month = day.slice(0, 7);
+  const url = local + "/export/" + month;
+  assert.equal((await runtime.dispatchFetch(url)).status, 404);
+  const result = await (await runtime.dispatchFetch(url, auth)).json();
+  assert.equal(result.schema, 4);
+  assert.equal(result.installations.activeInstallations, 1);
+  assert.equal(result.installations.affectedInstallations.OCR_FAILED, 1);
+  assert.equal(result.installations.estimated, true);
+  assert.equal(result.days[0].summaries, 1);
+  assert.equal(result.days[0].sessions[0].measuredSessions, 7);
+  assert.ok(!JSON.stringify(result).includes(body.summary));
+  const legacy = await (await runtime.dispatchFetch("https://feedback.test/v3/usage/export/" + month, auth)).json();
+  assert.equal(legacy.schema, 3);
+  assert.equal(legacy.installations, null);
 });
