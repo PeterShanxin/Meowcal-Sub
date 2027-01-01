@@ -350,12 +350,14 @@ describe("release-specific content", () => {
   });
 
   it("labels the Store as an alternative to the Sub 1 installers", () => {
-    for (const [locale, prefix] of [
-      ["en", "Or get it from"],
-      ["zh-CN", "或从"],
+    for (const [locale, prefix, suffixMarkup] of [
+      ["en", "Or get it from", ""],
+      ["zh-CN", "或从", ' <span class="hint">下载</span>'],
     ]) {
       const html = renderPage("sub1", locale, release);
-      expect(html).toContain(`<span><span class="hint">${prefix}</span> Microsoft Store</span>`);
+      expect(html).toContain(
+        `<span><span class="hint">${prefix}</span> Microsoft Store${suffixMarkup}</span>`,
+      );
       expect(renderPage("sub2", locale, release)).not.toContain(
         `<span class="hint">${prefix}</span>`,
       );

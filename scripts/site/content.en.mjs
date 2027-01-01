@@ -61,6 +61,7 @@ export default {
       store: {
         prefix: "Or get it from",
         label: "Microsoft Store",
+        suffix: "",
         hint: "No warning, automatic updates",
         note: {
           text: "Microsoft reviews each update, so this version can be a little behind GitHub",

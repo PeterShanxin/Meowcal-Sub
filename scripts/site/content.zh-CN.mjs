@@ -50,6 +50,7 @@ export default {
       store: {
         prefix: "或从",
         label: "Microsoft Store",
+        suffix: "下载",
         hint: "不弹警告，自动更新",
         note: { text: "每次更新都要等微软审核，可能比 GitHub 版晚一些", label: "商店版本说明" },
       },
