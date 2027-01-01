@@ -140,7 +140,8 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
         : invoke(name, args);
     return bridge.event.emit("wizard-reset", false);
   });
-  await next.click();
+  // Reopening starts at the welcome step, just like a fresh Setup.
+  await start.click();
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("0 MB");
   await page.getByRole("button", { name: "Back", exact: true }).click();
