@@ -131,6 +131,8 @@ jobs:
           STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
           STORE_PACKAGE_VERSION: ${{ inputs.package_version }}
         run: |
+          node scripts/check-usage-release.mjs package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/build-store.ps1 -Architecture $env:PACKAGE_ARCHITECTURE `
             -PackageName $env:STORE_PACKAGE_NAME -Publisher $env:STORE_PUBLISHER `
             -PublisherDisplayName $env:STORE_PUBLISHER_DISPLAY_NAME -PackageVersion $env:STORE_PACKAGE_VERSION `

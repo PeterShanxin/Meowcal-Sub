@@ -31,10 +31,15 @@ foreach ($required in @(
 }
 $releaseWorkflow = Get-Content "$repositoryRoot/.github/workflows/release.yml" -Raw
 $preflight = Get-Content "$repositoryRoot/.github/workflows/release-preflight.yml" -Raw
-$approval = 'usage_release_version: ${{ vars.MEOWCAL_USAGE_APPROVED_VERSION == needs.validate.outputs.version && needs.validate.outputs.version || '''' }}'
+$approval = 'usage_release_version: ${{ needs.validate.outputs.version }}'
 if ([regex]::Matches($releaseWorkflow, [regex]::Escape($approval)).Count -ne 3 -or
     $preflight.Contains('usage_release_version')) {
     throw 'Only the release jobs may pass the explicitly approved product version.'
+}
+if ($releaseWorkflow.IndexOf('run: node scripts/check-usage-release.mjs release') -lt 0 -or
+    $releaseWorkflow.IndexOf('run: node scripts/check-usage-release.mjs release') -ge
+    $releaseWorkflow.IndexOf('- name: Reserve immutable release tag')) {
+    throw 'Usage approval must fail the release before its tag is reserved.'
 }
 $usageGuard = @'
 MEOWCAL_USAGE_ENABLED: >-
@@ -53,6 +58,9 @@ foreach ($variant in @('package', 'store-package')) {
         [regex]::Matches($workflow, '(?m)^      usage_release_version:').Count -ne 1 -or
         $workflow -notmatch '(?m)^  workflow_call:\r?\n    inputs:\r?\n      usage_release_version:') {
         throw "$variant must exclude manual, preflight, wrong-version and unapproved builds."
+    }
+    if (-not $workflow.Contains('node scripts/check-usage-release.mjs package')) {
+        throw "$variant must reject a disabled official release instead of building it."
     }
     if ($channel -eq 'store' -and -not $workflow.Contains(
         'MEOWCAL_STORE_USAGE_DISCLOSED: ${{ inputs.usage_release_version != '''' && vars.MEOWCAL_STORE_USAGE_DISCLOSED_VERSION == inputs.usage_release_version && ''1'' || ''0'' }}'
