@@ -355,7 +355,7 @@ describe("release-specific content", () => {
       ["zh-CN", "或从"],
     ]) {
       const html = renderPage("sub1", locale, release);
-      expect(html).toContain(`<span class="hint">${prefix}</span><span>Microsoft Store</span>`);
+      expect(html).toContain(`<span><span class="hint">${prefix}</span> Microsoft Store</span>`);
       expect(renderPage("sub2", locale, release)).not.toContain(
         `<span class="hint">${prefix}</span>`,
       );
