@@ -9,19 +9,21 @@ export async function capture(page, name) {
   }
 }
 
+/**
+ * Opens Home, or Setup at its last step, for one kind of user. `earlier` is what a
+ * previous version recorded, "on" or "off"; `seen` is whether this one already asked.
+ */
 export async function open(
   page,
   {
     available = true,
     language = "en",
     setup = false,
-    legacy = false,
-    optedOut = false,
+    earlier = null,
+    seen = false,
     compact = false,
     lastAreas = false,
     clipped = false,
-    legacyReinvite = false,
-    invitationSeen = false,
     family = defaultSettings.appearance.family,
     mode = defaultSettings.appearance.mode,
   } = {},
@@ -53,12 +55,12 @@ export async function open(
   }
   if (clipped) {
     const style = await page.addStyleTag({
-      content: ".usage-notice, .invite-card { max-height: 24px; overflow: hidden; }",
+      content: ".invite-card { max-height: 24px; overflow: hidden; }",
     });
     await style.evaluate((element) => (element.id = "usage-test-clipping"));
   }
   await page.evaluate(
-    ({ available, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen }) => {
+    ({ available, setup, earlier, seen, lastAreas }) => {
       // Use the real surfaces, but no native data, consent storage or network.
       document.querySelector("#browser-mode-indicator")?.remove();
       const bridge = window.TauriBridge;
@@ -66,15 +68,16 @@ export async function open(
       bridge.isBrowserMode = () => false;
       const state = (window.usageTest = {
         decisions: [],
-        noticeReceipts: 0,
-        inviteReceipts: 0,
-        invitationSeen,
+        invitations: 0,
         wizardClose: null,
         fail: false,
-        asked: optedOut,
-        enabled: legacy && !optedOut,
+        choice: earlier && earlier === "on",
         installation_consent: false,
+        seen,
       });
+      // As `Ledger::asks` in usage/queue/ledger.rs.
+      const asks = () =>
+        available && !state.seen && (setup ? state.choice === null : state.choice !== true);
       bridge.invoke = async (method, args) => {
         if (method === "automatic_profile") return null;
         if (method === "close_engine_wizard") {
@@ -82,43 +85,24 @@ export async function open(
           return;
         }
         if (method === "usage_status") {
-          const ask = available && !state.asked && args.prompt;
           return {
             available,
-            ask,
-            reinvite:
-              available &&
-              args.prompt &&
-              legacyReinvite &&
-              optedOut &&
-              !state.enabled &&
-              !state.invitationSeen,
-            enabled: state.enabled,
+            ask: args.prompt && asks(),
+            enabled: state.choice === true,
             installation_consent: state.installation_consent,
           };
         }
-        if (method === "usage_notice_shown") {
-          state.noticeReceipts++;
-          if (!state.asked) {
-            state.asked = true;
-            state.enabled = true;
-            state.installation_consent = true;
-          }
-          return state.enabled && state.installation_consent;
-        }
-        if (method === "usage_reinvite_shown") {
-          state.inviteReceipts++;
-          if (!legacyReinvite || !optedOut || state.enabled || state.invitationSeen) return false;
-          state.invitationSeen = true;
-          return true;
+        if (method === "usage_invitation_shown") {
+          state.invitations++;
+          const asked = asks();
+          state.seen = true;
+          return asked;
         }
         if (method === "usage_choose") {
           if (state.fail) throw new Error("Save failed");
           state.decisions.push(args.enabled);
-          state.enabled = args.enabled;
-          state.installation_consent = args.enabled;
-          state.asked = true;
-          state.invitationSeen = true;
+          state.choice = state.installation_consent = args.enabled;
+          state.seen = true;
           return;
         }
         return invoke(method, args);
@@ -138,8 +122,26 @@ export async function open(
         });
       }
     },
-    { available, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen },
+    { available, setup, earlier, seen, lastAreas },
   );
 }
 
 export const button = (page, name) => page.getByRole("button", { name, exact: true });
+
+/** What the native side recorded so far. */
+export const recorded = (page) =>
+  page.evaluate(() => {
+    const { decisions, invitations, choice } = window.usageTest;
+    return { decisions, invitations, choice };
+  });
+
+/** Lets a receipt be sent, when one would be. */
+export const settle = (page) =>
+  page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+export async function openPrivacy(page, zh = false) {
+  await button(page, zh ? "设置" : "Settings").click();
+  await button(page, zh ? "隐私" : "Privacy").click();
+}

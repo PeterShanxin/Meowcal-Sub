@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+import { button, capture, open, recorded } from "./usage-test-helpers.mjs";
+
+const answers = (zh) => ({
+  yes: zh ? "开启统计并继续" : "Share and continue",
+  no: zh ? "不启用并继续" : "Continue without sharing",
+});
+
+for (const family of ["sketch", "minimal", "classic"]) {
+  for (const language of ["en", "zh-CN"]) {
+    const zh = language === "zh-CN";
+    const { yes, no } = answers(zh);
+    const label = family + " " + language;
+
+    test(label + " Setup asks with two plain answers", async ({ page }) => {
+      await open(page, { setup: true, language, family });
+      const card = page.locator(".usage-consent");
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(card).toContainText(zh ? "可随时关闭" : "You can turn it off anytime");
+      await expect(card.locator(".usage-faces span")).toHaveCount(6);
+      await expect(card.locator(".usage-faces")).toBeInViewport({ ratio: 1 });
+      await expect(button(page, zh ? "打开应用" : "Open app")).toHaveCount(0);
+      await expect(button(page, yes)).toBeEnabled();
+      await expect(button(page, no)).toBeEnabled();
+      const [primary, secondary] = [
+        await button(page, yes).boundingBox(),
+        await button(page, no).boundingBox(),
+      ];
+      expect(secondary.height).toBe(primary.height);
+      await capture(page, [family, language, "setup"].join("-"));
+      await card.getByRole("button", { name: zh ? "详情" : "Details", exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await button(page, zh ? "关闭" : "Close").click();
+      // Nothing is on, recorded or used up before the answer.
+      expect(await recorded(page)).toEqual({ decisions: [], invitations: 0, choice: null });
+    });
+
+    test(label + " Setup fits the smallest window", async ({ page }) => {
+      await open(page, { setup: true, language, family, compact: true });
+      await expect(page.locator(".usage-consent")).toBeVisible();
+      await expect(button(page, yes)).toBeInViewport({ ratio: 1 });
+      await expect(button(page, no)).toBeInViewport({ ratio: 1 });
+      const { width, hidden } = await page.locator(".wizard-content").evaluate((box) => ({
+        width: document.documentElement.scrollWidth,
+        hidden: box.scrollHeight - box.clientHeight,
+      }));
+      expect(width).toBe(560);
+      expect(hidden).toBeLessThanOrEqual(1);
+      await capture(page, [family, language, "setup-compact"].join("-"));
+    });
+  }
+}
+
+for (const enabled of [true, false]) {
+  test(`Setup finishes with sharing ${enabled ? "on" : "off"}`, async ({ page }) => {
+    await open(page, { setup: true });
+    await button(page, enabled ? answers().yes : answers().no).click();
+    await expect
+      .poll(() => page.evaluate(() => window.usageTest.wizardClose))
+      .toMatchObject({ modelDownloaded: true });
+    expect((await recorded(page)).decisions).toEqual([enabled]);
+  });
+}
+
+test("an answer that cannot be saved keeps Setup open", async ({ page }) => {
+  await open(page, { setup: true });
+  await page.evaluate(() => (window.usageTest.fail = true));
+  await button(page, answers().yes).click();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t save");
+  expect(await page.evaluate(() => window.usageTest.wizardClose)).toBeNull();
+  await page.evaluate(() => (window.usageTest.fail = false));
+  await button(page, answers().no).click();
+  await expect.poll(() => page.evaluate(() => window.usageTest.wizardClose)).not.toBeNull();
+  expect((await recorded(page)).decisions).toEqual([false]);
+});
+
+for (const options of [{ earlier: "on" }, { earlier: "off" }, { available: false }]) {
+  test("Setup does not ask with " + JSON.stringify(options), async ({ page }) => {
+    await open(page, { setup: true, ...options });
+    await expect(button(page, "Open app")).toBeEnabled();
+    await expect(page.locator(".usage-consent")).toHaveCount(0);
+  });
+}

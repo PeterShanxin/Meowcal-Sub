@@ -589,15 +589,15 @@
       "id": "usage-question",
       "stage": "after",
       "title": {
-        "en": "A one-time notice",
-        "zh": "一次性通知"
+        "en": "One last question about statistics",
+        "zh": "统计再问最后一次"
       },
       "note": {
-        "en": "Default-on notice for previously unchosen profiles and existing enabled participants. Prior off choices stay off; gated builds do not show a notice.",
-        "zh": "尚未作出选择的用户和原本开启的参与者才会看到默认开启通知。旧有关闭状态保留；未开通统计的版本不提示。"
+        "en": "For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on. Who already shares goes on in the earlier scope and sees nothing.",
+        "zh": "旧版选过不分享，或者从没选过的人会看到，只出现一次，不点开启就一直是关的。原本开着的人按原来的范围继续，不会看到它。"
       },
       "shot": "app",
-      "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
+      "code": ["src/ui/usage-invite.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
     },
     {
       "id": "npu-offer",
@@ -1420,8 +1420,8 @@
       "to": "usage-question",
       "kind": "option",
       "when": {
-        "en": "Usage notice not yet shown",
-        "zh": "尚未显示过统计通知"
+        "en": "Not sharing, and not asked by this version or a later one",
+        "zh": "没开统计，新版也还没问过"
       }
     },
     {
@@ -1483,8 +1483,8 @@
       "to": "new-home",
       "kind": "link",
       "when": {
-        "en": "Clicks Got it",
-        "zh": "点「知道了」"
+        "en": "Turns it on or dismisses it",
+        "zh": "点「开启」或关掉"
       }
     },
     {

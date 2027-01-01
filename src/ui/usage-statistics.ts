@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
+import { keptRows, sentRows, type DetailRow } from "./usage-detail-rows";
 import { invitation, peekingCat } from "./usage-invite";
 import { shownFamily } from "./theme";
 import "../styles/usage-details-themes.css";
@@ -21,6 +22,15 @@ export interface UsageStatus {
 
 /** An earlier user is told about one thing at a time. */
 let deferThemeNoticeThisRun = false;
+
+const list = (rows: DetailRow[]) =>
+  html`<dl class="usage-category-list">
+    ${rows.map(
+      ([name, text]) =>
+        html`<dt>${name}</dt>
+          <dd>${text}</dd>`,
+    )}
+  </dl>`;
 
 /** Consent lives outside the settings autosave queue. Opening details never opts in. */
 @customElement("meowcal-usage")
@@ -114,63 +124,11 @@ export class UsageStatistics extends LitElement {
         </div>
         <section class="usage-category" aria-labelledby="usage-category-heading">
           <h3 id="usage-category-heading">${t("What we send")}</h3>
-          <dl class="usage-category-list">
-            <dt>${t("App usage")}</dt>
-            <dd>
-              ${t(
-                "Session counts, language pairs, app version and processor type (x64 or ARM64). Recognition mode (chosen, default or unknown), reader used and why it switched. Translation processor (CPU, GPU, NPU or unknown).",
-              )}
-            </dd>
-            <dt>${t("Performance and errors")}</dt>
-            <dd>
-              ${
-                deviceCounts
-                  ? t(
-                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors. Whether each error type is first reported that UTC day or month.",
-                    )
-                  : t(
-                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors.",
-                    )
-              }
-            </dd>
-            ${
-              deviceCounts
-                ? html`<dt>${t("Active installations")}</dt>
-                    <dd>
-                      ${t(
-                        "We send the original report date and whether it is the first report of the UTC day or month. No device identifier. Counts are estimates; missed reports, reinstalling or re-enabling can change them.",
-                      )}
-                    </dd>`
-                : nothing
-            }
-          </dl>
+          ${list(sentRows(deviceCounts))}
         </section>
         <section class="usage-retention" aria-labelledby="usage-retention-heading">
           <h3 id="usage-retention-heading">${t("Sending and storage")}</h3>
-          <dl class="usage-category-list">
-            <dt>${t("How often")}</dt>
-            <dd>
-              ${t(
-                "At most once every 24 hours, for sessions started while sharing is on. Each summary has a format version and a random number, reused only to avoid double-counting retries.",
-              )}
-            </dd>
-            <dt>${t("Turning it off")}</dt>
-            <dd>${t("Anytime in Settings → Privacy. Unsent statistics are cancelled.")}</dd>
-            <dt>${t("Kept on this PC")}</dt>
-            <dd>
-              ${t(
-                "Session records stay for 7 days for feedback. With logging off, session records stay in memory only.",
-              )}
-            </dd>
-            <dt>${t("Kept on our server")}</dt>
-            <dd>
-              ${
-                deviceCounts
-                  ? t("Aggregate totals long term; summary numbers for 8 days.")
-                  : t("Daily totals for 13 months; summary numbers for 8 days.")
-              }
-            </dd>
-          </dl>
+          ${list(keptRows(deviceCounts))}
         </section>
       </div>
     </dialog>`;

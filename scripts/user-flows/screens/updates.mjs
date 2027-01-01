@@ -329,16 +329,15 @@ export const screens = {
     const app = await home(c, {
       answers: {
         ...used,
-        usage_notice_shown: () => true,
-        usage_status: () => ({
+        usage_status: ({ prompt }) => ({
           available: true,
-          enabled: true,
-          ask: true,
-          installation_consent: true,
+          enabled: false,
+          ask: prompt,
+          installation_consent: false,
         }),
       },
     });
-    await app.page.locator(".usage-notice").waitFor();
+    await app.page.locator(".invite-card").waitFor();
     return app.picture();
   },
   "npu-offer": async (c) => {

@@ -79,7 +79,7 @@
   border-color: var(--line);
 
   & header {
-    padding: 20px 18px 8px 28px;
+    padding: 14px 18px 6px 28px;
     border-bottom: 0;
   }
 
@@ -94,8 +94,8 @@
   }
 
   & .usage-details {
-    gap: 24px;
-    padding: 0 28px 24px;
+    gap: 18px;
+    padding: 0 28px 18px;
     background: var(--band);
   }
 
@@ -133,7 +133,7 @@
   /* One label column for both parts. */
   & .usage-category-list {
     grid-template-columns: 84px minmax(0, 1fr);
-    gap: 7px 22px;
+    gap: 5px 22px;
 
     &:lang(en) {
       grid-template-columns: 128px minmax(0, 1fr);

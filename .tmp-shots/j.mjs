@@ -59,6 +59,18 @@ if (old) {
   const p = [];
   for (const t of list) { const x = await s(t, "zh-CN"); save(`${tag}-${t}`, x); p.push(x); }
   await sheet(tag, p, p.length, 1020, 750);
+} else if (what === "details") {
+  const p = [];
+  for (const [t, l, size] of [["sketch", "zh-CN"], ["minimal", "zh-CN"], ["classicL", "zh-CN"], ["sketchL", "en-US"], ["minimalL", "en-US"], ["classic", "en-US"], ["sketch", "zh-CN", SMALL], ["minimal", "zh-CN", SMALL], ["classic", "zh-CN", SMALL]]) {
+    const app = await setup(t, l, size);
+    await app.page.locator(".usage-consent .link-button").click();
+    await app.page.locator(".usage-dialog[open]").waitFor();
+    await app.page.waitForTimeout(500);
+    report[`${t}-${l}-${(size ?? WINDOW).width}`] = await fit(app.page, ".usage-details");
+    p.push(await app.picture());
+    await app.close();
+  }
+  await sheet("DT", p, 3, 1360, 1044);
 } else if (what === "flow") {
   const { screens } = await import("./screens/first-run.mjs");
   const locale = "zh-CN";

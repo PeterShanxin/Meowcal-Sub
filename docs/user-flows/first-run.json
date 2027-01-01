@@ -433,11 +433,11 @@
         "zh": "安装完成"
       },
       "note": {
-        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice.",
-        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并显示一句默认开启使用统计的提示。"
+        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks whether to share usage statistics. Each of the two answers also finishes Setup. Nothing is shared before an answer; closing the window leaves the question to Home.",
+        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，再问要不要分享使用统计。两个按钮点哪个都会完成安装；没选之前不会分享，直接关掉窗口就由首页再问一次。"
       },
       "shot": "app",
-      "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]
+      "code": ["src/ui/setup-steps.ts", "src/ui/usage-consent.ts"]
     },
     {
       "id": "waiting-data",
@@ -496,15 +496,15 @@
       "code": ["src/ui/setup-plan.ts"]
     },
     {
-      "id": "stats-on",
+      "id": "stats-details",
       "stage": "install",
       "title": {
         "en": "Statistics details",
         "zh": "统计详情"
       },
       "note": {
-        "en": "From Setup, open Settings → Privacy and view Usage details, including what is excluded, counted and retained.",
-        "zh": "从安装完成页进入设置 → 隐私，查看统计详情和不分享的内容、统计范围与保留时间。"
+        "en": "Before choosing: what is never sent, each field that is, and how long it stays.",
+        "zh": "选之前就能看：哪些绝不发送、发送哪几项、各保留多久。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -1371,8 +1371,8 @@
       "to": "home",
       "kind": "main",
       "when": {
-        "en": "Clicks Open app",
-        "zh": "点「打开应用」"
+        "en": "Answers the question about statistics",
+        "zh": "选好要不要分享统计"
       }
     },
     {
@@ -1476,11 +1476,11 @@
     },
     {
       "from": "ready",
-      "to": "stats-on",
+      "to": "stats-details",
       "kind": "option",
       "when": {
-        "en": "Clicks Go to Settings, then Usage details",
-        "zh": "点「去设置」后查看「统计详情」"
+        "en": "Clicks Details",
+        "zh": "点「详情」"
       }
     },
     {
@@ -1628,7 +1628,7 @@
       }
     },
     {
-      "from": "stats-on",
+      "from": "stats-details",
       "to": "ready",
       "kind": "link",
       "when": {

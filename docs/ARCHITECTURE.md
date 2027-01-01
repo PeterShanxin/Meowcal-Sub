@@ -474,11 +474,12 @@ After a valid GitHub issue receipt, Rust records the issue number, submitted pub
 Deploy the schema 4 receiver before distributing a schema 4 client. Released clients keep their existing endpoints.
 
 The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
-own consent file and no browser send endpoint. Home and Setup display a
-shared one-time notice for profiles that have never been asked. The candidate
-enables sharing only when the notice is readable. A recorded off choice stays
-off; the one-time Home invitation cannot enable sharing without an explicit
-choice. Settings → Privacy can change that choice independently of settings
+own consent file and no browser send endpoint. `Ledger::asks` decides who still
+has the question: Setup (`ui/usage-consent.ts`) asks a profile without an answer,
+and Home (`ui/usage-invite.ts`) asks once more, also a profile that an earlier
+version recorded as off. Home uses the question up when its card can be read, and
+any answer in this version settles it. Showing a question never enables sharing.
+Settings → Privacy can change that choice independently of settings
 autosave. The worker only
 starts for an explicitly authorized stable version and channel. A release
 profile alone cannot enable uploads. See the [build and QA controls](../services/feedback/README.md#usage-statistics-unreleased). Store builds additionally require the
@@ -513,7 +514,7 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
-In the proposed schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Existing off choices remain off; legacy enabled choices use v2 until the notice is displayed. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
+In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Consent recorded by an earlier version keeps sending schema 2 until the user turns sharing off and on again. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
 
 The receiver owns the versioned usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). It validates

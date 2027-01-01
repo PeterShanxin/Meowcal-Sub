@@ -17,6 +17,6 @@ if ($What -ne "none") { node scripts/user-flows/j.mjs new $What 2>&1 | % { "$_" 
 if ($Tests) {
   'import c from "./playwright.config.mjs"; export default { ...c, webServer: [c.webServer[1]] };' | Set-Content -Encoding ascii pw-local.config.mjs
   $env:MEOWCAL_BROWSER_CHANNEL = "msedge"
-  node ..\..\..\node_modules\@playwright\test\cli.js test -c pw-local.config.mjs browser.usage- --reporter=line 2>&1 | Select-String 'Error:|Expected|Received|unexpected value|failed|passed|^    \[Google' | % { "$_" }
+  node ..\..\..\node_modules\@playwright\test\cli.js test -c pw-local.config.mjs browser.usage- browser.smoke browser.ui-audit --reporter=line 2>&1 | Select-String 'Error:|Expected|Received|unexpected value|failed|passed|^    \[Google' | % { "$_" }
 }
 "EXIT"

@@ -228,38 +228,10 @@ export const screens = {
     return app.picture();
   },
   ready: async (c) => (await atReady(c)).picture(),
-  "stats-on": async (c) => {
+  "stats-details": async (c) => {
     const app = await atReady(c);
-    if (await app.page.locator(".usage-setup-notice").count()) {
-      const settings = app.page.locator(".usage-setup-notice").getByRole("button", {
-        name: app.say("Go to Settings"),
-      });
-      if (await settings.count()) {
-        await app.press("Go to Settings");
-        const privacy = await home(c, {
-          answers: {
-            usage_status: () => ({
-              available: true,
-              enabled: true,
-              ask: false,
-              installation_consent: true,
-            }),
-          },
-        });
-        await privacy.press("Settings");
-        await privacy.press("Privacy");
-        await privacy.press("Usage details");
-        await privacy.page.locator(".usage-dialog[open]").waitFor();
-        return privacy.picture();
-      }
-      await app.press("Usage details");
-      await app.page.locator(".usage-dialog[open]").waitFor();
-    } else {
-      // Historical app checkouts still expose a setup opt-in switch.
-      const toggle = app.page.locator("#usage-switch");
-      if (!(await toggle.isChecked())) await toggle.check();
-      await toggle.waitFor();
-    }
+    await app.press("Details");
+    await app.page.locator(".usage-dialog[open]").waitFor();
     return app.picture();
   },
   "waiting-data": setupScreen([

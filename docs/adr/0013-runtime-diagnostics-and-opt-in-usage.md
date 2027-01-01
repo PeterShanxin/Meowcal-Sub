@@ -56,7 +56,8 @@ the public issue. ADR-0008 and ADR-0010 otherwise apply unchanged.
 Usage statistics are **off until the user turns them on**.
 
 - **Asking.** Setup asks once, on its final step. Existing users see one
-  dismissible card on Home after the upgrade. Settings → Privacy holds the
+  dismissible card on Home after the upgrade. The amendment of 2027-01-01 on
+  asking below says who sees which. Settings → Privacy holds the
   switch at all times. The request is short and sincere: a small project that
   improves by knowing which languages and readers people actually use, with no
   subtitles, screenshots or personal data. A "See exactly what is sent" link
@@ -158,6 +159,26 @@ or re-enabling can cause over-counts. The dashboard must mark estimates and
 omit error shares with invalid denominators. This changes measurement scope,
 not the user's choice or the release's consent/disclosure gate. No old data
 is reconstructed or newly backfilled.
+
+### Amendment, 2027-01-01 (#759): an explicit answer, and one last question
+
+The default-on scope above was never released and is withdrawn. One rule holds in
+every region and distribution channel: sharing is off until the user turns it on.
+
+- **Setup** ends with two answers of equal size, **Share and continue** and
+  **Continue without sharing**. Both finish Setup. The details are one click away
+  before the choice. Closing the window records no answer.
+- **Home** asks once more when this version has no answer and sharing is off: after
+  Setup was closed without one, after an upgrade of a profile that was never asked,
+  and for a profile that an earlier version recorded as off. The card counts as
+  shown when it can be read. Ignoring or dismissing it leaves sharing off, and no
+  later version asks again.
+- **An answer in this version is final**, also one given in Settings.
+- **Sharing from an earlier version** continues in the scope that was agreed to
+  (schema 2). Only turning sharing on in this version covers the schema 4 fields.
+
+This gives up the larger sample of a default-on release. Whoever reads the counts
+treats them as direction, as before.
 
 ### Adoption Dashboard
 
