@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { button, capture, open, recorded } from "./usage-test-helpers.mjs";
 
 const answers = (zh) => ({
-  yes: zh ? "开启统计并继续" : "Share and continue",
-  no: zh ? "不启用并继续" : "Continue without sharing",
+  yes: zh ? "愿意，开启使用统计" : "Sure, turn on usage statistics",
+  no: zh ? "不用了" : "No thanks",
 });
 
 for (const family of ["sketch", "minimal", "classic"]) {
@@ -21,6 +21,10 @@ for (const family of ["sketch", "minimal", "classic"]) {
       await expect(card.locator(".usage-faces")).toBeInViewport({ ratio: 1 });
       await expect(button(page, zh ? "打开应用" : "Open app")).toHaveCount(0);
       await expect(button(page, yes)).toBeEnabled();
+      await expect(button(page, yes)).toHaveText(zh ? "愿意" : "Sure");
+      await expect(card.getByRole("heading")).toHaveText(
+        zh ? "帮助改进妙影的功能和性能？" : "Help improve features and performance?",
+      );
       await expect(button(page, no)).toBeEnabled();
       const [primary, secondary] = [
         await button(page, yes).boundingBox(),

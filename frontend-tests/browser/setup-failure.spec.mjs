@@ -78,8 +78,8 @@ async function openDownloads(page, { sourceLanguage = "en", size = { width: 680,
   await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
   await page.setViewportSize(size);
   await page.goto("/wizard.html");
-  for (let i = 0; i < 2; i++)
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
 async function startInstall(page, locale = "en") {
@@ -424,6 +424,6 @@ test("Setup repairs its Core when it cannot run, and goes on", async ({ page }) 
   await repair.click();
   await page.waitForFunction(() => typeof window.finishRepair === "function");
   await page.evaluate(() => window.finishRepair());
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
   await expect(alert).toHaveCount(0);
 });

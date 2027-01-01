@@ -12,7 +12,7 @@
   right: 24px;
   bottom: 0;
   z-index: 2;
-  width: 412px;
+  width: 424px;
   clip-path: inset(-20px -20px 0);
 
   & > * {

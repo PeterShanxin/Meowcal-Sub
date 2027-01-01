@@ -37,7 +37,7 @@ const setup = (c, options = {}) =>
 
 async function atLanguages(c, options) {
   const app = await setup(c, options);
-  await app.press("Continue");
+  await app.press("Start");
   await app.sees("Choose your languages");
   return app;
 }
@@ -149,7 +149,7 @@ export const screens = {
   // Set up
   welcome: async (c) => {
     const app = await setup(c);
-    await app.page.locator(".wizard-footer .primary-button:enabled").waitFor();
+    await app.page.locator(".wizard-welcome .primary-button:enabled").waitFor();
     return app.picture();
   },
   languages: async (c) => (await atLanguages(c, { settings: {} })).picture(),

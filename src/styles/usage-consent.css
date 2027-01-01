@@ -153,24 +153,9 @@
   line-height: 1.7;
 }
 
-/* Minimal: the question lies on its band, as the details do. */
-[data-family="minimal"] .usage-consent {
-  background: var(--band);
-  border-color: transparent;
-
-  & h2 {
-    font-size: 17px;
-    font-weight: 650;
-  }
-}
-
 @media (max-width: 619px) {
   .usage-consent {
     padding: 10px 14px;
-  }
-
-  [data-family="minimal"] .usage-consent h2 {
-    font-size: 15px;
   }
 
   .usage-answers :is(.primary-button.compact, .secondary-button) {

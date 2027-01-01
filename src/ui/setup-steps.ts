@@ -109,29 +109,13 @@ function loadingSettings(): TemplateResult {
   </section>`;
 }
 
-function welcome(view: SetupView): TemplateResult {
-  const stages = [
-    [t("Choose your languages"), t("The language you watch and the one you read.")],
-    [t("Review the downloads"), t("Each item and its size, before anything downloads.")],
-    [t("Install and test"), t("Setup checks the engine with a sample translation.")],
-  ];
-  return html`<section class="wizard-content">
-    ${drawing("birds")}
-    ${heading(
-      t("Welcome to Meowcal Sub"),
-      t("Meowcal Sub reads subtitles on your screen and translates them on this PC."),
-    )}
-    <div class="wizard-body">
-      <ol class="setup-stages">
-        ${stages.map(
-          ([title, detail], index) =>
-            html`<li>
-              <span class="setup-stage-number" aria-hidden="true">${index + 1}</span>
-              <span><strong>${title}</strong><small>${detail}</small></span>
-            </li>`,
-        )}
-      </ol>
-      ${errorNote(view)}
+function welcome(view: SetupView, actions: SetupActions): TemplateResult {
+  return html`<section class="wizard-content wizard-welcome">
+    ${drawing("premiere")}
+    <h1 tabindex="-1">${t("Welcome to Meowcal Sub")}</h1>
+    <div class="welcome-start">
+      <p>${t("Foreign subtitles, translated as you watch.")}</p>
+      ${errorNote(view)} ${primaryAction(view, actions)}
     </div>
   </section>`;
 }
@@ -140,12 +124,7 @@ function chooseLanguages(view: SetupView, actions: SetupActions): TemplateResult
   const settings = view.settings;
   if (!settings) return loadingSettings();
   return html`<section class="wizard-content">
-    ${heading(
-      t("Choose your languages"),
-      t(
-        "Meowcal Sub reads subtitles in the first language and translates them into the second. You can change them later on Home.",
-      ),
-    )}
+    ${heading(t("Choose your languages"))}
     <div class="wizard-body setup-languages" ?data-asked=${view.asked}>
       <meowcal-language-pair
         .sources=${sourceLanguages}
@@ -186,10 +165,7 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
         />
         <span>${t("I agree to the model license and usage terms.")}</span>
       </label>
-      <div class="model-disclosure">
-        <p>${t("The AI translation model comes from Tencent, so its terms come first.")}</p>
-        ${renderProvider()} ${renderModelLicense()}
-      </div>
+      <div class="model-disclosure">${renderProvider()} ${renderModelLicense()}</div>
       ${errorNote(view)}
     </div>
   </section>`;
@@ -208,7 +184,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
         ? unsupportedPc(view.supportCode) || link
           ? undefined
           : t("Finished items stay installed. Try again to continue where it stopped.")
-        : t("You can keep using this PC while Setup works."),
+        : undefined,
     )}
     <div class="wizard-body">
       ${failed ? nothing : overallProgress(view.overall)}
@@ -278,7 +254,7 @@ function finish(view: SetupView): TemplateResult {
 export function renderStep(view: SetupView, actions: SetupActions): TemplateResult {
   switch (view.step) {
     case "welcome":
-      return welcome(view);
+      return welcome(view, actions);
     case "languages":
       return chooseLanguages(view, actions);
     case "downloads":
@@ -352,7 +328,7 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
         ?disabled=${view.loading}
         @click=${view.settings ? actions.next : actions.retryLoad}
       >
-        ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Continue") : t(view.coreMissing ? "Repair" : "Try again")}
+        ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Start") : t(view.coreMissing ? "Repair" : "Try again")}
         ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : view.coreMissing ? "wrench" : "redo", view.loading ? "spin" : "")}
       </button>`
     );
@@ -373,25 +349,22 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
 }
 
 export function renderFooter(view: SetupView, actions: SetupActions): TemplateResult {
-  // The pages before and after are no steps, so the count is that of the welcome list.
-  const steps = view.steps.filter((step) => step !== "welcome" && step !== "ready");
-  const index = steps.findIndex((step) => step === view.step) + 1;
+  if (view.step === "welcome") return html``;
+  const steps = view.steps.filter((step) => step !== "welcome");
+  const index = steps.indexOf(view.step) + 1;
   const label = t("Step {step} of {total}", { step: index, total: steps.length });
-  return html`<footer class="wizard-footer" aria-label=${index ? label : nothing}>
+  return html`<footer class="wizard-footer" aria-label=${steps.length > 1 ? label : nothing}>
     ${quietAction(view, actions)}
     ${
-      !index
+      steps.length < 2
         ? nothing
-        : html`<div class="step-indicator">
-            <span>${label}</span>
-            <span class="step-dots" aria-hidden="true">
-              ${steps.map(
-                (_, position) =>
-                  html`<i
-                    class=${position + 1 === index ? "current" : position + 1 < index ? "done" : ""}
-                  ></i>`,
-              )}
-            </span>
+        : html`<div class="step-dots" aria-hidden="true">
+            ${steps.map(
+              (_, position) =>
+                html`<i
+                  class=${position + 1 === index ? "current" : position + 1 < index ? "done" : ""}
+                ></i>`,
+            )}
           </div>`
     }
     ${primaryAction(view, actions)}

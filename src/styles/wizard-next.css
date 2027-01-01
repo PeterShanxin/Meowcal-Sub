@@ -2,6 +2,11 @@
   grid-template-rows: 32px minmax(0, 1fr) 56px;
 }
 
+/* The first page carries its own button. */
+.wizard-frame:has(.wizard-welcome) {
+  grid-template-rows: 32px minmax(0, 1fr);
+}
+
 .wizard-footer {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -76,14 +81,6 @@
   outline-offset: 2px;
 }
 
-.step-indicator {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-3);
-  font-size: var(--type-label);
-}
-
 .step-dots {
   display: flex;
   gap: 6px;
@@ -106,12 +103,6 @@
   border-radius: 3px;
 }
 
-@media (max-width: 620px) {
-  .step-indicator > span:first-child {
-    display: none;
-  }
-}
-
 @media (max-width: 559px) {
   .wizard-footer {
     grid-template-columns: auto minmax(0, 1fr);
@@ -119,7 +110,7 @@
     padding-inline: 12px;
   }
 
-  .step-indicator {
+  .step-dots {
     display: none;
   }
 

@@ -105,7 +105,7 @@ flowchart TB
   site -->|"Picks the portable ZIP"| portable
   store -->|"Clicks Open"| welcome
   portable -->|"Opens Meowcal Sub.exe"| welcome
-  welcome ==>|"Clicks Continue"| languages
+  welcome ==>|"Clicks Start"| languages
   languages ==>|"Clicks Original subtitles"| language_list
   language_list ==>|"Picks a language and clicks Continue"| downloads
   downloads ==>|"Agrees to the terms and clicks Install"| engine
@@ -224,7 +224,7 @@ flowchart TB
 | `installer-finish` | App installed | 应用装好了 | installer | Run Meowcal Sub and the desktop shortcut are already ticked. |
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
-| `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |
+| `welcome` | Welcome | 欢迎 | app | A picture, one sentence and one button. Home stays hidden until setup is complete. |
 | `languages` | Languages, as first shown | 语言，刚打开时 | app | The translation language starts as the Windows language. The original language is an empty slot with a dashed frame. Until the user picks it, Continue says so, and pressing it moves there. |
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Each row says what the download is for. Until the user agrees to the model terms, Install says so, and pressing it moves to the box to tick. |

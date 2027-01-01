@@ -73,8 +73,8 @@ and retained versions. The built-in PP-OCRv6 reader needs no Windows language.
 Windows OCR requires the Windows recognition language for your original subtitles.
 
 **Unreleased · First setup.** The installer includes the base translation runtime.
-Choose the original and translated languages in step 2. Step 3 preselects only
-the missing reader for your source. You can add other packs or select them all.
+Choose the original and translated languages first. The downloads page preselects
+only the missing reader for your source. You can add other packs or select them all.
 Eligible PCs can also install optional acceleration components.
 
 **Windows may show an unknown-publisher warning.** The standalone GitHub installers are not

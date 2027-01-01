@@ -196,8 +196,8 @@
         "zh": "欢迎"
       },
       "note": {
-        "en": "Setup says what it will do. Home stays hidden until setup is complete.",
-        "zh": "说明接下来做什么。设置没做完之前，首页不会出现。"
+        "en": "A picture, one sentence and one button. Home stays hidden until setup is complete.",
+        "zh": "一幅画、一句话、一个按钮。设置没做完之前，首页不会出现。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/initial-setup.ts"]
@@ -1200,8 +1200,8 @@
       "to": "languages",
       "kind": "main",
       "when": {
-        "en": "Clicks Continue",
-        "zh": "点「继续」"
+        "en": "Clicks Start",
+        "zh": "点「开始」"
       }
     },
     {

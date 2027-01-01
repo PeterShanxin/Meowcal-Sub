@@ -83,7 +83,7 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
 }) => {
   await settingsBackend(page, "zh-CN");
   await page.goto("/wizard.html");
-  await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎使用妙影" })).toBeVisible();
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       step: string;
@@ -160,7 +160,7 @@ for (const locale of ["en", "zh-CN"]) {
 test("Setup shows the failed mirror in either language", async ({ page }) => {
   await settingsBackend(page, "zh-CN");
   await page.goto("/wizard.html");
-  await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎使用妙影" })).toBeVisible();
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       step: string;

@@ -165,8 +165,8 @@ is reconstructed or newly backfilled.
 The default-on scope above was never released and is withdrawn. One rule holds in
 every region and distribution channel: sharing is off until the user turns it on.
 
-- **Setup** ends with two answers of equal size, **Share and continue** and
-  **Continue without sharing**. Both finish Setup. The details are one click away
+- **Setup** ends with a question and two answers of equal size, **Sure** and
+  **No thanks**. Both finish Setup. The details are one click away
   before the choice. Closing the window records no answer.
 - **Home** asks once more when this version has no answer and sharing is off: after
   Setup was closed without one, after an upgrade of a profile that was never asked,

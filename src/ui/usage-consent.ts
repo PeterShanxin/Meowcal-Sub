@@ -76,7 +76,7 @@ export class UsageConsent implements ReactiveController {
     if (!this.due || this.state === "loading") return nothing;
     return html`<section class="usage-consent" aria-labelledby="usage-consent-title">
       <div class="usage-consent-copy">
-        <h2 id="usage-consent-title">${t("Help improve features and performance")}</h2>
+        <h2 id="usage-consent-title">${t("Help improve features and performance?")}</h2>
         <p>
           ${t(
             "When on, Meowcal Sub sends performance, error and language usage data to get faster and fix issues. No subtitles, translations or screenshots. You can turn it off anytime.",
@@ -109,15 +109,16 @@ export class UsageConsent implements ReactiveController {
         ?disabled=${saving}
         @click=${() => void this.answer(false)}
       >
-        ${t("Continue without sharing")}
+        ${t("No thanks")}
       </button>
       <button
         class="primary-button compact"
         type="button"
+        aria-label=${t("Sure, turn on usage statistics")}
         ?disabled=${saving}
         @click=${() => void this.answer(true)}
       >
-        ${t("Share and continue")} ${icon("arrow-right")}
+        ${t("Sure")} ${icon("arrow-right")}
       </button>
     </div>`;
   }

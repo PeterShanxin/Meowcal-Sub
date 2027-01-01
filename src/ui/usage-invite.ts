@@ -99,7 +99,7 @@ export class UsageInvite extends LitElement {
       <div class="invite-card">
         <span class="invite-copy">
           <span class="invite-line" ?data-on=${ask}>
-            <strong>${t("Help improve features and performance")}</strong>
+            <strong>${t("Help improve features and performance?")}</strong>
             <span class="invite-detail"
               >${t(
                 "Sends performance, error and language data.\nNo subtitles, translations or images.",

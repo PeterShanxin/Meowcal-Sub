@@ -72,16 +72,16 @@ not constitute Windows publisher signing.
 show a known support code next to the failure. You can include that code in a
 screenshot without opening the technical details.
 
-**Unreleased.** First-time setup has five steps:
+**Unreleased.** Press **Start** on the first page. First-time setup then has four
+steps:
 
-1. **Welcome** says what setup will do.
-2. **Choose your languages** picks the subtitle language and the language to
+1. **Choose your languages** picks the subtitle language and the language to
    translate into. On a first install the second one starts as the Windows
    display language when the app can translate into it. The first one is empty:
    choose the language of the subtitles to continue. You can change both later
    on Home.
-3. **Review the downloads** says what each item is for and how large it is before
-   anything downloads, and asks for agreement to the model terms. **Model license
+2. **Review the downloads** lists each item and its size before anything
+   downloads, and asks for agreement to the model terms. **Model license
    and usage terms** opens with a short summary, and the full terms follow:
    - the **translation engine**, included with the app, so nothing downloads;
    - the **AI translation model**, about 1.13 GB. Expand it to see which
@@ -98,11 +98,11 @@ screenshot without opening the technical details.
 
    A Core that does not report sizes shows the model as "about 1.13 GB".
 
-4. **Installing** shows one bar for the whole setup, and how far each download is.
+3. **Installing** shows one bar for the whole setup, and how far each download is.
    After the downloads, **Speed test on this PC** finds the fastest way to
    translate, which keeps the translation in step with the video. If setup stops,
    finished items stay installed and **Try again** continues from there.
-5. **Setup is done** shows a sample translation that ran on this PC. Next, open
+4. **Setup is done** shows a sample translation that ran on this PC. Next, open
    your video and draw a box around its subtitles, as described below.
 
 When a step still needs an answer, the text next to **Continue** or **Install**
@@ -509,7 +509,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality**                                             | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                                                                   |
 | **Engine → Translation engine**                                                | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Upcoming release. Stop translation before checking or repairing. The app tries local recovery first and offers **Download needed files** when required. |
 | **About → Automatically check for updates**                                    | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Turn it off to check only by hand.                                                                                                                      |
-| **Privacy → Help improve Meowcal Sub’s features and performance**                                        | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [What is shared](#usage-statistics).                                                                                                                    |
+| **Privacy → Help improve Meowcal Sub’s features and performance**              | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [What is shared](#usage-statistics).                                                                                                                    |
 | **Developer options → Developer mode**                                         | Shows **Show subtitle diagnostics**, the engine phase, and the support code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | For troubleshooting only.                                                                                                                               |
 | **Unreleased.** Under **Settings → Engine → Recognition languages**,           |
 | choose **Install** for a downloadable reader. You can cancel a download, retry |
@@ -734,8 +734,8 @@ app. The Download and install action is unchanged.
 ## Usage statistics
 
 Nothing is shared until you turn it on. From v0.20.1, the last page of Setup asks
-with two buttons, **Share and continue** and **Continue without sharing**. Either
-one finishes Setup, and **Details** shows what would be sent before you choose.
+whether you want to help, with two buttons, **Sure** and **No thanks**. Either one
+finishes Setup, and **Details** shows what would be sent before you choose.
 
 If you close Setup without choosing, or an earlier version recorded that you do
 not share, Home asks once more with a small card. Choose **Turn on**, or close the

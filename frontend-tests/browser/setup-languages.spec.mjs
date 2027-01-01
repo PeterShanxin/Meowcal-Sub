@@ -17,7 +17,7 @@ async function openLanguages(page, pair = shipped) {
   await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
   await page.setViewportSize({ width: 680, height: 500 });
   await page.goto("/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeFocused();
   return {
     stored,
@@ -34,11 +34,10 @@ test("reopened Setup reads the saved pair and keeps a deliberate edit", async ({
     targetLanguage: "en-US",
   });
   await page.getByRole("button", { name: "Back" }).click();
-  await page.getByRole("button", { name: "Cancel" }).click();
   Object.assign(stored, { sourceLanguage: "ja-JP", targetLanguage: "fr-FR" });
   const reopen = () => page.evaluate(() => window.TauriBridge.event.emit("wizard-reset", false));
   await reopen();
-  await next.click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(source).toContainText("Japanese");
   await expect(target).toContainText("French");
   await page.evaluate(() => document.querySelector("meowcal-setup").saveLanguages());

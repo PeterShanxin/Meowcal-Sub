@@ -71,6 +71,47 @@ if (old) {
     await app.close();
   }
   await sheet("DT", p, 3, 1360, 1044);
+} else if (what === "L") {
+  const p = [];
+  const shoot = async (layout, t, locale, size, motion) => {
+    const app = await openApp(browser, frontend, locale, { version: "0.20.1", scale: 3, url: "wizard.html", size: size ?? WINDOW, settings: { appearance: T[t] } });
+    await app.page.evaluate((l) => { window.welcomeLayout = l; document.querySelector("meowcal-setup").requestUpdate(); }, layout);
+    if (motion) await app.page.emulateMedia({ reducedMotion: "no-preference" });
+    await app.page.waitForFunction(() => document.querySelector("meowcal-setup")?.loading === false && document.querySelector("meowcal-art svg"));
+    await app.page.waitForTimeout(600);
+    return app;
+  };
+  for (const layout of ["premiere", "projection"]) for (const [t, l, size] of [["sketchL", "zh-CN"], ["sketch", "zh-CN"], ["sketchL", "en-US"], ["sketch", "zh-CN", SMALL]]) {
+    const app = await shoot(layout, t, l, size);
+    const x = await app.picture();
+    report[`${layout}-${t}-${l}-${(size ?? WINDOW).width}`] = await fit(app.page, ".wizard-content");
+    save(`L-${layout}-${t}-${l}-${(size ?? WINDOW).width}`, x);
+    p.push(x);
+    await app.close();
+  }
+  for (const t of ["minimal", "classicL"]) { const app = await shoot("premiere", t, "zh-CN"); p.push(await app.picture()); await app.close(); }
+  await sheet("L", p, 4, 1020, 760);
+  const strips = [];
+  for (const layout of ["premiere", "projection"]) {
+    const app = await shoot(layout, "sketchL", "zh-CN", undefined, true);
+    const row = [];
+    for (let i = 0; i < 40; i++) {
+      await app.page.evaluate((ms) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; } }, i * 100);
+      row.push(await sharp(await app.page.screenshot()).resize({ width: 680 }).png().toBuffer());
+    }
+    strips.push(row);
+    await app.close();
+  }
+  const H = (await sharp(strips[0][0]).metadata()).height;
+  const frames = [];
+  for (let i = 0; i < 40; i++) frames.push(await sharp({ create: { width: 680, height: H * 2 + 12, channels: 3, background: "#c9c4ba" } }).composite([{ input: strips[0][i], left: 0, top: 0 }, { input: strips[1][i], left: 0, top: H + 12 }]).png().toBuffer());
+  await sharp(frames, { join: { animated: true } }).gif({ delay: frames.map((_, i) => (i === 39 ? 2200 : 100)), loop: 0, colours: 96, dither: 0 }).toFile(path.join(out, "welcome.gif"));
+  await sheet("LG", [frames[2], frames[8], frames[14], frames[20]], 4, 680, H * 2 + 12);
+} else if (what === "M") {
+  const p = [];
+  for (const [t, l, size] of [["sketchL", "zh-CN"], ["sketch", "zh-CN"], ["sketch", "en-US"], ["sketchL", "en-US", SMALL], ["minimal", "zh-CN"], ["classicL", "en-US"]]) { const x = await s(t, l, size); save(`M-setup-${t}-${l}-${(size ?? WINDOW).width}`, x); p.push(x); }
+  for (const [t, l] of [["sketchL", "zh-CN"], ["sketch", "zh-CN"], ["sketch", "en-US"]]) { const app = await invite(t, l); const x = await app.picture(); save(`M-home-${t}-${l}`, x); p.push(x); await app.close(); }
+  await sheet("M", p, 3, 1360, 1044);
 } else if (what === "flow") {
   const { screens } = await import("./screens/first-run.mjs");
   const locale = "zh-CN";
