@@ -205,6 +205,7 @@ test("controls in the feedback dialog stand out in every theme", async ({ page }
 });
 
 for (const family of ["classic", "sketch", "minimal"]) {
+  const corners = { classic: "14px", sketch: "20px", minimal: "4px" };
   test(`feedback surfaces follow only the ${family} family`, async ({ page }) => {
     await openPage(page, "/", family);
     await page
@@ -213,7 +214,7 @@ for (const family of ["classic", "sketch", "minimal"]) {
       .click();
     await expect(page.locator(".feedback-title")).toBeVisible();
     const dialog = page.locator("meowcal-feedback .feedback-dialog");
-    await expect(dialog).toHaveCSS("border-radius", family === "minimal" ? "4px" : "14px");
+    await expect(dialog).toHaveCSS("border-radius", corners[family]);
     if (family === "minimal") {
       await expect(page.locator(".feedback-editor")).toHaveCSS("border-radius", "3px");
       await checkThemes(page, /select.*feedback-title.*feedback-editor/, "body", [

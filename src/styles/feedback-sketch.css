@@ -66,19 +66,14 @@
     opacity: 0.42;
   }
 
+  /* The fields keep their outline: the fill alone stands out less than 3:1. */
   & :is(.feedback-title, .feedback-fields .select, .feedback-editor) {
     background-color: var(--well);
-    border-color: transparent;
     border-radius: 14px;
   }
 
   & :is(.feedback-title, .feedback-fields .select) {
     padding-inline: 14px;
-  }
-
-  & :is(.feedback-title, .feedback-fields .select):hover,
-  & .feedback-editor:hover {
-    border-color: var(--line);
   }
 
   & :is(.feedback-title, .feedback-fields .select):focus-visible,
