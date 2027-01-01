@@ -83,3 +83,39 @@ test("the film of the steps stays whole on a phone and shows the picture made fo
     );
   assert.match(source, /sub1-selection-phone\.en-dark-512\.webp/);
 });
+
+test("expanded feature art never covers the reading column", async (t) => {
+  const page = await sitePage(t);
+  const overlaps = [];
+  for (const width of [320, 390, 960, 961, 1440]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const locale of ["en", "zh-CN"]) {
+      for (const product of ["sub1", "sub2"]) {
+        await page.goto(`https://site.test/${product}/${locale}/`);
+        const sections = await page
+          .locator(".section-feature:has(.more), .section-needs:has(.more)")
+          .all();
+        for (const section of sections) {
+          const fold = section.locator(".more");
+          if (!(await fold.evaluate((element) => element.open))) {
+            await fold.locator("summary").first().click();
+          }
+          const result = await section.evaluate((element) => {
+            const summary = element.querySelector(".more > summary");
+            summary.scrollIntoView({ block: "center" });
+            const art = element.firstElementChild.getBoundingClientRect();
+            const copy = element.querySelector(".say").getBoundingClientRect();
+            return {
+              id: element.id,
+              overlap:
+                Math.min(art.right, copy.right) - Math.max(art.left, copy.left) > 1 &&
+                Math.min(art.bottom, copy.bottom) - Math.max(art.top, copy.top) > 1,
+            };
+          });
+          if (result.overlap) overlaps.push(`${product}/${locale}/${result.id} @ ${width}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(overlaps, []);
+});

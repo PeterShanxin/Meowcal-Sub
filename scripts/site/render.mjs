@@ -438,12 +438,13 @@ function renderActions(page, context) {
     .filter((key) => key === "warning" || targets[key])
     .map((key) => {
       if (key === "warning") return `<p class="warning">${context.rich(page.actions.warning)}</p>`;
-      const { label, hint, note } = page.actions[key];
+      const { prefix, label, hint, note } = page.actions[key];
+      const prefixMarkup = prefix ? `<span class="hint">${context.text(prefix)}</span> ` : "";
       const hintMarkup = hint ? `<span class="hint">${context.text(hint)}</span>` : "";
       const variant = targets[key].primary ? " primary" : "";
       const noteId = `${key}-note`;
       const described = note ? ` aria-describedby="${noteId}"` : "";
-      const button = `<a class="button${variant}" href="${targets[key].href}"${described}><span>${context.text(label)}</span>${hintMarkup}</a>`;
+      const button = `<a class="button${variant}" href="${targets[key].href}"${described}><span>${prefixMarkup}${context.text(label)}</span>${hintMarkup}</a>`;
       return note ? renderNote(button, note, noteId, context) : button;
     })
     .join("\n");

@@ -746,16 +746,18 @@ body:has(> [data-holiday]) .hero-copy {
   order: 2;
 }
 
-/* The picture stays in view beside a long read. */
-.section-feature:has(.more[open]),
-.section-needs:has(.more[open]) {
-  align-items: start;
-}
+/* Keep the picture beside a long read only when the columns are side by side. */
+@media (width > 60rem) {
+  .section-feature:has(.more[open]),
+  .section-needs:has(.more[open]) {
+    align-items: start;
+  }
 
-.section-feature:has(.more[open]) > :first-child,
-.section-needs:has(.more[open]) > :first-child {
-  position: sticky;
-  top: 2rem;
+  .section-feature:has(.more[open]) > :first-child,
+  .section-needs:has(.more[open]) > :first-child {
+    position: sticky;
+    top: 2rem;
+  }
 }
 
 .section-feature > .art,
