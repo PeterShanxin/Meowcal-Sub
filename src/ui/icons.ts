@@ -61,12 +61,8 @@ export function icon(name: IconName, className = ""): TemplateResult {
     focusable="false"
   >
     <g class="glyph-classic">${glyphs[name]}</g>
-    <g class="glyph-minimal">${minimalGlyphs[name] ?? glyphs[name]}</g>
-    ${
-      sketchGlyphs[name]
-        ? svg`<g class="glyph-sketch" fill="currentColor" stroke="none">${sketchGlyphs[name]}</g>`
-        : svg`<g class="glyph-sketch">${glyphs[name]}</g>`
-    }
+    <g class="glyph-minimal">${minimalGlyphs[name]}</g>
+    <g class="glyph-sketch" fill="currentColor" stroke="none">${sketchGlyphs[name]}</g>
   </svg>`;
 }
 

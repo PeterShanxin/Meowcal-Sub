@@ -1,3 +1,4 @@
+import { decorateInlineIcon } from "../ui/inline-icons";
 // The frames around a session's subtitle areas: one per area, each of which
 // the user can move, resize or remove, plus the layer for drawing a new one.
 //
@@ -111,6 +112,7 @@ export function setupCaptureFrames(options: Options) {
     remove.className = "frame-remove";
     remove.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+    decorateInlineIcon(remove.querySelector("svg")!, "close");
     remove.addEventListener("click", () => {
       if (!options.canAdjust()) return;
       void send({ kind: "remove", id: area.id });

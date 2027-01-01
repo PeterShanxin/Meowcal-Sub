@@ -26,5 +26,8 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const element of others) Object.assign(element.dataset, { theme, family });
   };
   new MutationObserver(sync).observe(island, { attributeFilter: ["data-theme", "data-family"] });
-  void followAppAppearance(island, islandAppearance);
+  void followAppAppearance(island, (chosen) => {
+    document.body.dataset.iconFamily = chosen.family;
+    return islandAppearance(chosen);
+  });
 });

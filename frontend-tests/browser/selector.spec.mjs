@@ -630,3 +630,35 @@ test("selector exit cannot hang on a stalled animation", async ({ page }) => {
   await page.clock.runFor(1500);
   expect(await closes(page)).toEqual(["0"]);
 });
+
+for (const [family, mode] of [
+  ["sketch", "light"],
+  ["minimal", "dark"],
+]) {
+  test.describe(`themed selector ${family}`, () => {
+    test.use({ deviceScaleFactor: 1.5 });
+    test("draw and adjust controls show one themed drawing", async ({ page }, info) => {
+      await page.setViewportSize({ width: 1000, height: 700 });
+      await openSelector(page, 1.5);
+      await page.evaluate(
+        ({ family, mode }) => window.selectorTest.emit("ui-appearance-changed", { family, mode }),
+        { family, mode },
+      );
+      await expect(page.locator("body")).toHaveAttribute("data-family", family);
+      await expect(page.locator(".hint-draw .glyph-" + family)).toHaveCSS("display", "inline");
+      await page.screenshot({ path: info.outputPath("draw.png"), animations: "disabled" });
+      await page.mouse.move(100, 300);
+      await page.mouse.down();
+      await page.mouse.move(700, 380);
+      await page.mouse.up();
+      const confirm = page.getByRole("button", { name: "Use this area" });
+      await expect(confirm.locator(".glyph-" + family)).toHaveCSS("display", "inline");
+      await expect(confirm.locator(".glyph-classic")).toHaveCSS("display", "none");
+      await expect(confirm).toBeVisible();
+      await confirm.focus();
+      await page.screenshot({ path: info.outputPath("adjust.png"), animations: "disabled" });
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.screenshot({ path: info.outputPath("high-contrast.png"), animations: "disabled" });
+    });
+  });
+}

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
@@ -194,25 +195,55 @@ test("controls in the settings sections stand out in every theme", async ({ page
   }
 });
 
-test("controls in the feedback dialog stand out in every theme", async ({ page }) => {
-  await openPage(page);
+async function openFeedbackForContrast(page) {
+  // Browser preview has no native diagnostics and deliberately locks the form.
+  // Provide the same synthetic native preview as the feedback browser suite.
+  await page.evaluate(() => {
+    const invoke = window.TauriBridge.invoke;
+    window.TauriBridge.invoke = async (command, args) => {
+      if (command === "feedback_preview") {
+        return {
+          snapshotId: "contrast-fixture",
+          receiverOrigin: "https://reports.example.test",
+          version: "0.20.0",
+          windows: "Windows 11 (fixture)",
+          stages: [],
+          materials: [],
+        };
+      }
+      if (command === "feedback_pending") return [];
+      return invoke(command, args);
+    };
+  });
   await page
     .getByRole("button", { name: /feedback/i })
     .first()
     .click();
-  await expect(page.locator(".feedback-title")).toBeVisible();
-  await checkThemes(page, /select.*feedback-title.*feedback-editor/);
+  await expect(page.locator(".feedback-title")).toBeEnabled();
+}
+
+test("controls in the feedback dialog stand out in every theme", async ({ page }) => {
+  for (const [family, themes] of [
+    ["classic", THEMES.slice(0, 4)],
+    ["sketch", ["sketch-light", "sketch-dark"]],
+    ["minimal", ["minimal-light", "minimal-dark"]],
+  ]) {
+    await openPage(page, "/", family);
+    await openFeedbackForContrast(page);
+    await checkThemes(
+      page,
+      /select.*feedback-title.*feedback-editor/,
+      ".feedback-dialog[open]",
+      themes,
+    );
+  }
 });
 
 for (const family of ["classic", "sketch", "minimal"]) {
   const corners = { classic: "14px", sketch: "20px", minimal: "4px" };
   test(`feedback surfaces follow only the ${family} family`, async ({ page }) => {
     await openPage(page, "/", family);
-    await page
-      .getByRole("button", { name: /feedback/i })
-      .first()
-      .click();
-    await expect(page.locator(".feedback-title")).toBeVisible();
+    await openFeedbackForContrast(page);
     const dialog = page.locator("meowcal-feedback .feedback-dialog");
     await expect(dialog).toHaveCSS("border-radius", corners[family]);
     if (family === "minimal") {
@@ -247,3 +278,38 @@ test("controls on the island stand out in every theme", async ({ page }) => {
   await expect(page.locator("#island-pair .language-target")).toBeVisible();
   await checkThemes(page, /language-source.*language-target/, "#translation-island");
 });
+
+for (const [family, theme] of [
+  ["classic", "porcelain"],
+  ["sketch", "sketch-light"],
+  ["minimal", "minimal-light"],
+  ["classic", "midnight"],
+  ["sketch", "sketch-dark"],
+  ["minimal", "minimal-dark"],
+]) {
+  test(`all ${family} icon drawings stay visible at button sizes in ${theme}`, async ({
+    page,
+  }, info) => {
+    await openPage(page, "/", family);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const report = await page.evaluate(
+      async ({ family, theme, fixture }) => {
+        const { gallery } = await import(fixture);
+        return gallery(family, theme);
+      },
+      {
+        family,
+        theme,
+        fixture: `/@fs/${fileURLToPath(new URL("./icons-fixture.ts", import.meta.url)).replaceAll("\\", "/")}`,
+      },
+    );
+    expect(report).toEqual({ count: 40, sketch: true, invalid: 0 });
+    await page.screenshot({ path: info.outputPath("icons.png"), animations: "disabled" });
+    await page.locator(".sample-glyph").nth(1).locator("xpath=ancestor::button").focus();
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.screenshot({
+      path: info.outputPath("icons-high-contrast.png"),
+      animations: "disabled",
+    });
+  });
+}

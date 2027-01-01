@@ -1174,3 +1174,47 @@ for (const action of ["timeout", "Escape", "Dismiss"]) {
     ).toBe(false);
   });
 }
+
+for (const [family, mode] of [
+  ["sketch", "light"],
+  ["minimal", "dark"],
+]) {
+  test.describe(`themed overlay ${family}`, () => {
+    test.use({ deviceScaleFactor: 1.5 });
+    test("floating controls and disabled exit use the chosen icon family", async ({
+      page,
+    }, info) => {
+      await openOverlay(page);
+      await page.evaluate(
+        ({ family, mode }) => {
+          window.overlayTest.emit("ui-appearance-changed", { family, mode });
+          window.overlayTest.line();
+        },
+        { family, mode },
+      );
+      await expect(page.locator("body")).toHaveAttribute("data-icon-family", family);
+      const exit = page.getByRole("button", { name: "Exit translation", exact: true });
+      await expect(exit.locator(".glyph-" + family)).toHaveCSS("display", "inline");
+      await expect(exit.locator(".glyph-classic")).toHaveCSS("display", "none");
+      await expect(page.locator(".plate-reset .glyph-" + family).first()).toHaveCSS(
+        "display",
+        "inline",
+      );
+      await expect(page.locator(".frame-remove .glyph-" + family).first()).toHaveCSS(
+        "display",
+        "inline",
+      );
+      await exit.focus();
+      await page.screenshot({
+        path: info.outputPath("floating-controls.png"),
+        animations: "disabled",
+      });
+      await exit.click();
+      await expect(exit).toBeDisabled();
+      await page.screenshot({ path: info.outputPath("disabled-exit.png"), animations: "disabled" });
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.screenshot({ path: info.outputPath("high-contrast.png"), animations: "disabled" });
+      await page.evaluate(() => window.overlayTest.pendingExit());
+    });
+  });
+}

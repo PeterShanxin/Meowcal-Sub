@@ -20,6 +20,17 @@
   display: inline;
 }
 
+/* Some overlay surfaces deliberately share Classic colours, while their inline icons
+   still follow the user's selected family. */
+[data-icon-family="sketch"] [data-themed-inline] .glyph-classic,
+[data-icon-family="minimal"] [data-themed-inline] .glyph-classic {
+  display: none;
+}
+[data-icon-family="sketch"] [data-themed-inline] .glyph-sketch,
+[data-icon-family="minimal"] [data-themed-inline] .glyph-minimal {
+  display: inline;
+}
+
 /* Minimal: an even fine line with square corners and cut ends. */
 .glyph-minimal {
   stroke-width: 1.5;

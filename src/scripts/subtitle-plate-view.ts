@@ -1,3 +1,4 @@
+import { decorateInlineIcon } from "../ui/inline-icons";
 // The elements of one subtitle plate.
 import type { CaptureRegion } from "../ui/contracts";
 import type { Point } from "./subtitle-pin";
@@ -29,6 +30,7 @@ function tool(name: keyof typeof ICONS) {
   button.className = `plate-tool plate-${name}`;
   button.hidden = true;
   button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  decorateInlineIcon(button.querySelector("svg")!, `${name}-plate`);
   return button;
 }
 

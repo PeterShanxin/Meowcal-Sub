@@ -1,8 +1,8 @@
 import { svg, type SVGTemplateResult } from "lit";
-import type { IconName } from "./contracts";
+import type { InlineIconName } from "./contracts";
 
 // Minimal: a 1.5 line on the 24px grid, with square corners and cut ends.
-export const minimalGlyphs: Partial<Record<IconName, SVGTemplateResult>> = {
+export const minimalGlyphs: Record<InlineIconName, SVGTemplateResult> = {
   home: svg`<path d="M2.8 11.3L12 3.75l9.2 7.55M5.25 9.5v10.25h13.5V9.5M9.75 19.75v-5.5h4.5v5.5"/>`,
   subtitles: svg`<path d="M2.75 4.75h18.5v14.5H2.75zM6.5 11.75h4M13 11.75h4.5M6.5 15.25h7.5"/>`,
   gear: svg`<path d="M10.5 2.52L13.5 2.52L13.68 5L15.76 5.86L17.64 4.23L19.77 6.36L18.14 8.24L19 10.32L21.48 10.5L21.48 13.5L19 13.68L18.14 15.76L19.77 17.64L17.64 19.77L15.76 18.14L13.68 19L13.5 21.48L10.5 21.48L10.32 19L8.24 18.14L6.36 19.77L4.23 17.64L5.86 15.76L5 13.68L2.52 13.5L2.52 10.5L5 10.32L5.86 8.24L4.23 6.36L6.36 4.23L8.24 5.86L10.32 5z"/><circle cx="12" cy="12" r="2.8"/>`,
@@ -19,4 +19,35 @@ export const minimalGlyphs: Partial<Record<IconName, SVGTemplateResult>> = {
   bold: svg`<path d="M7 4.75h6.2a3.55 3.55 0 0 1 0 7.1H7zM7 11.85h7a3.7 3.7 0 0 1 0 7.4H7z" stroke-width="2"/>`,
   code: svg`<path d="M8.25 6.5L2.75 12l5.5 5.5M15.75 6.5l5.5 5.5-5.5 5.5"/>`,
   "list-bulleted": svg`<path d="M3.5 6h2M3.5 12h2M3.5 18h2M9 6h11.5M9 12h11.5M9 18h11.5"/>`,
+
+  heading: svg`<path d="M5 5v14M19 5v14M5 12h14"/>`,
+  italic: svg`<path d="M11 5h8M5 19h8M15 5L9 19"/>`,
+  quote: svg`<path d="M5 5v14M10 8h10M10 12h7M10 16h9"/>`,
+  link: svg`<path d="M10 13.5l4-4M8 10l-3 3-1 3 2 3 3 1 5-4M10 8l5-4 3 1 2 3-1 3-3 3"/>`,
+  "list-numbered": svg`<path d="M3 5l2-1v6M3 10h4M3 14.5l1.5-1H7v2l-4 4h4M11 7h9M11 17h9"/>`,
+  "list-task": svg`<path d="M3 6l2 2 4-5M12 6h9M3.5 14h5v5h-5zM12 16.5h9"/>`,
+  alert: svg`<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16v1.5"/>`,
+  "arrow-right": svg`<path d="M4 12h16M14 6l6 6-6 6"/>`,
+  check: svg`<path d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  "check-circle": svg`<circle cx="12" cy="12" r="9"/><path d="M7.5 12.25l3 3 6-6"/>`,
+  "chevron-up": svg`<path d="M5.5 15l6.5-6.5L18.5 15"/>`,
+  copy: svg`<path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4"/>`,
+  download: svg`<path d="M12 3.75v11.5M6.75 10l5.25 5.25L17.25 10M5 20h14"/>`,
+  image: svg`<path d="M3.5 5h17v14h-17zM4 17l5-4.5 3.5 3L15 13l5 4.5"/><circle cx="9" cy="10" r="1.5"/>`,
+  lock: svg`<path d="M5 10.5h14V20H5zM8.5 10.5V5h7v5.5"/>`,
+  play: svg`<path d="M7.5 5.25L19 12l-11.5 6.75z" fill="currentColor" stroke="none"/>`,
+  redo: svg`<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.5M4.5 4v4.5H9"/>`,
+  ring: svg`<circle cx="12" cy="12" r="8.5"/>`,
+  shield: svg`<path d="M12 3l7.5 3v7l-2.75 4.5L12 21l-4.75-3.5L4.5 13V6zM9 12l2 2 4-4"/>`,
+  spinner: svg`<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>`,
+  stop: svg`<path d="M6.5 6.5h11v11h-11z" fill="currentColor" stroke="none"/>`,
+  text: svg`<path d="M3.5 18l5-12 5 12M5.25 14h6.5M16.5 18v-6.5h4.75V18"/>`,
+  update: svg`<circle cx="12" cy="12" r="9"/><path d="M12 16.5V7M8 11l4-4 4 4"/>`,
+  wrench: svg`<path d="M17.75 3.25l-3 3 2.5 2.5 4-4v5l-3.5 3.5-3.5.5-7 7h-2.5l-2-2 7.5-7.5.5-4 3.5-3.5z"/>`,
+
+  "add-area": svg`<path d="M3 9V5h4M17 5h4v4M21 15v4h-4M7 19H3v-4M12 9v6M9 12h6"/>`,
+  "split-plate": svg`<path d="M3 4h18v6H3zM3 14h18v6H3z"/>`,
+  "merge-plate": svg`<path d="M3 5h18v14H3zM7 12h10"/>`,
+  "reset-plate": svg`<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>`,
+  exit: svg`<path d="M16 17l5-5-5-5M21 12H9M9 5H3v14h6"/>`,
 };

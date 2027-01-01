@@ -105,3 +105,51 @@
     border-radius: 18px;
   }
 }
+
+[data-family="sketch"] meowcal-feedback {
+  & .feedback-confirm footer {
+    position: relative;
+    border: 0;
+  }
+
+  & .feedback-confirm footer::before {
+    content: "";
+    position: absolute;
+    inset: -2px 16px auto;
+    height: 4px;
+    background: var(--art-ink);
+    mask: var(--pencil) center / 100% 100% no-repeat;
+    opacity: 0.42;
+    pointer-events: none;
+  }
+
+  & :is(.feedback-confirm-chips li, .feedback-pane-switch) {
+    border-radius: 14px;
+    background-color: var(--well);
+  }
+
+  & :is(.feedback-pane-switch button, .feedback-receipt button, .feedback-history-actions button) {
+    border-radius: 999px;
+  }
+
+  & .feedback-receipt {
+    border-radius: 14px;
+    margin-inline: 14px;
+  }
+
+  &
+    :is(
+      .feedback-history-popover li + li,
+      .feedback-history-waiting + ul,
+      .feedback-confirm-status:not(:empty, :has(> .sr-only))
+    ) {
+    border-top: 4px solid transparent;
+    border-image: var(--pencil) 1 stretch;
+  }
+
+  @media (forced-colors: active) {
+    & :is(.feedback-title, .feedback-fields .select, .feedback-editor) {
+      border-color: ButtonText;
+    }
+  }
+}

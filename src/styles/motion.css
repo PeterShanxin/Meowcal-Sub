@@ -112,7 +112,7 @@
   animation: receipt-in var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)) both;
 }
 
-.feedback-receipt > .icon path {
+.feedback-receipt > .icon :is(.glyph-classic, .glyph-minimal) path {
   stroke-dasharray: 12;
   stroke-dashoffset: 12;
   animation: check-draw 320ms var(--ease-out) 160ms forwards;
