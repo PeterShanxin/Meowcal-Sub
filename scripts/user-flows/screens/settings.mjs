@@ -272,34 +272,6 @@ async function cloudNames(c, check) {
 const usage = (status) => ({
   usage_status: () => ({ available: true, enabled: false, ask: false, ...status }),
 });
-const SUMMARY = JSON.stringify({
-  schema: 3,
-  installation: { month: "2026-12", id: "a47cf82b-352c-4b8c-99d7-aa27325c2bd6" },
-  summary: "7c1f0a52-3e0b-4d43-9a55-0d6f2b8f61c4",
-  sessions: [
-    {
-      version: "0.18.2",
-      arch: "x64",
-      source: "ja",
-      target: "zh-Hans",
-      profile: "automatic",
-      reader: "ppocr-v6",
-      routing: "default",
-      backend: "gpu",
-      fallback: "none",
-      latency: [0, 2, 0, 0, 0, 0, 0],
-      errorCounts: {
-        CAPTURE_FAILED: 0,
-        DISPLAY_CHANGED: 0,
-        OCR_FAILED: 0,
-        OVERLAY_SEND_FAILED: 0,
-        TRANSLATION_FAILED: 0,
-        TRANSLATION_TIMEOUT: 1,
-      },
-    },
-  ],
-});
-
 // While a translation is running
 
 async function live(c, options) {
@@ -644,20 +616,20 @@ export const screens = {
   privacy: section("Privacy", { answers: usage() }),
   "stats-details": async (c) => {
     const app = await settings(c, "Privacy", {
-      answers: { ...usage(), usage_preview: () => null },
+      answers: { ...usage() },
     });
     await app.press("Usage details");
-    await app.sees("Only usage statistics are shared");
+    await app.sees("Only the data below is sent");
     return app.picture();
   },
   "stats-summary": async (c) => {
     const app = await settings(c, "Privacy", {
-      answers: { ...usage(), usage_choose: () => null, usage_preview: () => SUMMARY },
+      answers: { ...usage(), usage_choose: () => null },
     });
     await app.page.locator("#usage-switch").click();
     await app.page.locator("#usage-switch:checked:enabled").waitFor();
     await app.press("Usage details");
-    await app.page.locator(".usage-raw summary").click();
+    await app.sees("Only the data below is sent");
     await restPointer(app);
     return app.picture();
   },

@@ -136,8 +136,7 @@ No installation identifier, even a rotating/random one, is accepted. See the
 | `monthErrors` | Same for the UTC month. |
 
 The app persists only local period/error flags before reserving the request.
-A retry uses the original date, contribution and one-time summary UUID. A
-preview does not reserve first flags. Turning sharing off clears pending
+A retry uses the original date, contribution and one-time summary UUID. Internal exact-body tests verify preparation does not reserve first flags. Turning sharing off clears pending
 reports, local flags and any obsolete monthly identifier; nothing is collected
 while sharing is off. Old stored identifiers are removed without changing the
 user's prior choice, and obsolete queued data is not re-keyed or transmitted.

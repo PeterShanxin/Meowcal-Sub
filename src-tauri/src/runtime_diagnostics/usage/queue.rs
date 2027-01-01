@@ -215,6 +215,7 @@ impl Files {
         Ok(build(ledger, &records, &mut unsaved, elapsed))
     }
 
+    #[cfg(test)]
     pub fn preview(&self, now: SystemTime) -> io::Result<Option<String>> {
         self.update(|ledger| {
             if ledger.choice != Some(true) {

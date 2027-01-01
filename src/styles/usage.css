@@ -272,18 +272,21 @@ meowcal-usage {
 
 .usage-category-list {
   display: grid;
-  grid-template-columns: minmax(100px, 22%) minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   gap: 8px 12px;
   font-size: 13px;
   margin: 0;
+}
+
+.usage-category-list:lang(en) {
+  grid-template-columns: 128px minmax(0, 1fr);
 }
 
 .usage-category-list dt {
   font-weight: 500;
 }
 
-.usage-category-list dd,
-.usage-field-list dd {
+.usage-category-list dd {
   margin: 0;
 }
 
@@ -292,51 +295,9 @@ meowcal-usage {
   padding-top: 10px;
 }
 
-.usage-retention p + p {
-  margin-top: 4px;
-}
-
-.usage-raw {
-  border-top: 1px solid var(--line);
-  padding-top: 6px;
-}
-
-.usage-raw > summary {
-  min-height: 28px;
-  color: var(--text-1);
-  font-size: 13px;
-}
-
-.usage-raw-content {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.usage-details pre {
-  padding: 10px;
-  margin: 0;
-  max-height: 196px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--surface-2);
-  border-radius: var(--radius-md);
-  font-size: 12px;
-}
-
-.usage-field-list {
-  display: grid;
-  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
-  margin: 0;
-  gap: 6px 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-
 @media (max-width: 430px) {
-  .usage-category-list {
+  .usage-category-list,
+  .usage-category-list:lang(en) {
     grid-template-columns: 1fr;
     gap: 3px;
   }

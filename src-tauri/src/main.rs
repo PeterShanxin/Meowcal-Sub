@@ -85,7 +85,6 @@ fn main() {
             meowcal_sub::runtime_diagnostics::usage::usage_notice_shown,
             meowcal_sub::runtime_diagnostics::usage::usage_reinvite_shown,
             meowcal_sub::runtime_diagnostics::usage::usage_choose,
-            meowcal_sub::runtime_diagnostics::usage::usage_preview,
             meowcal_sub::feedback::attachment::feedback_pick_attachment,
             meowcal_sub::feedback::history::feedback_history_list,
             meowcal_sub::feedback::history::feedback_history_remove,

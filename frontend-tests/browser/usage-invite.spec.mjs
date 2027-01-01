@@ -13,7 +13,11 @@ for (const family of ["sketch", "minimal", "classic"]) {
     expect(await page.evaluate(() => window.usageTest.enabled)).toBe(false);
     await capture(page, family + "-legacy-off");
     await invite.getByRole("button", { name: "Details", exact: true }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".usage-retention dt")).toHaveCount(4);
+    await expect(dialog.locator(".usage-raw, pre")).toHaveCount(0);
+    await capture(page, family + "-details");
     await button(page, "Close").click();
     expect(await page.evaluate(() => window.usageTest.enabled)).toBe(false);
     await invite.getByRole("button", { name: "Turn on" }).click();
@@ -29,7 +33,7 @@ for (const family of ["sketch", "minimal", "classic"]) {
   });
 }
 
-test("old off invitation is not consumed when clipped and stays off on ignore", async ({ page }) => {
+test("clipped legacy invitation stays off on ignore", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, {
     compact: true,
@@ -51,7 +55,9 @@ test("old off invitation is not consumed when clipped and stays off on ignore", 
   await expect(invite.locator(".invite-detail")).toBeInViewport({ ratio: 1 });
   await button(page, "Settings").click();
   await button(page, "Privacy").click();
-  await expect(page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" })).not.toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" }),
+  ).not.toBeChecked();
   await button(page, "Home").click();
   await expect(invite).toHaveCount(0);
   expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
@@ -60,7 +66,7 @@ test("old off invitation is not consumed when clipped and stays off on ignore", 
   expect(await page.evaluate(() => window.usageTest.inviteReceipts)).toBe(0);
 });
 
-test("dismissing a legacy off invitation never turns sharing on or shows it again", async ({ page }) => {
+test("dismissed legacy invitation stays off and never repeats", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, { optedOut: true, legacyReinvite: true });
   const invite = page.locator(".invite-corner");

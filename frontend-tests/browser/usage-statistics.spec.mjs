@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { body, button, capture, open } from "./usage-test-helpers.mjs";
+import { button, capture, open } from "./usage-test-helpers.mjs";
 
 for (const language of ["en", "zh-CN"]) {
   const zh = language === "zh-CN";
@@ -38,25 +38,20 @@ for (const language of ["en", "zh-CN"]) {
     await expect(
       dialog.getByText(zh ? "只发送下面这些数据" : "Only the data below is sent"),
     ).toBeVisible();
-    await expect(dialog.locator(".usage-category-list")).toContainText(
+    await expect(dialog.locator(".usage-category .usage-category-list")).toContainText(
       zh ? "不带设备编号" : "No device identifier",
     );
     await expect(dialog.locator(".usage-retention")).toContainText(
-      zh ? "长期保留汇总数字" : "keeps aggregate totals long term",
+      zh ? "汇总数字长期保留" : "Aggregate totals long term",
     );
-    await expect(dialog.locator("pre")).not.toBeVisible();
+    await expect(dialog.locator(".usage-raw, pre")).toHaveCount(0);
+    await expect(dialog.locator(".usage-retention dt")).toHaveCount(4);
     await capture(page, language + "-details");
-    const raw = dialog.locator(".usage-raw");
-    await raw.locator("summary").click();
-    await expect(raw).toHaveAttribute("open", "");
-    await expect(dialog.locator("pre")).toBeVisible();
-    await expect(dialog.locator("pre")).toHaveText(body);
-    await capture(page, language + "-details-expanded");
     await button(page, zh ? "关闭" : "Close").click();
     await toggle.uncheck();
     await button(page, zh ? "统计详情" : "Usage details").click();
-    await expect(dialog.locator(".usage-raw")).not.toHaveAttribute("open", "");
-    await expect(dialog.locator("pre")).toHaveCount(0);
+    await expect(dialog.locator(".usage-raw, pre")).toHaveCount(0);
+    await expect(dialog.locator(".usage-category")).toContainText(zh ? "会话次数" : "Session counts");
     await button(page, zh ? "关闭" : "Close").click();
     expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false]);
   });
@@ -106,7 +101,7 @@ for (const language of ["en", "zh-CN"]) {
   });
 }
 
-test("a gated build does not ask and keeps the local preview available", async ({ page }) => {
+test("a gated build does not ask and keeps usage details available", async ({ page }) => {
   await open(page, { available: false });
   await expect(page.locator("meowcal-usage .usage-panel")).toHaveCount(0);
   await button(page, "Settings").click();
@@ -114,12 +109,9 @@ test("a gated build does not ask and keeps the local preview available", async (
   await expect(page.getByRole("switch")).toBeDisabled();
   await expect(page.locator(".usage-invite")).toHaveCount(0);
   await expect(page.locator("meowcal-usage")).toContainText("No usage statistics are sent");
-  await page.evaluate(() => {
-    window.usageTest.body = null;
-  });
   await button(page, "Usage details").click();
-  await page.getByRole("dialog").locator(".usage-raw summary").click();
-  await expect(page.getByRole("dialog")).toContainText("No new sessions");
+  await expect(page.getByRole("dialog")).toContainText("Only the data below is sent");
+  await expect(page.getByRole("dialog").locator(".usage-raw, pre")).toHaveCount(0);
   expect(await page.evaluate(() => window.usageTest.asked)).toBe(false);
 });
 
@@ -141,7 +133,9 @@ test("failed consent writes restore the switch", async ({ page }) => {
 test("Home notice Go to Settings opens Privacy directly", async ({ page }) => {
   await open(page);
   await button(page, "Go to Settings").click();
-  await expect(page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" })).toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" }),
+  ).toBeChecked();
   expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
 });
 
@@ -154,7 +148,7 @@ test("Setup notice can request Privacy on completed wizard close", async ({ page
   });
 });
 
-test("compact English Sketch Home waits until the complete notice is readable", async ({ page }) => {
+test("compact Sketch Home waits for the readable notice", async ({ page }) => {
   await open(page, { compact: true, lastAreas: true, clipped: true });
   const card = page.locator(".usage-notice");
   await expect(card).toBeVisible();
@@ -173,6 +167,8 @@ test("compact English Sketch Home waits until the complete notice is readable", 
   await expect(button(page, "Go to Settings")).toBeEnabled();
   await capture(page, "en-sketch-home-compact-saved");
   await button(page, "Go to Settings").click();
-  await expect(page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" })).toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" }),
+  ).toBeChecked();
   expect(await page.evaluate(() => window.usageTest.noticeReceipts)).toBe(1);
 });

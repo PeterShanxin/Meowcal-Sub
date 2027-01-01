@@ -116,7 +116,7 @@ optional Home invitation, only after the invitation renders; seeing, ignoring
 or dismissing it never enables reporting. A new explicit off choice marks the
 invitation handled. A default-on notice and the optional invitation have
 separate native callbacks. The latter is not shown until the matching Home UI
-is ready. Settings retains a clear switch and the full field details.
+is ready. Settings retains a clear switch and a readable disclosure.
 
 The receiver separates daily and monthly period-scoped hashes and records only
 membership and six error-presence bits per period, not per-installation language,
@@ -150,8 +150,8 @@ membership digests retain their existing expiry; this change does not rewrite
 historical server data.
 
 Read the old local ledger without changing consent or notice state; discard
-obsolete identifier/pending data before preparing any request. Previewing
-does not spend a marker. All first-report/error markers are durably reserved
+obsolete identifier/pending data before preparing any request. Internal exact-body tests verify that preparing a preview
+does not spend a marker; the UI no longer offers a raw summary. All first-report/error markers are durably reserved
 before sending, and retries reuse the exact original summary and date. A
 missing first contribution can cause under-counts, and clearing local state
 or re-enabling can cause over-counts. The dashboard must mark estimates and
@@ -199,7 +199,7 @@ of the repository.
   and the usage request are each inspected; feedback includes the record only
   when kept in the preview; nothing is sent while off, and turning it off
   cancels a pending send but keeps local records; each record is counted once
-  across a restart; the preview matches the request body; logging
+  across a restart; internal exact-body checks match the request body; logging
   Off leaves no record on disk; saved records expire.
 - Receiver tests: invalid payload rejected; counts added by acceptance day; no
   payload or IP address stored; unequal summaries, delayed delivery and a lost

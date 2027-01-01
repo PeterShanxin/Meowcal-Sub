@@ -1,5 +1,5 @@
 //! Optional daily counts (ADR-0013). Only the native worker owns the network
-//! path. The webview can change consent or inspect an exact, local preview.
+//! path. The webview can change consent or read its status.
 mod installation;
 mod queue;
 mod summary;
@@ -190,7 +190,7 @@ pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageSt
 
 // The frontend calls this only after the default-on notice is rendered. A
 // prior or concurrent explicit off choice always wins; merely reading status
-// or opening a preview cannot enable sharing.
+// or opening usage details cannot enable sharing.
 fn notice_shown(files: &Files) -> io::Result<bool> {
     files.update(|ledger| {
         let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
@@ -252,15 +252,6 @@ pub async fn usage_choose(window: WebviewWindow, enabled: bool) -> Result<(), St
         return Err(ERROR.into());
     }
     blocking(move || choose(&files, &CANCEL, enabled)).await
-}
-
-#[tauri::command]
-pub async fn usage_preview(window: WebviewWindow) -> Result<Option<String>, String> {
-    let (files, available) = context(&window)?;
-    if !available {
-        return Ok(None);
-    }
-    blocking(move || files.preview(SystemTime::now())).await
 }
 
 enum Outcome {

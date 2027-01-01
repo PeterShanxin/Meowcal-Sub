@@ -1,13 +1,6 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
-
-export const body = JSON.stringify(
-  JSON.parse(
-    readFileSync(new URL("../../services/feedback/usage-example.v4.json", import.meta.url), "utf8"),
-  ),
-);
 
 export async function capture(page, name) {
   const folder = process.env.MEOWCAL_USAGE_SCREENSHOTS;
@@ -64,7 +57,7 @@ export async function open(
     await style.evaluate((element) => (element.id = "usage-test-clipping"));
   }
   await page.evaluate(
-    ({ available, body, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen }) => {
+    ({ available, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen }) => {
       // Use the real surfaces, but no native data, consent storage or network.
       document.querySelector("#browser-mode-indicator")?.remove();
       const bridge = window.TauriBridge;
@@ -80,7 +73,6 @@ export async function open(
         asked: optedOut,
         enabled: legacy && !optedOut,
         installation_consent: false,
-        body,
       });
       bridge.invoke = async (method, args) => {
         if (method === "automatic_profile") return null;
@@ -119,7 +111,6 @@ export async function open(
           state.invitationSeen = true;
           return true;
         }
-        if (method === "usage_preview") return available && state.enabled ? state.body : null;
         if (method === "usage_choose") {
           if (state.fail) throw new Error("Save failed");
           state.decisions.push(args.enabled);
@@ -146,7 +137,7 @@ export async function open(
         });
       }
     },
-    { available, body, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen },
+    { available, setup, legacy, optedOut, lastAreas, legacyReinvite, invitationSeen },
   );
 }
 

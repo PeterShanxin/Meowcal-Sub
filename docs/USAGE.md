@@ -742,11 +742,10 @@ In v0.20.0, reporting is unavailable. In the proposed v0.20.1 release, previousl
 Use **Settings → Privacy** to change your choice.
 A disabled switch means this build cannot send statistics.
 
-Choose **Usage details** on Home, in Setup or in Privacy to preview the data
-without changing your choice. The faces appear only on the initial invitation
-and stay still when Reduce motion is on.
-
-The preview explains each field and shows your next summary when one is waiting. In the upcoming release, the Privacy details remain accessible via Settings.
+Choose **Usage details** in Settings → Privacy, or **Details** on the optional
+Home invitation, to see what is sent and how it is stored. Opening the details
+does not change your choice. The upcoming release no longer displays the raw
+summary. The technical format remains documented in the repository.
 Sharing helps us decide which languages and readers to improve. At most once
 every 24 hours, the app sends counts of completed translation sessions started
 after you opted in. We exclude internal tests and sessions that started before

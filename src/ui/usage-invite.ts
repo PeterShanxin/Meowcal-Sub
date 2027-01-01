@@ -111,7 +111,9 @@ export class UsageInvite extends LitElement {
                 : t("Help improve Meowcal Sub’s features and performance")}</strong
             >
             <span class="invite-detail"
-              >${t("Sends performance, error and language data.\nNo subtitles, translations or images.")}<meowcal-usage
+              >${t(
+                "Sends performance, error and language data.\nNo subtitles, translations or images.",
+              )}<meowcal-usage
                 surface="details"
                 ?inert=${!ask}
               ></meowcal-usage

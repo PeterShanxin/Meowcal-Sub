@@ -471,23 +471,26 @@ The composer and receiver use [the same Markdown contract](../services/feedback/
 
 After a valid GitHub issue receipt, Rust records the issue number, submitted public title, type and receipt time. **My feedback** reads the latest 100 records from the app data directory for the current identifier. The main webview can list or remove records over IPC. Rust serializes changes with a local file lock and replaces the JSON atomically on a blocking worker. A missing file starts an empty history. An unreadable or corrupt file stays in place and the app logs the failure. A save failure leaves the GitHub receipt available.
 
-Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
+Deploy the schema 4 receiver before distributing a schema 4 client. Released clients keep their existing endpoints.
 
 The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
-own consent file and no browser send endpoint. Home and Setup atomically
-claim one shared prompt. A skipped prompt defaults to off. Settings → Privacy
-can change that choice independently of settings autosave. The worker only
+own consent file and no browser send endpoint. Home and Setup display a
+shared one-time notice for profiles that have never been asked. The candidate
+enables sharing only when the notice is readable. A recorded off choice stays
+off; the one-time Home invitation cannot enable sharing without an explicit
+choice. Settings → Privacy can change that choice independently of settings
+autosave. The worker only
 starts for an explicitly authorized stable version and channel. A release
 profile alone cannot enable uploads. See the [build and QA controls](../services/feedback/README.md#usage-statistics-unreleased). Store builds additionally require the
 [Partner Center disclosure](STORE_DISTRIBUTION.md#partner-center-privacy-disclosure-for-usage-statistics).
 
-The worker and local preview use the same encoder. It reads validated,
+The worker uses a single encoder, also exercised in exact-body tests. It reads validated,
 unexpired records from the current channel. Only a final saved record from
 a permitted process can be enrolled, and its session must have started after
-the current opt-in. The local ledger stores hashes of filenames and record
+the current sharing period. The local ledger stores hashes of filenames and record
 contents. Each session contributes one latency bucket, the first fallback
 reason and at most one count per fixed in-session error category.
-Preview freezes the summary ID, a body digest and the eligible record keys. The worker rebuilds the exact bytes from the records. A file lock
+Preparing a batch freezes the summary ID, a body digest and the eligible record keys. The worker rebuilds the exact bytes from the records. A file lock
 and atomic replacement reserve the next 24 hours before a request. On an
 uncertain result the same summary can be retried while its records are
 available. An attempted summary that can no longer be reconstructed is
@@ -510,12 +513,16 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
-In the forthcoming schema 3, the existing usage ledger also retains the monthly random installation code after the visible default-on notice; it never derives this code from hardware or account information. Existing off choices remain off; legacy enabled choices use v2 until the notice is displayed. The receiver holds period-scoped membership keys only for the live period, and exports aggregate counts.
+In the proposed schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Existing off choices remain off; legacy enabled choices use v2 until the notice is displayed. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
 
-The receiver also owns the opt-in usage statistics wire format
-([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a
-versioned summary of counts, adds them to a separate Durable Object's daily counters keyed by the
-UTC day it accepted them, and discards the body. It stores no address, keeps legacy counters for 13 months and retains schema 3 aggregate totals long term, separate from temporary counting keys. Recent exports include all schemas, while older exports contain only schema 3 aggregates; no historical identifiers are retained. Exports require their own credential. See the
+The receiver owns the versioned usage statistics wire format
+([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). It validates
+summaries, updates daily counters transactionally with the receipt, and discards
+the body. Schemas 1–3 retain acceptance-day behavior; schema 4 uses the
+original UTC report day. The statistics database stores no IP address. Legacy
+schema 1/2 counters retain 13 months of data; schema 3/4 aggregate archives
+retain long-term totals without archival identifiers. Existing schema 3
+counting keys expire as before. Exports require their own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 

@@ -116,7 +116,7 @@ const installed = (c, answers = {}) => ({
 });
 
 async function atReady(c) {
-  const app = await installing(c, { answers: installed(c, { usage_preview: () => null }) });
+  const app = await installing(c, { answers: installed(c) });
   await app.sees("Setup is done");
   await app.page.locator(".usage-setup-notice, .usage-panel").waitFor();
   return app;
@@ -244,7 +244,6 @@ export const screens = {
               ask: false,
               installation_consent: true,
             }),
-            usage_preview: () => null,
           },
         });
         await privacy.press("Settings");
