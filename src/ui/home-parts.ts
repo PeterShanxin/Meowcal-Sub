@@ -30,7 +30,6 @@ export interface HomeActions {
   onReport(): void;
   onStopAndRepair(): void;
   onThemeNotice(outcome: ThemeNotice): void;
-  onUsagePrivacy(): void;
 }
 
 export function readerOffer(snapshot: UiSnapshot, actions: HomeActions) {
@@ -200,7 +199,7 @@ export function notices(
     localStorage.getItem(SETUP_DONE_KEY) === "true";
   if (!clear) return nothing;
   return html`
-    <meowcal-usage surface="home" .onSettings=${actions.onUsagePrivacy}></meowcal-usage>
+    <meowcal-usage surface="home"></meowcal-usage>
     ${
       showsThemeNotice(snapshot.settings.appearance)
         ? html`<meowcal-theme-notice

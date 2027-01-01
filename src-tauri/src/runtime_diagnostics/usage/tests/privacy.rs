@@ -46,14 +46,14 @@ fn stable_profile_needs_a_specific_release_and_qa_cannot_override_the_exclusion(
 #[test]
 fn a_disabled_launch_cannot_read_or_consume_a_real_users_choice() {
     let files = sandbox();
-    assert!(!status(&files, false, true).unwrap().ask);
+    assert!(!status(&files, false, Some(Surface::Home)).unwrap().ask);
     assert_eq!(fs::read_dir(&files.state).unwrap().count(), 0);
     let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
-    assert!(!status(&files, false, true).unwrap().enabled);
-    assert!(status(&files, true, false).unwrap().enabled);
+    assert!(!status(&files, false, Some(Surface::Home)).unwrap().enabled);
+    assert!(status(&files, true, None).unwrap().enabled);
     fs::write(files.state.join("usage-v2.json"), b"invalid").unwrap();
-    assert!(!status(&files, false, true).unwrap().enabled);
+    assert!(!status(&files, false, Some(Surface::Home)).unwrap().enabled);
 }
 
 #[test]
@@ -159,6 +159,6 @@ async fn opt_out_waits_for_the_other_instances_in_flight_request_to_be_dropped()
     );
     task.await.unwrap().unwrap();
     assert!(record.exists());
-    assert!(!status(&files, true, false).unwrap().enabled);
+    assert!(!status(&files, true, None).unwrap().enabled);
     assert!(files.reserve(SystemTime::now() + DAY).unwrap().is_none());
 }

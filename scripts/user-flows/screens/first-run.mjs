@@ -118,7 +118,7 @@ const installed = (c, answers = {}) => ({
 async function atReady(c) {
   const app = await installing(c, { answers: installed(c) });
   await app.sees("Setup is done");
-  await app.page.locator(".usage-setup-notice, .usage-panel").waitFor();
+  await app.page.locator(".usage-consent").waitFor();
   return app;
 }
 

@@ -42,14 +42,22 @@ struct Pending {
     contribution: Option<Contribution>,
 }
 
+/// Where the app can ask whether to share.
+#[derive(Clone, Copy)]
+pub(super) enum Surface {
+    Setup,
+    Home,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Ledger {
-    // None means neither Setup nor Home has asked yet.
+    // None means that the user has not answered yet.
     pub choice: Option<bool>,
     // Legacy consent covers v2 only. The newer scope uses identifier-free v4.
     #[serde(default)]
     pub installation_consent: bool,
+    // Home asked for the last time, or the user answered in this version.
     #[serde(default)]
     pub installation_notice_seen: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

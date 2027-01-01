@@ -80,9 +80,15 @@ function defaultAnswers(frontend, locale, settings) {
       verified: false,
       accelerationBytes: null,
     }),
-    usage_status: () => ({ available: true, enabled: true, ask: true, installation_consent: true }),
+    // A profile that was never asked: Setup asks, and Home too until either is answered.
+    usage_status: ({ prompt }) => ({
+      available: true,
+      enabled: false,
+      ask: prompt,
+      installation_consent: false,
+    }),
     usage_choose: () => null,
-    usage_notice_shown: () => true,
+    usage_invitation_shown: () => true,
     get_engine_status: () => ({ phase: "ready", serviceRunning: true }),
     refresh_engine_status: () => ({ phase: "ready", serviceRunning: true }),
     make_engine_ready: () => ({ phase: "ready", serviceRunning: true }),

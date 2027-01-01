@@ -73,7 +73,6 @@ export class AppController {
     private readonly clock: () => number = () => Date.now(),
     private readonly onRepairRequest: () => void = () => {},
     private readonly onStartRecovery: () => void = () => {},
-    private readonly onUsagePrivacy: () => void = () => {},
   ) {}
   current(): UiSnapshot {
     return visibleSnapshot(this.snapshot);
@@ -151,7 +150,9 @@ export class AppController {
     const ready = await this.listeners.listen([
       this.sessionStatus.listen(),
       this.displays.start(),
-      this.initialSetup.listen(this.onUsagePrivacy),
+      window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
+        this.initialSetup.closed(event.payload),
+      ),
       this.settingsWriter.listenOverlayEdits(this),
       window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       window.TauriBridge.event.listen("start-recovery-requested", ({ payload }) => {

@@ -1,5 +1,7 @@
 use super::super::installation::utc_day;
-use super::{digest, Batch, Contribution, CountingPeriods, Ledger, Pending, Records, Unsaved, DAY};
+use super::{
+    digest, Batch, Contribution, CountingPeriods, Ledger, Pending, Records, Surface, Unsaved, DAY,
+};
 use std::time::{Duration, SystemTime};
 use uuid::Uuid;
 
@@ -18,9 +20,19 @@ impl Ledger {
         }
     }
 
+    /// Whether `surface` still has the question for this profile. Setup asks who never
+    /// answered. Home asks once more, also who answered off in an earlier version.
+    pub(in crate::runtime_diagnostics::usage) fn asks(&self, surface: Surface) -> bool {
+        !self.installation_notice_seen
+            && match surface {
+                Surface::Setup => self.choice.is_none(),
+                Surface::Home => self.choice != Some(true),
+            }
+    }
+
     pub(in crate::runtime_diagnostics::usage) fn choose(&mut self, enabled: bool) {
         self.choice = Some(enabled);
-        // A choice made in this version must never trigger the legacy off invitation.
+        // An answer given in this version is final: nothing asks again.
         self.installation_notice_seen = true;
         if enabled {
             if !self.installation_consent {

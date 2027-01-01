@@ -69,9 +69,20 @@
   border-bottom: 0;
   border-radius: 14px 14px 0 0;
 
+  /* Solid in every theme: a tonal fill reads as disabled beside the question. */
   & .primary-button {
     flex: none;
     min-width: 64px;
+
+    &:not(:disabled) {
+      color: var(--primary-ink);
+      background: var(--confirm-fill, var(--primary-fill));
+      border-color: transparent;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--confirm-fill-hover, var(--primary-fill-hover));
+    }
   }
 }
 

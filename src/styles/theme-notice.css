@@ -1,12 +1,8 @@
-/* The one-time row about the new themes, in the place the usage notice takes. */
+/* The one-time row about the new themes. */
 meowcal-theme-notice {
   display: block;
   width: 100%;
   margin-top: 14px;
-}
-
-.home-content:has(.usage-notice) meowcal-theme-notice {
-  display: none;
 }
 
 .home-screen:has(.theme-notice) {

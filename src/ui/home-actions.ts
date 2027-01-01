@@ -86,7 +86,6 @@ export function homeActions(
       else apply();
     },
     onReport: () => host.showFeedback(),
-    onUsagePrivacy: () => void openSetting("privacy", "#usage-switch", "center"),
     onStopAndRepair: () =>
       void (async () => {
         if (controller.current().running) await controller.stop();

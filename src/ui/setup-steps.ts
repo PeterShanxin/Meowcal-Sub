@@ -21,7 +21,7 @@ import { downloadList, installRow, overallProgress } from "./setup-items-view";
 import type { Overall } from "./setup-overall";
 import { drawing, heading } from "./setup-heading";
 import "./language-pair-picker";
-import "./usage-statistics";
+import type { UsageConsent } from "./usage-consent";
 
 export interface SampleResult {
   translatedText?: string;
@@ -54,6 +54,8 @@ export interface SetupView {
   overall: Overall;
   /** The user pressed the main button before the step was answered. */
   asked: boolean;
+  /** The question of the last step, whether to share statistics. */
+  usage: UsageConsent;
 }
 
 export interface SetupActions {
@@ -66,7 +68,6 @@ export interface SetupActions {
   next(): void;
   back(): void;
   close(): void;
-  openPrivacy(): void;
   acceptModelTerms(accepted: boolean): void;
   pickLanguage(side: LanguageSide, value: string): void;
   swapLanguages(): void;
@@ -248,7 +249,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
   </section>`;
 }
 
-function finish(view: SetupView, actions: SetupActions): TemplateResult {
+function finish(view: SetupView): TemplateResult {
   return html`<section class="wizard-content">
     ${drawing("popcorn")}${icon("check-circle", "finish-mark")}
     ${
@@ -266,7 +267,7 @@ function finish(view: SetupView, actions: SetupActions): TemplateResult {
                 <p>${view.sampleSource}</p>
                 <p><strong>${view.sample?.translatedText}</strong></p>
               </figure>
-              <meowcal-usage surface="setup" .onSettings=${actions.openPrivacy}></meowcal-usage>
+              ${view.usage.question()}
             `
       }
       ${errorNote(view)}
@@ -285,7 +286,7 @@ export function renderStep(view: SetupView, actions: SetupActions): TemplateResu
     case "install":
       return install(view, actions);
     default:
-      return finish(view, actions);
+      return finish(view);
   }
 }
 
@@ -365,6 +366,7 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
         </button>`
       : html`<span></span>`;
   }
+  if (view.usage.due) return view.usage.answers();
   return html`<button class="primary-button compact" type="button" @click=${actions.close}>
     ${t("Open app")} ${icon("arrow-right")}
   </button>`;

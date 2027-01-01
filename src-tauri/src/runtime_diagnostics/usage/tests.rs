@@ -1,5 +1,6 @@
 //! No native profiles, listeners or network requests. All state is scoped to
 //! a throwaway directory and every send goes through an injected fake.
+mod choices;
 mod installations;
 mod privacy;
 mod unsaved;
@@ -185,18 +186,6 @@ fn the_build_gate_is_closed_until_deployment_and_store_disclosure() {
     .is_none());
 }
 
-#[test]
-fn only_an_eligible_prompt_claims_the_one_time_question() {
-    let files = sandbox();
-    assert!(!status(&files, false, true).unwrap().ask);
-    assert!(!status(&files, true, false).unwrap().ask);
-    assert!(status(&files, true, true).unwrap().ask);
-    assert!(!status(&files, true, false).unwrap().enabled);
-    assert!(notice_shown(&files).unwrap());
-    let next = status(&files, true, true).unwrap();
-    assert!(!next.ask && next.enabled && next.installation_consent);
-}
-
 #[tokio::test]
 async fn default_off_even_after_preview_and_malformed_consent_fails_closed() {
     let files = sandbox();
@@ -248,7 +237,7 @@ async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
         .unwrap();
     assert!(file.exists());
     assert!(store::latest(&files.logs, now).is_some());
-    assert!(!status(&files, true, true).unwrap().enabled);
+    assert!(!status(&files, true, None).unwrap().enabled);
     assert!(files.reserve(now + DAY).unwrap().is_none());
     choose(&files, &cancel, true).unwrap();
     assert!(files.preview(now + DAY).unwrap().is_none());
