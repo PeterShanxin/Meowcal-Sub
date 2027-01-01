@@ -10,6 +10,7 @@ function createController(
   browserMode = true,
   updates?: TauriBridgeApi["updates"],
   clock?: () => number,
+  onUsagePrivacy?: () => void,
 ): {
   controller: AppController;
   snapshots: UiSnapshot[];
@@ -58,7 +59,13 @@ function createController(
   });
   vi.stubGlobal("localStorage", storage);
   return {
-    controller: new AppController((snapshot) => snapshots.push(snapshot), clock),
+    controller: new AppController(
+      (snapshot) => snapshots.push(snapshot),
+      clock,
+      undefined,
+      undefined,
+      onUsagePrivacy,
+    ),
     snapshots,
     listeners,
     storage,
@@ -1287,6 +1294,29 @@ describe("AppController settings persistence", () => {
     listeners.get("engine-wizard-closed")?.({ payload: { modelDownloaded: true } });
     expect(storage.setItem).toHaveBeenCalledWith("meowcal.setupAcknowledged", "true");
     expect(invoke).toHaveBeenCalledWith("show_main_after_setup");
+    controller.dispose();
+  });
+
+  it("routes a completed Setup Privacy request without routing a cancelled Setup", async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const privacy = vi.fn();
+    const { controller, listeners } = createController(
+      invoke,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      privacy,
+    );
+    await controller.initialize();
+    listeners.get("engine-wizard-closed")?.({
+      payload: { modelDownloaded: false, openPrivacy: true },
+    });
+    expect(privacy).not.toHaveBeenCalled();
+    listeners.get("engine-wizard-closed")?.({
+      payload: { modelDownloaded: true, openPrivacy: true },
+    });
+    expect(privacy).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
 

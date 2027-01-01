@@ -5,12 +5,17 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
+import { observeReadableNotice } from "./usage-notice-visibility";
+import { peekingCat } from "./usage-invite";
+import { shownFamily } from "./theme";
+import "../styles/usage-details-themes.css";
 import "../styles/usage.css";
 
 interface Status {
   available: boolean;
   enabled: boolean;
   ask: boolean;
+  reinvite?: boolean;
   installation_consent: boolean;
 }
 
@@ -25,9 +30,9 @@ function fields(deviceCounts: boolean) {
     ...(deviceCounts
       ? [
           [
-            "installation",
+            "contribution",
             t(
-              "Random monthly installation code. Used only to count active installations and those affected by errors.",
+              "Original UTC reporting day and local first-report and error flags for the day and month. No device identifier.",
             ),
           ],
         ]
@@ -58,15 +63,19 @@ function fields(deviceCounts: boolean) {
 
 /** Consent lives outside the settings autosave queue. Merely opening the
  * preview never opts in, and only native code can construct a request. */
+let deferThemeNoticeThisRun = false;
+
 @customElement("meowcal-usage")
 export class UsageStatistics extends LitElement {
-  @property() surface: "home" | "setup" | "settings" = "settings";
+  @property() surface: "home" | "setup" | "settings" | "details" = "settings";
+  @property({ attribute: false }) onSettings?: () => void;
   @state() private status?: Status;
   @state() private failed = false;
   @state() private saving = false;
   @state() private preview?: string | null;
   @state() private previewFailed = false;
   private generation = 0;
+  private stopNotice?: () => void;
 
   constructor() {
     super();
@@ -87,20 +96,51 @@ export class UsageStatistics extends LitElement {
       this.status = window.TauriBridge.isBrowserMode()
         ? { available: false, enabled: false, ask: false, installation_consent: false }
         : await window.TauriBridge.invoke<Status>("usage_status", {
-            prompt: this.surface !== "settings",
+            prompt: this.surface === "home" || this.surface === "setup",
           });
-      if (this.surface !== "settings" && this.status.available && this.status.ask) {
-        await this.updateComplete;
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        if (!this.isConnected || document.visibilityState !== "visible") return;
-        const enabled = await window.TauriBridge.invoke<boolean>("usage_notice_shown");
-        this.status = {
-          ...this.status,
-          enabled,
-          installation_consent: enabled,
-          ask: enabled && this.status.ask,
-        };
+      if (this.surface === "home") {
+        deferThemeNoticeThisRun ||=
+          this.status.available && (this.status.ask || !!this.status.reinvite);
+        this.toggleAttribute("data-defer-theme-notice", deferThemeNoticeThisRun);
+        this.setAttribute("data-usage-loaded", "");
       }
+      if (
+        (this.surface === "home" || this.surface === "setup") &&
+        this.status.available &&
+        this.status.ask
+      ) {
+        await this.updateComplete;
+        if (!this.isConnected) return;
+        this.stopNotice?.();
+        this.stopNotice = observeReadableNotice(this, () => void this.noticeShown());
+      }
+    } catch {
+      this.failed = true;
+      if (this.surface === "home") this.setAttribute("data-usage-loaded", "");
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.stopNotice?.();
+    this.stopNotice = undefined;
+  }
+
+  private async noticeShown() {
+    if (
+      !this.status?.ask ||
+      (this.surface !== "home" && this.surface !== "setup") ||
+      !this.isConnected
+    )
+      return;
+    try {
+      const enabled = await window.TauriBridge.invoke<boolean>("usage_notice_shown");
+      this.status = {
+        ...this.status,
+        enabled,
+        installation_consent: enabled,
+        ask: enabled && this.status.ask,
+      };
     } catch {
       this.failed = true;
     }
@@ -149,49 +189,52 @@ export class UsageStatistics extends LitElement {
     const deviceCounts = this.status?.installation_consent || !this.status?.enabled;
     return html`<dialog class="usage-dialog" aria-labelledby="usage-heading">
       <header>
-        <h2 id="usage-heading">${t("Usage details")}</h2>
+        <h2 id="usage-heading">${t("Help improve Meowcal Sub’s features and performance")}</h2>
+        ${shownFamily(null) === "sketch" ? peekingCat : nothing}
         <form method="dialog"><button class="quiet-button">${t("Close")}</button></form>
       </header>
       <div class="usage-details">
         <div class="usage-privacy-note">
           ${icon("shield")}
           <div>
-            <strong>${t("Only usage statistics are shared")}</strong>
+            <strong>${t("Only the data below is sent")}</strong>
             <p>
-              ${t("No subtitles, translations, screenshots, account details or hardware identifiers.")}
+              ${t("No subtitles, translations, screenshots, account details or device identifiers.")}
             </p>
           </div>
         </div>
         <section class="usage-category" aria-labelledby="usage-category-heading">
-          <h3 id="usage-category-heading">${t("What we count")}</h3>
+          <h3 id="usage-category-heading">${t("What we send")}</h3>
           <dl class="usage-category-list">
             <dt>${t("App usage")}</dt>
             <dd>
               ${t("Language pairs, app version, processor type and recognition and translation methods.")}
             </dd>
             <dt>${t("Performance and errors")}</dt>
-            <dd>${t("Translation time ranges and counts of six types of errors.")}</dd>
+            <dd>${deviceCounts
+                ? t("Translation time ranges, counts of six error types, and whether each type is first reported on the UTC day or month.")
+                : t("Translation time ranges and counts of six types of errors.")}</dd>
             ${
               deviceCounts
-                ? html`<dt>${t("Active installations")}</dt>
+                ? html`<dt>${t("Estimated active installations")}</dt>
                     <dd>
-                      ${t("A random code changes monthly. Each installation counts once per day and per month. After each day or month, only the counting records are removed; totals stay.")}
+                      ${t("We send the original report date and whether it is the first report of the UTC day or month. No device identifier. Counts are estimates; missed reports, reinstalling or re-enabling can change them.")}
                     </dd>`
                 : nothing
             }
           </dl>
         </section>
         <section class="usage-retention" aria-labelledby="usage-retention-heading">
-          <h3 id="usage-retention-heading">${t("When statistics are sent")}</h3>
+          <h3 id="usage-retention-heading">${t("Sending and storage")}</h3>
           <p>
-            ${t("Only new sessions while sharing is enabled count. We send a summary at most once a day.")}
+            ${t("Summaries only include sessions started while sharing is enabled. We send a summary at most once a day.")}
           </p>
           <p>
             ${t("Turn this off anytime in Settings → Privacy.")}
             ${
               deviceCounts
                 ? t(
-                    "Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps aggregate totals long term.",
+                    "Turning sharing off cancels unsent data. Local session records stay available for feedback for 7 days. The service keeps aggregate totals long term.",
                   )
                 : t(
                     "Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps daily totals for 13 months.",
@@ -234,39 +277,49 @@ export class UsageStatistics extends LitElement {
           </p>`
         : nothing;
     }
-    const { available, enabled, ask, installation_consent } = this.status;
+    const { available, enabled, ask, reinvite, installation_consent } = this.status;
+    if (this.surface === "details")
+      return html`<button type="button" class="link-button" @click=${this.showPreview}>
+          ${t("Details")}</button
+        >${this.dialog()}`;
+    if (this.surface === "home" && available && reinvite && !enabled)
+      return html`<meowcal-usage-invite></meowcal-usage-invite>`;
     if ((!ask || !available) && this.surface !== "settings") return nothing;
     if (this.failed && this.surface !== "settings") return nothing;
-    if (this.surface === "home") {
-      return html`<div class="usage-notice" role="status">
-        <p>
-          ${t("Usage statistics are on by default. No subtitles, translations, screenshots, account details or hardware identifiers. Turn off in Settings → Privacy.")}
-        </p>
-        <button
-          class="link-button usage-dismiss"
-          type="button"
-          @click=${() => {
-            this.status = { ...this.status!, ask: false };
-          }}
-        >
-          ${t("Got it")}
-        </button>
-      </div>`;
-    }
-    if (this.surface === "setup") {
-      return html`<div class="usage-setup-notice">
+    if (this.surface !== "settings") {
+      const ready = enabled && installation_consent;
+      return html`<div class=${this.surface === "home" ? "usage-notice" : "usage-setup-notice"} role="status">
+        <div class="usage-notice-copy">
+          <strong>${t("Help improve Meowcal Sub’s features and performance")}</strong>
           <p>
-            ${t("Usage statistics are on by default. No subtitles, translations, screenshots, account details or hardware identifiers. Turn off in Settings → Privacy.")}
+            ${t("Meowcal Sub sends performance, error and language usage data to make it faster and fix issues. No subtitles, translations or screenshots. You can turn this off anytime.")}
           </p>
-          <button class="link-button" type="button" @click=${this.showPreview}>
-            ${t("Usage details")}${icon("chevron-right")}
+        </div>
+        <div class="usage-notice-actions">
+          <button
+            class="link-button usage-dismiss"
+            type="button"
+            ?disabled=${!ready}
+            @click=${() => {
+              this.status = { ...this.status!, ask: false };
+            }}
+          >
+            ${t("Got it")}
+          </button>
+          <button
+            class="link-button"
+            type="button"
+            ?disabled=${!ready || !this.onSettings}
+            @click=${() => this.onSettings?.()}
+          >
+            ${t("Go to Settings")}
           </button>
         </div>
-        ${this.dialog()}`;
+      </div>`;
     }
     return html`<div class="usage-panel">
       <div class="usage-heading">
-        <label for="usage-switch"><strong>${t("Help improve Meowcal Sub")}</strong></label>
+        <label for="usage-switch"><strong>${t("Help improve Meowcal Sub’s features and performance")}</strong></label>
         <input
           id="usage-switch"
           aria-describedby=${available ? "usage-disclosure usage-exclusions" : "usage-disclosure"}
@@ -284,14 +337,14 @@ export class UsageStatistics extends LitElement {
             available
               ? enabled && !installation_consent
                 ? t("Share language and timing stats.")
-                : t("Share language, performance and activity stats.")
+                : t("Share language, performance and error stats, and activity estimates.")
               : t("Sharing is unavailable in this build. No usage statistics are sent.")
           }
         </p>
         <div class="usage-disclosure-footer">
           ${
             available
-              ? html`<p id="usage-exclusions">${t("No text, images, account or hardware IDs.")}</p>`
+              ? html`<p id="usage-exclusions">${t("No text, images, account or device IDs.")}</p>`
               : nothing
           }
           <button type="button" class="link-button" @click=${this.showPreview}>

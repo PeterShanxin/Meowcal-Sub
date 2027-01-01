@@ -72,6 +72,10 @@ export class MeowcalApp extends LitElement {
     undefined,
     () => this.openRepair(),
     () => void runMessageAction(this, this.controller, () => this.openRepair()),
+    () => {
+      this.settingsSection = "privacy";
+      this.controller.setScreen("settings");
+    },
   );
   private focusRefresh = () => void this.controller.refresh();
 

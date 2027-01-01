@@ -1,0 +1,259 @@
+/* The one-time card for earlier users. It stands in the corner of Home and moves nothing else. */
+:is(.home-content, .home-source):has(
+    meowcal-usage[surface="home"]:not([data-usage-loaded]),
+    meowcal-usage[data-defer-theme-notice]
+  )
+  meowcal-theme-notice {
+  display: none;
+}
+
+.invite-corner {
+  position: fixed;
+  right: 24px;
+  bottom: 0;
+  z-index: 2;
+  width: 412px;
+  clip-path: inset(-20px -20px 0);
+
+  & > * {
+    transition: translate 300ms var(--ease-collapse);
+  }
+
+  &[data-stage="ask"] > * {
+    animation: invite-rise 420ms var(--ease-out) both;
+  }
+
+  &[data-stage="leaving"] > * {
+    translate: 0 130px;
+  }
+
+  & .invite-cat {
+    margin-inline: auto 36px;
+  }
+
+  &[data-stage="thanks"] .invite-cat > * {
+    animation: invite-hop 620ms var(--ease-out) both;
+  }
+}
+
+/* Sketch only: a cat holding on to an edge, which runs at 130 of its 152 units. */
+.invite-cat {
+  --cat: 76px;
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: none;
+  width: var(--cat);
+  aspect-ratio: 212 / 152;
+  margin-bottom: calc(var(--cat) * -22 / 212);
+  pointer-events: none;
+
+  & meowcal-art {
+    display: block;
+  }
+
+  & .art-ink-fill {
+    stroke: var(--art-ink);
+    stroke-width: 1.4;
+  }
+}
+
+.invite-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 54px;
+  padding: 7px 8px 7px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+
+  & .primary-button {
+    flex: none;
+    min-width: 64px;
+  }
+}
+
+.invite-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.invite-line {
+  display: grid;
+  grid-area: 1 / 1;
+  align-content: center;
+  gap: 2px;
+  opacity: 0;
+  translate: 0 -5px;
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 260ms var(--ease-out);
+  pointer-events: none;
+
+  & + & {
+    translate: 0 6px;
+  }
+
+  &[data-on] {
+    opacity: 1;
+    translate: 0 0;
+    pointer-events: auto;
+  }
+
+  /* The question is gone before the answer comes. */
+  &[data-on][role="status"] {
+    transition-delay: 140ms;
+  }
+
+  & strong {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-1);
+  }
+}
+
+.invite-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-line;
+  color: var(--text-2);
+}
+
+.invite-detail meowcal-usage {
+  display: inline;
+
+  & > .link-button {
+    min-height: 0;
+    padding: 0;
+    margin-inline-start: 6px;
+    font-size: inherit;
+    font-weight: 500;
+    line-height: inherit;
+  }
+}
+
+/* Minimal: one plain sentence closes it. */
+[data-family="minimal"] .invite-line[role="status"] strong {
+  font-size: 16px;
+}
+
+/* Minimal 1: the words come in like a caption, one line after the other. */
+.invite-corner[data-family-style="minimal"] .invite-line[data-on] > * {
+  animation: invite-caption 420ms var(--ease-out) backwards;
+}
+
+.invite-corner[data-family-style="minimal"] .invite-line[role="status"] > strong {
+  animation-delay: 140ms;
+}
+
+.invite-corner[data-family-style="minimal"][data-stage="ask"] .invite-line {
+  & > strong {
+    animation-delay: 260ms;
+  }
+
+  & > .invite-detail {
+    animation-delay: 420ms;
+  }
+}
+
+@keyframes invite-caption {
+  from {
+    clip-path: inset(0 0 100%);
+    translate: 0 70%;
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes invite-rise {
+  from {
+    translate: 0 130px;
+  }
+}
+
+@keyframes invite-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -5px;
+  }
+  78% {
+    translate: 0 -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  meowcal-usage-invite :is(*, *::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* A small window has no free corner: the card becomes a row of the page. */
+@media (max-width: 619px), (max-height: 480px) {
+  meowcal-usage-invite {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .invite-corner {
+    position: static;
+    width: auto;
+    clip-path: none;
+
+    & .invite-cat {
+      display: none;
+    }
+  }
+
+  .invite-card {
+    border-bottom: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .home-screen:has(.invite-corner) {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .home-content:has(.invite-corner) :is(.home-title, .home-description-slot) {
+    min-height: 0;
+  }
+
+  [data-family="sketch"] .home-screen:has(.invite-corner) {
+    --heading: 62px;
+    --art: 74px;
+    padding-top: 6px;
+  }
+
+  [data-family="minimal"] {
+    & .home-screen:has(.invite-corner) {
+      padding: 0;
+    }
+
+    & .home-source > meowcal-usage:has(.invite-corner) {
+      margin: 0 0 auto;
+    }
+
+    & .home-source:has(.invite-corner) {
+      gap: 8px;
+      padding-top: 8px;
+      padding-bottom: calc(var(--bar) / 2 + 8px);
+    }
+  }
+}
+
+.invite-card [role="alert"] {
+  color: var(--danger);
+  font-size: 12px;
+}

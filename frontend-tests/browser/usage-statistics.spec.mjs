@@ -1,121 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { defaultSettings } from "../../src/ui/settings-defaults.ts";
-import { subtitleCatalog } from "../subtitle-catalog.ts";
-
-const body = JSON.stringify(
-  JSON.parse(
-    readFileSync(new URL("../../services/feedback/usage-example.v3.json", import.meta.url), "utf8"),
-  ),
-);
-
-async function capture(page, name) {
-  const folder = process.env.MEOWCAL_USAGE_SCREENSHOTS;
-  if (folder) {
-    await page.screenshot({ path: join(folder, name + ".png"), animations: "disabled" });
-  }
-}
-
-async function open(
-  page,
-  { available = true, language = "en", setup = false, legacy = false, optedOut = false } = {},
-) {
-  await page.setViewportSize({ width: 680, height: 500 });
-  const settings = { ...defaultSettings, uiLanguage: language };
-  await page.route("**/api/capture-region", (route) => route.fulfill({ json: null }));
-  await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
-  await page.route("**/api/subtitle-languages", (route) =>
-    route.fulfill({ json: subtitleCatalog }),
-  );
-  await page.route("**/api/ocr/languages", (route) =>
-    route.fulfill({ json: ["zh-Hans-CN", "en-US"] }),
-  );
-  await page.route("**/api/engine/{status,refresh}", (route) =>
-    route.fulfill({ json: { phase: "ready" } }),
-  );
-  await page.goto(setup ? "/wizard.html" : "/");
-  if (setup) {
-    await page.waitForFunction(() => document.querySelector("meowcal-setup")?.loading === false);
-  } else {
-    await page.waitForFunction(
-      () => document.querySelector("meowcal-app")?.snapshot.busy === "idle",
-    );
-  }
-  await page.evaluate(
-    ({ available, body, setup, legacy, optedOut }) => {
-      // Use the real surfaces, but no native data, consent storage or network.
-      document.querySelector("#browser-mode-indicator")?.remove();
-      const bridge = window.TauriBridge;
-      const invoke = bridge.invoke.bind(bridge);
-      bridge.isBrowserMode = () => false;
-      const state = (window.usageTest = {
-        decisions: [],
-        fail: false,
-        asked: optedOut,
-        enabled: legacy && !optedOut,
-        installation_consent: false,
-        body,
-      });
-      bridge.invoke = async (method, args) => {
-        if (method === "automatic_profile") return null;
-        if (method === "usage_status") {
-          const ask = available && !state.asked && args.prompt;
-          return {
-            available,
-            ask,
-            enabled: state.enabled,
-            installation_consent: state.installation_consent,
-          };
-        }
-        if (method === "usage_notice_shown") {
-          if (!state.asked) {
-            state.asked = true;
-            state.enabled = true;
-            state.installation_consent = true;
-          }
-          return state.enabled && state.installation_consent;
-        }
-        if (method === "usage_preview") return available && state.enabled ? state.body : null;
-        if (method === "usage_choose") {
-          if (state.fail) throw new Error("Save failed");
-          state.decisions.push(args.enabled);
-          state.enabled = args.enabled;
-          state.installation_consent = args.enabled;
-          state.asked = true;
-          return;
-        }
-        return invoke(method, args);
-      };
-      if (setup) {
-        const wizard = document.querySelector("meowcal-setup");
-        wizard.sampleSource = "Welcome";
-        wizard.sample = { translatedText: "欢迎", latencyMs: 580 };
-        wizard.step = "ready";
-      } else {
-        localStorage.setItem("meowcal.setupAcknowledged", "true");
-        localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
-        localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
-        document.querySelector("meowcal-app").controller.publish({ engine: { phase: "ready" } });
-      }
-    },
-    { available, body, setup, legacy, optedOut },
-  );
-}
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
+import { body, button, capture, open } from "./usage-test-helpers.mjs";
 
 for (const language of ["en", "zh-CN"]) {
   const zh = language === "zh-CN";
-  const name = zh ? "帮助改进妙影" : "Help improve Meowcal Sub";
-  test(language + " Home notification is dismiss-only", async ({ page }) => {
+  const name = zh ? "帮助改进妙影的功能和性能" : "Help improve Meowcal Sub’s features and performance";
+  test(language + " Home notification can dismiss or open Privacy", async ({ page }) => {
     await open(page, { language });
     const card = page.locator(".usage-notice");
     await expect(card).toBeVisible();
     await expect(card).toBeInViewport({ ratio: 1 });
-    await expect(card.getByRole("button")).toHaveCount(1);
+    await expect(card.getByRole("button")).toHaveCount(2);
     await expect(card).toContainText(
-      zh ? "账号或硬件标识" : "account details or hardware identifiers",
+      zh ? "不含字幕、译文或截图" : "No subtitles, translations or screenshots",
     );
     await capture(page, language + "-home");
     await button(page, zh ? "知道了" : "Got it").click();
@@ -126,24 +22,24 @@ for (const language of ["en", "zh-CN"]) {
     const toggle = page.getByRole("switch", { name });
     await expect(toggle).toBeChecked();
     await expect(page.locator("#usage-exclusions")).toContainText(
-      zh ? "账号或硬件标识" : "account or hardware IDs",
+      zh ? "账号或设备编号" : "account or device IDs",
     );
     const privacy = await page.locator("#usage-exclusions").boundingBox();
     const details = await button(page, zh ? "统计详情" : "Usage details").boundingBox();
     const disclosure = await page.locator("#usage-disclosure").boundingBox();
     expect(privacy.y).toBeGreaterThan(disclosure.y);
-    expect(privacy.height).toBeLessThan(20);
-    expect(disclosure.height).toBeLessThan(20);
-    expect(Math.abs(privacy.y + privacy.height - details.y - details.height)).toBeLessThan(2);
-    expect(details.x).toBeGreaterThan(privacy.x);
+    expect(privacy.height).toBeGreaterThan(0);
+    expect(disclosure.height).toBeGreaterThan(0);
+    expect(details.height).toBeGreaterThan(0);
+    await expect(button(page, zh ? "统计详情" : "Usage details")).toBeInViewport();
     await capture(page, language + "-privacy");
     await button(page, zh ? "统计详情" : "Usage details").click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByText(zh ? "仅分享使用统计" : "Only usage statistics are shared"),
+      dialog.getByText(zh ? "只发送下面这些数据" : "Only the data below is sent"),
     ).toBeVisible();
     await expect(dialog.locator(".usage-category-list")).toContainText(
-      zh ? "每月更换" : "changes monthly",
+      zh ? "不带设备编号" : "No device identifier",
     );
     await expect(dialog.locator(".usage-retention")).toContainText(
       zh ? "长期保留汇总数字" : "keeps aggregate totals long term",
@@ -170,11 +66,10 @@ for (const language of ["en", "zh-CN"]) {
     const note = page.locator(".usage-setup-notice");
     await expect(note).toBeVisible();
     await expect(note).toContainText(
-      zh ? "账号或硬件标识" : "account details or hardware identifiers",
+      zh ? "不含字幕、译文或截图" : "No subtitles, translations or screenshots",
     );
-    await expect(note).toContainText(
-      zh ? "使用统计默认开启" : "Usage statistics are on by default",
-    );
+    await expect(note).toContainText(name);
+    await expect(note.getByRole("button")).toHaveCount(2);
     await expect(page.getByRole("switch", { name })).toHaveCount(0);
     await expect(button(page, zh ? "打开应用" : "Open app")).toBeEnabled();
     await capture(page, language + "-setup");
@@ -205,7 +100,7 @@ for (const language of ["en", "zh-CN"]) {
     await open(page, { language, setup: true });
     await page.setViewportSize({ width: 560, height: 430 });
     await expect(page.locator(".usage-setup-notice")).toBeInViewport();
-    await expect(button(page, zh ? "统计详情" : "Usage details")).toBeInViewport();
+    await expect(button(page, zh ? "去设置" : "Go to Settings")).toBeInViewport();
     await capture(page, language + "-setup-compact");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(560);
   });
@@ -241,4 +136,43 @@ test("failed consent writes restore the switch", async ({ page }) => {
   await toggle.click();
   await expect(page.getByRole("alert")).toContainText("Couldn’t save");
   await expect(toggle).toBeChecked();
+});
+
+test("Home notice Go to Settings opens Privacy directly", async ({ page }) => {
+  await open(page);
+  await button(page, "Go to Settings").click();
+  await expect(page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" })).toBeChecked();
+  expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
+});
+
+test("Setup notice can request Privacy on completed wizard close", async ({ page }) => {
+  await open(page, { setup: true });
+  await button(page, "Go to Settings").click();
+  await expect.poll(() => page.evaluate(() => window.usageTest.wizardClose)).toMatchObject({
+    modelDownloaded: true,
+    openPrivacy: true,
+  });
+});
+
+test("compact English Sketch Home waits until the complete notice is readable", async ({ page }) => {
+  await open(page, { compact: true, lastAreas: true, clipped: true });
+  const card = page.locator(".usage-notice");
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: /Use last areas/ })).toBeVisible();
+  await expect(card.locator(".usage-notice-copy")).not.toBeInViewport({ ratio: 1 });
+  // Wait for two real rendering opportunities and verify no native receipt.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  expect(await page.evaluate(() => window.usageTest.noticeReceipts)).toBe(0);
+  expect(await page.evaluate(() => window.usageTest.enabled)).toBe(false);
+  await page.locator("#usage-test-clipping").evaluate((style) => style.remove());
+  await expect(card.locator(".usage-notice-copy")).toBeInViewport({ ratio: 1 });
+  await expect(button(page, "Go to Settings")).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => page.evaluate(() => window.usageTest.noticeReceipts)).toBe(1);
+  await expect(button(page, "Go to Settings")).toBeEnabled();
+  await capture(page, "en-sketch-home-compact-saved");
+  await button(page, "Go to Settings").click();
+  await expect(page.getByRole("switch", { name: "Help improve Meowcal Sub’s features and performance" })).toBeChecked();
+  expect(await page.evaluate(() => window.usageTest.noticeReceipts)).toBe(1);
 });

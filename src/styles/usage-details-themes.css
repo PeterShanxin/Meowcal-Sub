@@ -1,0 +1,82 @@
+/* The details in each theme's own hand. Classic keeps the plain panel in usage.css. */
+
+/* Sketch: pencil lines between the parts, the title underlined like the current page in the
+   navigation, and the cat holding on to the first line. */
+[data-family="sketch"] .usage-dialog {
+  --pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 5' preserveAspectRatio='none'%3E%3Cpath d='M2 2.500C50 1.300 120 2.300 205 1.700S372 2.500 455 1.500 530 2.200 558 1.800c1 0 1 1.400 0 1.500C520 3.400 462 2.900 372 3.800S200 2.900 118 3.700 30 3.100 2.300 4c-1.100 0-1.300-1.400-.3-1.500z'/%3E%3C/svg%3E");
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 7' preserveAspectRatio='none'%3E%3Cpath d='M1 4.400C26 2.200 58 1.800 106 3.200c1 0 .9 1.700-.1 1.700C70 3.800 38 4.300 1.400 6.200c-1.100 0-1.400-1.600-.4-1.800z'/%3E%3C/svg%3E");
+  border-color: var(--line);
+  border-radius: 20px;
+
+  & header {
+    position: relative;
+    z-index: 1;
+    border-bottom: 0;
+  }
+
+  & header::after,
+  & :is(.usage-retention, .usage-raw)::before {
+    content: "";
+    display: block;
+    height: 4px;
+    background: var(--art-ink);
+    mask: var(--pencil) center / 100% 100% no-repeat;
+    opacity: 0.42;
+  }
+
+  & header::after {
+    position: absolute;
+    inset: auto 16px -2px;
+  }
+
+  & h2 {
+    position: relative;
+    font-weight: 700;
+  }
+
+  & h2::after {
+    content: "";
+    position: absolute;
+    inset: auto auto -13px -4px;
+    width: min(100% + 8px, 236px);
+    height: 7px;
+    background: var(--accent);
+    mask: var(--stroke) center / 100% 100% no-repeat;
+  }
+
+  & .invite-cat {
+    --cat: 70px;
+    --art-paper: var(--dialog-bg);
+    align-self: flex-end;
+    margin: 0 6px -15px auto;
+  }
+
+  & header .quiet-button {
+    border-radius: 999px;
+  }
+
+  & .usage-privacy-note {
+    background: var(--well);
+    border-color: transparent;
+    border-radius: 16px;
+  }
+
+  & :is(.usage-retention, .usage-raw) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  & .usage-retention::before {
+    margin-bottom: 10px;
+  }
+
+  & .usage-raw::before {
+    margin-bottom: 6px;
+  }
+}
+
+@media (max-width: 620px) {
+  [data-family="sketch"] .usage-dialog .invite-cat {
+    display: none;
+  }
+}

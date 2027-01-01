@@ -25,12 +25,11 @@ not update Partner Center.
 - [ ] Publish matching English and Simplified Chinese privacy copy on the
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
-  performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records, memory-only counts while logging is Off,
-  eight-day summary deduplication, the existing 13-month policy for older summaries, and the proposed long-term schema 3 aggregate retention with daily/monthly counting-key deletion. Document that the
-  receiver discards the payload and stores no IP address. Verify the disclosure
+  performance and fixed session error counts, purpose, enrollment notice/choice and withdrawal, seven-day local records, memory-only counts while logging is Off,
+  eight-day summary deduplication, the existing 13-month policy for older summaries, and the proposed identifier-free schema 4 reporting, UTC first-report/error markers, estimated installation totals, long-term aggregate retention, and legacy schema 3 counting-key expiry. Document that the
+  receiver discards the payload and stores no IP address in its statistics database. Verify the disclosure
   is live and record the confirmation with the release evidence.
-- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that skipping
-  the one-time question leaves sharing off, the preview matches the actual
+- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that ignoring or dismissing the legacy-off invitation leaves sharing off, a rendered default-on notice never overrides an existing off choice, the preview matches the actual
   request, and turning sharing off cancels pending sends.
 
 ### Default-on candidate gate (unreleased)
