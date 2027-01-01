@@ -27,14 +27,6 @@
   stroke-linejoin: miter;
 }
 
-.icon-wash {
-  display: none;
-  opacity: 0.24;
-}
-[data-wash] .icon-wash {
-  display: inline;
-}
-
 .spin {
   animation: meowcal-spin 1.1s linear infinite;
 }

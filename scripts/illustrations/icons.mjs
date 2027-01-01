@@ -79,8 +79,7 @@ const cog = (teeth, out, inn, cx, cy, turn = 0) =>
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   });
 
-const thin = { w: 1.8 };
-/** name: [strokes, tint], where the tint is a shape slightly off its outline. */
+/** name: [strokes, fainter strokes]. A stroke is a list of points, or [points, options]. */
 export const icons = {
   home: [
     [
@@ -109,14 +108,8 @@ export const icons = {
         [14.3, 19.7],
       ],
     ],
-    [
-      [7, 10.4],
-      [12.6, 5.6],
-      [19.9, 11.6],
-      [19.9, 21],
-      [7.2, 21.2],
-    ],
   ],
+  // What is said, and what it means, as in the balloons of the birds.
   subtitles: [
     [
       [
@@ -134,7 +127,7 @@ export const icons = {
         [3.1, 6.9],
         [6, 4.9],
       ],
-      // What is said, and what it means, as in the birds' balloons.
+
       [
         [
           [6.5, 11.5],
@@ -154,17 +147,8 @@ export const icons = {
         { w: 1.85 },
       ],
     ],
-    [
-      [5, 7],
-      [22, 6.8],
-      [22.4, 20.2],
-      [5, 20.6],
-    ],
   ],
-  gear: [
-    [cog(8, 10.5, 7.7, 12, 12, 0.08), ring(12.1, 12, 3, -60, 315, 9)],
-    ring(13.2, 13.1, 7.7, 0, 360, 12).slice(0, -1),
-  ],
+  gear: [[cog(8, 10.5, 7.7, 12, 12, 0.08), ring(12.1, 12, 3, -60, 315, 9)]],
   feedback: [
     [
       [
@@ -195,12 +179,6 @@ export const icons = {
         [7.3, 13.1],
         [12.7, 12.7],
       ],
-    ],
-    [
-      [5, 6.3],
-      [22.2, 6.1],
-      [22.3, 18.6],
-      [5, 18.9],
     ],
   ],
   close: [
@@ -252,12 +230,6 @@ export const icons = {
         [3, 13.9],
       ],
     ],
-    [
-      [4.8, 7.8],
-      [22, 7.6],
-      [22.2, 19.3],
-      [4.8, 19.6],
-    ],
   ],
   history: [
     [
@@ -288,7 +260,6 @@ export const icons = {
         [15.7, 14.5],
       ],
     ],
-    ring(13.2, 13.1, 7.9, 0, 360, 12).slice(0, -1),
   ],
   swap: [
     [
@@ -305,7 +276,6 @@ export const icons = {
         [15.1, 13],
       ],
     ],
-    null,
     [
       [
         [19.2, 17.3],
@@ -352,7 +322,6 @@ export const icons = {
         [15.6, 14.4],
       ],
     ],
-    ring(13.2, 13.2, 8, 0, 360, 12).slice(0, -1),
   ],
   paperclip: [
     [
@@ -609,41 +578,36 @@ export const icons = {
         [12.05, 8.1],
       ],
     ].map((s, i) => [s, i === 2 ? { w: 2.3, ends: [0.9, 0.9] } : {}]),
-    ring(13.2, 13.2, 8, 0, 360, 12).slice(0, -1),
   ],
 };
 
-/** Cuts the corners of a shape, so its curve turns them like a brush. */
-const soft = (shape) =>
-  shape.flatMap((p, i) => {
-    const a = shape.at(i - 1),
-      b = shape[(i + 1) % shape.length];
-    const to = (q) => {
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      return [p[0] + ((q[0] - p[0]) * 2.6) / l, p[1] + ((q[1] - p[1]) * 2.6) / l];
-    };
-    return [
-      to(a),
-      [
-        p[0] + (to(a)[0] + to(b)[0] - 2 * p[0]) * 0.17,
-        p[1] + (to(a)[1] + to(b)[1] - 2 * p[1]) * 0.17,
-      ],
-      to(b),
-    ];
-  });
-
-export function draw(name, options = {}) {
-  const [strokes, tint, back] = icons[name];
+export function draw(name) {
+  const [front, back = []] = icons[name];
   const rng = random([...name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7));
-  const one = (s, more = {}) =>
-    Array.isArray(s[0][0]) && Array.isArray(s[1]) === false
-      ? stroke(rng, s[0], { ...options, ...more, ...s[1] })
-      : stroke(rng, s, { ...options, ...more });
-  const path = (list, more) => list.map((s) => one(s, more)).join("");
-  let wash = "";
-  if (tint) {
-    const c = curve(tint.length > 6 ? tint : soft(tint), 2, true);
-    wash = "M" + c.map((p) => pair(...p)).join("L") + "z";
-  }
-  return { ink: path(strokes), back: back && path(back, thin), tint: wash };
+  const paths = (strokes, options) =>
+    strokes
+      .map((s) =>
+        Array.isArray(s[0][0])
+          ? stroke(rng, s[0], { ...options, ...s[1] })
+          : stroke(rng, s, options),
+      )
+      .join("");
+  return { front: paths(front), back: paths(back, { w: 1.8 }) };
 }
+
+/** The module src/ui/icons-sketch.ts, which icon() reads. */
+export const iconModule = () =>
+  [
+    "// Drawn by scripts/illustrations/draw.mjs from icons.mjs. Change the strokes there.",
+    'import { svg, type SVGTemplateResult } from "lit";',
+    'import type { IconName } from "./contracts";',
+    "",
+    "export const sketchGlyphs: Partial<Record<IconName, SVGTemplateResult>> = {",
+    ...Object.keys(icons).map((name) => {
+      const { front, back } = draw(name);
+      const faint = back && `<path class="swap-return" opacity=".55" d="${back}" />`;
+      return `  ${/-/.test(name) ? `"${name}"` : name}: svg\`<path d="${front}" />${faint}\`,`;
+    }),
+    "};",
+    "",
+  ].join("\n");

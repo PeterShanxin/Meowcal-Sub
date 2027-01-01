@@ -1,6 +1,7 @@
 import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import type { IconName } from "./contracts";
-import { minimalGlyphs, sketchGlyphs } from "./icon-sets";
+import { minimalGlyphs } from "./icons-minimal";
+import { sketchGlyphs } from "./icons-sketch";
 
 // One stroke family for the whole interface: 24px grid, 1.8 stroke, round caps.
 // Inline so icons inherit `currentColor` and stay crisp at every DPI.
