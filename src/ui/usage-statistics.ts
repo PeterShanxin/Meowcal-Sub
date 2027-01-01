@@ -157,13 +157,15 @@ export class UsageStatistics extends LitElement {
             </dd>
             <dt>${t("Performance and errors")}</dt>
             <dd>
-              ${deviceCounts
-                ? t(
-                    "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors. Whether each error type is first reported that UTC day or month.",
-                  )
-                : t(
-                    "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors.",
-                  )}
+              ${
+                deviceCounts
+                  ? t(
+                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors. Whether each error type is first reported that UTC day or month.",
+                    )
+                  : t(
+                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors.",
+                    )
+              }
             </dd>
             ${
               deviceCounts
@@ -196,9 +198,11 @@ export class UsageStatistics extends LitElement {
             </dd>
             <dt>${t("Kept on our server")}</dt>
             <dd>
-              ${deviceCounts
-                ? t("Aggregate totals long term; summary numbers for 8 days.")
-                : t("Daily totals for 13 months; summary numbers for 8 days.")}
+              ${
+                deviceCounts
+                  ? t("Aggregate totals long term; summary numbers for 8 days.")
+                  : t("Daily totals for 13 months; summary numbers for 8 days.")
+              }
             </dd>
           </dl>
         </section>
@@ -297,9 +301,11 @@ export class UsageStatistics extends LitElement {
           </button>
         </div>
       </div>
-      ${this.failed
-        ? html`<p role="alert">${t("Couldn’t save your choice. Try again.")}</p>`
-        : nothing}
+      ${
+        this.failed
+          ? html`<p role="alert">${t("Couldn’t save your choice. Try again.")}</p>`
+          : nothing
+      }
       ${this.dialog()}
     </div>`;
   }

@@ -23,13 +23,14 @@ export async function open(
     legacyReinvite = false,
     invitationSeen = false,
     family = defaultSettings.appearance.family,
+    mode = defaultSettings.appearance.mode,
   } = {},
 ) {
   await page.setViewportSize(compact ? { width: 560, height: 430 } : { width: 680, height: 500 });
   const settings = {
     ...defaultSettings,
     uiLanguage: language,
-    appearance: { ...defaultSettings.appearance, family },
+    appearance: { ...defaultSettings.appearance, family, mode },
   };
   await page.route("**/api/capture-region", (route) => route.fulfill({ json: null }));
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));

@@ -106,21 +106,22 @@ export class UsageInvite extends LitElement {
         <span class="invite-copy">
           <span class="invite-line" ?data-on=${ask}>
             <strong
-              >${family === "sketch"
-                ? t("Help improve features and performance")
-                : t("Help improve Meowcal Sub’s features and performance")}</strong
+              >${
+                family === "sketch"
+                  ? t("Help improve features and performance")
+                  : t("Help improve Meowcal Sub’s features and performance")
+              }</strong
             >
             <span class="invite-detail"
               >${t(
                 "Sends performance, error and language data.\nNo subtitles, translations or images.",
-              )}<meowcal-usage
-                surface="details"
-                ?inert=${!ask}
-              ></meowcal-usage
+              )}<meowcal-usage surface="details" ?inert=${!ask}></meowcal-usage
             ></span>
-            ${this.failed
-              ? html`<span role="alert">${t("Couldn’t save your choice. Try again.")}</span>`
-              : nothing}
+            ${
+              this.failed
+                ? html`<span role="alert">${t("Couldn’t save your choice. Try again.")}</span>`
+                : nothing
+            }
           </span>
           <span class="invite-line" ?data-on=${!ask} role="status"
             >${

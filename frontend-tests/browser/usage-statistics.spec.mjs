@@ -3,7 +3,9 @@ import { button, capture, open } from "./usage-test-helpers.mjs";
 
 for (const language of ["en", "zh-CN"]) {
   const zh = language === "zh-CN";
-  const name = zh ? "帮助改进妙影的功能和性能" : "Help improve Meowcal Sub’s features and performance";
+  const name = zh
+    ? "帮助改进妙影的功能和性能"
+    : "Help improve Meowcal Sub’s features and performance";
   test(language + " Home notification can dismiss or open Privacy", async ({ page }) => {
     await open(page, { language });
     const card = page.locator(".usage-notice");
@@ -51,7 +53,9 @@ for (const language of ["en", "zh-CN"]) {
     await toggle.uncheck();
     await button(page, zh ? "统计详情" : "Usage details").click();
     await expect(dialog.locator(".usage-raw, pre")).toHaveCount(0);
-    await expect(dialog.locator(".usage-category")).toContainText(zh ? "会话次数" : "Session counts");
+    await expect(dialog.locator(".usage-category")).toContainText(
+      zh ? "会话次数" : "Session counts",
+    );
     await button(page, zh ? "关闭" : "Close").click();
     expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false]);
   });
@@ -142,10 +146,12 @@ test("Home notice Go to Settings opens Privacy directly", async ({ page }) => {
 test("Setup notice can request Privacy on completed wizard close", async ({ page }) => {
   await open(page, { setup: true });
   await button(page, "Go to Settings").click();
-  await expect.poll(() => page.evaluate(() => window.usageTest.wizardClose)).toMatchObject({
-    modelDownloaded: true,
-    openPrivacy: true,
-  });
+  await expect
+    .poll(() => page.evaluate(() => window.usageTest.wizardClose))
+    .toMatchObject({
+      modelDownloaded: true,
+      openPrivacy: true,
+    });
 });
 
 test("compact Sketch Home waits for the readable notice", async ({ page }) => {

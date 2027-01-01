@@ -53,6 +53,8 @@ export function observeReadableNotice(
     if (!active || frame || document.visibilityState !== "visible") return;
     if (!parts.length || visible.size !== parts.length) return;
     // Let the intersecting layout paint before acknowledging the notice.
+    // Decorative sibling animations (such as the Sketch cat's looping gaze)
+    // cannot move, cover, or fade these notice parts.
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -62,9 +64,14 @@ export function observeReadableNotice(
           document.visibilityState !== "visible" ||
           visible.size !== parts.length ||
           (typeof host.getAnimations === "function" &&
-            host
-              .getAnimations({ subtree: true })
-              .some((animation) => animation.playState === "running")) ||
+            host.getAnimations({ subtree: true }).some((animation) => {
+              const target = (animation.effect as KeyframeEffect | null)?.target;
+              return (
+                animation.playState === "running" &&
+                target instanceof Element &&
+                parts.some((part) => target.contains(part) || part.contains(target))
+              );
+            })) ||
           !parts.every(readable)
         ) {
           return;
