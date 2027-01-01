@@ -15,3 +15,6 @@ import "../scripts/island-theme";
 
 import { initializeOverlayLocale } from "../scripts/overlay-i18n.js";
 document.addEventListener("DOMContentLoaded", initializeOverlayLocale);
+
+import { decorateWindowIcons } from "../ui/inline-icons";
+document.addEventListener("DOMContentLoaded", decorateWindowIcons);

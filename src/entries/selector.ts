@@ -79,3 +79,6 @@ async function replayEntrance(): Promise<void> {
 document.addEventListener("DOMContentLoaded", () => {
   void window.TauriBridge.event.listen("selector-opened", () => void replayEntrance());
 });
+
+import { decorateWindowIcons } from "../ui/inline-icons";
+document.addEventListener("DOMContentLoaded", decorateWindowIcons);

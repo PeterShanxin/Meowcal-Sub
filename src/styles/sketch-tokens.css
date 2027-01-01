@@ -44,7 +44,7 @@
   --thumb: #ffffff;
   --thumb-ring: rgba(48, 42, 32, 0.56);
   --option-bg: #fffdf9;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355534e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355534e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.7 9.3C8 11.3 9.9 13.7 12.200 15.5 13.8 13.7 16 11 18.4 9.1'/%3E%3C/svg%3E");
   --dialog-bg: #fdfaf5;
   --backdrop: rgb(48 42 32 / 35%);
   --link: #0e6a5f;
@@ -110,7 +110,7 @@
   --thumb: #ece6d9;
   --thumb-ring: rgba(233, 226, 211, 0.5);
   --option-bg: #1a2133;
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5b5bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5b5bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.7 9.3C8 11.3 9.9 13.7 12.200 15.5 13.8 13.7 16 11 18.4 9.1'/%3E%3C/svg%3E");
   --dialog-bg: #192031;
   --backdrop: rgb(5 7 13 / 70%);
   --link: #a4aeee;
