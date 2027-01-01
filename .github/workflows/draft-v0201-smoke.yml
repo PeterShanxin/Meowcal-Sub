@@ -1,0 +1,186 @@
+name: v0.20.1 draft smoke (temporary evidence only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/draft-v0201-smoke.yml'
+      - 'scripts/tests/draft-v0201-smoke.ps1'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: draft-v0201-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-x64:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0201-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: windows-2025
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [direct, store]
+    env:
+      DRAFT_ARCH: x64
+      DRAFT_CHANNEL: ${{ matrix.channel }}
+      MEOWCAL_USAGE_DISABLED: '1'
+    steps:
+      - name: Verify official draft run provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api repos/PeterShanxin/Meowcal-Sub/actions/runs/53148804102 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.id -ne 53148804102 -or $r.head_sha -ne 'cb85ebb474b0e412af0331cec61be827d045ca47' -or
+              $r.repository.full_name -ne 'PeterShanxin/Meowcal-Sub' -or $r.head_repository.id -ne $r.repository.id -or
+              $r.path -ne '.github/workflows/release.yml' -or $r.event -ne 'workflow_dispatch' -or $r.head_branch -ne 'main' -or
+              $r.actor.login -ne 'PeterShanxin' -or $r.conclusion -ne 'success' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'Draft run provenance mismatch.'
+          }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download exact direct package artifact
+        if: matrix.channel == 'direct'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53148804102
+          github-token: ${{ github.token }}
+          name: meowcal-sub-x64-packages
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Download exact Store package artifact
+        if: matrix.channel == 'store'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53148804102
+          github-token: ${{ github.token }}
+          name: meowcal-sub-store-x64
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Install previous version, upgrade exact draft and restart
+        shell: powershell
+        run: ./scripts/tests/draft-v0201-smoke.ps1 -CandidateDirectory "$env:RUNNER_TEMP/draft-qa-candidate"
+      - name: Preserve non-sensitive result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: draft-v0201-x64-${{ matrix.channel }}-result
+          path: ${{ runner.temp }}/draft-v0201-result.json
+          if-no-files-found: error
+          retention-days: 14
+  smoke-arm64:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0201-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [direct, store]
+    env:
+      DRAFT_ARCH: arm64
+      DRAFT_CHANNEL: ${{ matrix.channel }}
+      MEOWCAL_USAGE_DISABLED: '1'
+    steps:
+      - name: Verify official draft run provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api repos/PeterShanxin/Meowcal-Sub/actions/runs/53148804102 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.id -ne 53148804102 -or $r.head_sha -ne 'cb85ebb474b0e412af0331cec61be827d045ca47' -or
+              $r.repository.full_name -ne 'PeterShanxin/Meowcal-Sub' -or $r.head_repository.id -ne $r.repository.id -or
+              $r.path -ne '.github/workflows/release.yml' -or $r.event -ne 'workflow_dispatch' -or $r.head_branch -ne 'main' -or
+              $r.actor.login -ne 'PeterShanxin' -or $r.conclusion -ne 'success' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'Draft run provenance mismatch.'
+          }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download exact direct package artifact
+        if: matrix.channel == 'direct'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53148804102
+          github-token: ${{ github.token }}
+          name: meowcal-sub-arm64-packages
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Download exact Store package artifact
+        if: matrix.channel == 'store'
+        uses: actions/download-artifact@v8
+        with:
+          run-id: 53148804102
+          github-token: ${{ github.token }}
+          name: meowcal-sub-store-arm64
+          path: ${{ runner.temp }}/draft-qa-candidate
+      - name: Install previous version, upgrade exact draft and restart
+        shell: powershell
+        run: ./scripts/tests/draft-v0201-smoke.ps1 -CandidateDirectory "$env:RUNNER_TEMP/draft-qa-candidate"
+      - name: Preserve non-sensitive result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: draft-v0201-arm64-${{ matrix.channel }}-result
+          path: ${{ runner.temp }}/draft-v0201-result.json
+          if-no-files-found: error
+          retention-days: 14
+  verify-signatures:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'qa/v0201-draft-smoke' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: 53148804102
+          github-token: ${{ github.token }}
+          name: meowcal-sub-${{ matrix.architecture }}-packages
+          path: ${{ runner.temp }}/draft-signature
+      - name: Install public signature verifier
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends minisign
+      - name: Verify exact draft updater signature with shipped public key
+        env:
+          ARCH: ${{ matrix.architecture }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "draft-signature"
+          arch = os.environ["ARCH"]
+          expected = {
+              "x64": ("e403b1db4e0237d475043e331d3ec49c834e2175a2755c9481a93b2e9c7ad6ad", "fc110943bec2722d803d995e862fd08d3db2e05c5ddd0bd6b8d29b760b32f2a3"),
+              "arm64": ("356c43d5c8441f02c245f6f5e0dd624aa97ba11a0407ce6077cb9b4f49519bb2", "ab67c05ac8faa2a7456ada9092bf43a01b67f3ff38a01aaeb16690772404946d")
+          }[arch]
+          files = [p for p in root.rglob("*.exe") if p.name in (f"Meowcal Sub_0.20.1_{arch}-setup.exe", f"Meowcal.Sub_0.20.1_{arch}-setup.exe")]
+          assert len(files) == 1, "expected one exact draft setup"
+          installer = files[0]
+          with installer.open("rb") as f:
+              assert hashlib.file_digest(f, "sha256").hexdigest() == expected[0], "installer release hash mismatch"
+          sig_text = pathlib.Path(str(installer) + ".sig").read_text().strip()
+          assert hashlib.sha256(sig_text.encode()).hexdigest() == expected[1], "signature differs from authenticated draft latest.json"
+          key = json.loads(pathlib.Path("src-tauri/tauri.conf.json").read_text())["plugins"]["updater"]["pubkey"]
+          pub = root / "verify.pub"
+          sig = root / "verify.minisig"
+          pub.write_bytes(base64.b64decode(key, validate=True))
+          sig.write_bytes(base64.b64decode(sig_text, validate=True))
+          subprocess.run(["minisign", "-V", "-m", str(installer), "-p", str(pub), "-x", str(sig)], check=True)
+          print("Exact installer, draft manifest signature and shipped public key verified for", arch)
+          PY
