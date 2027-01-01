@@ -48,6 +48,7 @@ export default {
       warning:
         "Windows 弹警告时，点 **更多信息**，再点 **仍要运行**。[为什么会弹？](#windows-warning)",
       store: {
+        prefix: "或从",
         label: "Microsoft Store",
         hint: "不弹警告，自动更新",
         note: { text: "每次更新都要等微软审核，可能比 GitHub 版晚一些", label: "商店版本说明" },

@@ -349,6 +349,19 @@ describe("release-specific content", () => {
     });
   });
 
+  it("labels the Store as an alternative to the Sub 1 installers", () => {
+    for (const [locale, prefix] of [
+      ["en", "Or get it from"],
+      ["zh-CN", "或从"],
+    ]) {
+      const html = renderPage("sub1", locale, release);
+      expect(html).toContain(`<span class="hint">${prefix}</span><span>Microsoft Store</span>`);
+      expect(renderPage("sub2", locale, release)).not.toContain(
+        `<span class="hint">${prefix}</span>`,
+      );
+    }
+  });
+
   it("explains the Windows warning at the installers and in an open answer", () => {
     for (const locale of LOCALES) {
       const html = renderPage("sub1", locale, release);

@@ -59,6 +59,7 @@ export default {
       warning:
         "If Windows shows a warning, choose **More info**, then **Run anyway**. [Why it appears](#windows-warning)",
       store: {
+        prefix: "Or get it from",
         label: "Microsoft Store",
         hint: "No warning, automatic updates",
         note: {
