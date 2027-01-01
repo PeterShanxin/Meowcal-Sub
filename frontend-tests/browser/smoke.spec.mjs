@@ -220,12 +220,14 @@ test("guided engine setup has one install action and no infrastructure choices",
   await expect(page.locator("body")).not.toContainText(
     /\b(?:Foundry|endpoint|port|model ID|cache directory)\b|llama\.cpp/i,
   );
-  await expect(page.locator(".step-dots i")).toHaveCount(5);
-  await expect(page.getByText("Step 1 of 5")).toBeVisible();
+  await expect(page.locator(".setup-stages li")).toHaveCount(3);
+  await expect(page.locator(".step-indicator")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeFocused();
 
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeFocused();
+  await expect(page.locator(".step-dots i")).toHaveCount(3);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Translate into/ })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();

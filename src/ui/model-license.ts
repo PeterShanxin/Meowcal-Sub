@@ -6,7 +6,7 @@ import "../styles/model-license.css";
 
 export function renderProviderLine() {
   return html`<p>
-    ${t("Provided by")}
+    ${t("Meowcal Sub is provided by")}
     <a href="https://github.com/PeterShanxin" target="_blank" rel="noopener noreferrer"
       >Shanxin Li (@PeterShanxin)</a
     >${t(", an individual.")}

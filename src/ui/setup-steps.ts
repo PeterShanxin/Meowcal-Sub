@@ -373,18 +373,19 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
 }
 
 export function renderFooter(view: SetupView, actions: SetupActions): TemplateResult {
-  const index = view.steps.indexOf(view.step) + 1;
-  const total = view.steps.length;
-  const label = t("Step {step} of {total}", { step: index, total });
-  return html`<footer class="wizard-footer" aria-label=${label}>
+  // The pages before and after are no steps, so the count is that of the welcome list.
+  const steps = view.steps.filter((step) => step !== "welcome" && step !== "ready");
+  const index = steps.findIndex((step) => step === view.step) + 1;
+  const label = t("Step {step} of {total}", { step: index, total: steps.length });
+  return html`<footer class="wizard-footer" aria-label=${index ? label : nothing}>
     ${quietAction(view, actions)}
     ${
-      total < 2
+      !index
         ? nothing
         : html`<div class="step-indicator">
             <span>${label}</span>
             <span class="step-dots" aria-hidden="true">
-              ${view.steps.map(
+              ${steps.map(
                 (_, position) =>
                   html`<i
                     class=${position + 1 === index ? "current" : position + 1 < index ? "done" : ""}

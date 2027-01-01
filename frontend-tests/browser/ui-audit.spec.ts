@@ -216,15 +216,15 @@ test("setup shows one bar for the whole install and what each item is doing", as
   let before = -1;
   for (const [line, step, id, detail] of [
     ["Preparing the bundled translation runtime...", "Preparing the translation engine…", "", ""],
-    ["Model: 2%", "Downloading the AI translation model…", "model", "22.7 of 1133.1 MB"],
-    ["Model: 42% (ETA: 168s)", "", "model", "475.9 of 1133.1 MB · About 3 min left"],
+    ["Model: 2%", "Downloading the AI translation model…", "model", "0.02 of 1.13 GB"],
+    ["Model: 42% (ETA: 168s)", "", "model", "0.48 of 1.13 GB · About 3 min left"],
     [
       "Model download waiting for data.",
       "Waiting for download data…",
       "model",
-      "475.9 of 1133.1 MB",
+      "0.48 of 1.13 GB",
     ],
-    ["Model download reconnecting.", "Reconnecting…", "model", "475.9 of 1133.1 MB"],
+    ["Model download reconnecting.", "Reconnecting…", "model", "0.48 of 1.13 GB"],
     ["Verifying the HY-MT model...", "Checking the downloaded file…", "", ""],
     ["Warming up and checking a sample translation...", "Running a test translation…", "", ""],
     ["Acceleration 2/4: 50%", "Downloading acceleration…", "acceleration", "File 2 of 4: 50%"],
