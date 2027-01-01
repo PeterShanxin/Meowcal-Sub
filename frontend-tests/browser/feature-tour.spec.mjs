@@ -256,3 +256,44 @@ test("skipping the introduction keeps what was picked in the menu", async ({ pag
   await expect(tourOf(page)).toBeHidden();
   await expect(menu).toContainText("Find subtitles automatically");
 });
+
+test("a default-theme new user gets areas, finding, themes, then nothing over four starts", async ({
+  page,
+}) => {
+  await openHome(page, [], "sketch", { origin: "default" });
+  await expect(page.locator(".home-action")).toBeEnabled();
+  await emit(page, "overlay-session-started", {
+    sessionId: 1,
+    sourceLanguage: "en-US",
+    targetLanguage: "zh-CN",
+    recognition: {
+      profile: "automatic",
+      choiceOrigin: "unknown",
+      reader: "embedded",
+      reason: "packMissing",
+    },
+  });
+  await emit(page, "translation-update", { sessionId: 1, displayState: "translated" });
+  await stopTranslating(page);
+  const tour = tourOf(page);
+  await expect(tour.getByRole("heading")).toHaveText(headings.areas);
+  await tour.getByRole("button", { name: "Skip" }).click();
+  await expect(themeNotice(page)).toHaveCount(0);
+  await expect(tour).toBeHidden();
+
+  await page.reload();
+  await expect(tour.getByRole("heading")).toHaveText(headings.finding);
+  await page.keyboard.press("Escape");
+  await expect(themeNotice(page)).toHaveCount(0);
+  await expect(tour).toBeHidden();
+
+  await page.reload();
+  await expect(themeNotice(page)).toContainText("Meowcal Sub has three themes");
+  await expect(tour).toBeHidden();
+  await themeNotice(page).getByRole("button", { name: "Dismiss" }).click();
+
+  await page.reload();
+  await expect(page.locator(".home-action")).toBeEnabled();
+  await expect(themeNotice(page)).toHaveCount(0);
+  await expect(tour).toBeHidden();
+});

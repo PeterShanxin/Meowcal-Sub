@@ -139,7 +139,7 @@ flowchart TB
   update_installer -.->|"The new version does not open"| app_not_back
   app_not_back -->|"Opens the app from Start"| new_home
   new_home -->|"Opens Settings, then About"| new_about
-  new_home -->|"Updated from a version before 0.20.0"| new_themes
+  new_home -->|"Earlier Classic or unseen new-user theme notice, with no higher-priority prompt this start"| new_themes
   new_home -->|"Not sharing, and not asked by this version or a later one"| usage_question
   new_home -->|"Starts on a Snapdragon PC without the accelerator"| npu_offer
   npu_offer -->|"Clicks Download and translate"| speed_test
@@ -214,7 +214,7 @@ flowchart TB
 | `new-preparing` | The first start loads the engine again | 第一次开始要重新加载引擎 | app | The update stopped the engine, so the first translation waits for the model. |
 | `new-translation` | Translating as before | 照常翻译 | app | The new version runs, with the areas and settings of the old one. |
 | `new-about` | The new version number | 新的版本号 | app | This is where the user can see that the update worked. The notes of the installed version are no longer in the app. |
-| `new-themes` | The notice about new themes | 新主题提示 | app | Once, for users of a version before 0.20.0. Their look stays as it was. Explore themes opens the theme cards in Settings; closed or not, the notice does not come back after a restart. |
+| `new-themes` | The notice about new themes | 新主题提示 | app | Once for earlier users who kept Classic or new users who have not chosen a theme after both tours. Only on a different start from the statistics question or a tour. Take a look opens the theme cards in Settings; closed or not, it does not come back after a restart. |
 | `usage-question` | One last question about statistics | 统计再问最后一次 | app | For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on. Who already shares goes on in the earlier scope and sees nothing. |
 | `npu-offer` | Snapdragon: the accelerator again | 骁龙电脑：再问一次加速 | app | Asked once more for each new engine version, only if the accelerator is not installed. |
 | `speed-test` | A new speed test | 重新测速 | app | Only when the new version changed the engine or the test itself. Otherwise the old result stays. |

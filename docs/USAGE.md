@@ -150,11 +150,14 @@ counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
 
 After the first session that translated a line, Home opens an introduction about several
 subtitle areas: adding one, showing translations together, and moving, resizing or
-removing an area. When you close it, the introduction about finding subtitles
-automatically follows. If you closed Meowcal Sub before you returned to Home, they open
-at the next start. Each opens by itself only once, and one that you have already seen
-does not open again. Watch either introduction again at any time under
-**Settings** → **Help**.
+removing an area. In the planned 0.20.1 release, Home shows only one unsolicited prompt per
+start: the statistics question first, then the areas introduction, the finding
+introduction, and the theme notice on separate starts. If you close the app
+before returning to Home, the introductions remain available for later starts.
+Each opens automatically only once. Choose **More features** on the last step
+to open **Settings** → **Help**, where you can watch either introduction again
+and explore themes. After doing this, introductions and theme notices do not
+open automatically; the optional statistics question is unaffected.
 
 When areas from your previous session exist for this display, a quieter button,
 **Use last areas**, appears beside the main button. It brings back those areas,
@@ -455,7 +458,9 @@ Windows unless you choose one. The translation island is light or dark to match,
 and Minimal gives it a shape of its own. **Classic**
 keeps Midnight, Porcelain, Aurora, and Cinema. New users start with Sketch. If you
 used the app before, it keeps the look you had, and Home tells you once about the
-new themes: **Explore themes** takes you to them, **×** closes the message.
+new themes: **Take a look** takes you to them, **×** closes the message. In the
+planned 0.20.1 release, new users who have not chosen a theme see this notice
+after both introductions; it does not share a start with the statistics question.
 
 **Settings → About** shows the app version and project link.
 **Help and terms → Translation model terms** there holds the provider and the

@@ -579,8 +579,8 @@
         "zh": "新主题提示"
       },
       "note": {
-        "en": "Once, for users of a version before 0.20.0. Their look stays as it was. Explore themes opens the theme cards in Settings; closed or not, the notice does not come back after a restart.",
-        "zh": "从 0.20.0 之前升级上来的用户会看到一次，外观保持原样。点「探索主题」会到设置里的主题卡片。不管有没有关掉，重启后都不再出现。"
+        "en": "Once for earlier users who kept Classic or new users who have not chosen a theme after both tours. Only on a different start from the statistics question or a tour. Take a look opens the theme cards in Settings; closed or not, it does not come back after a restart.",
+        "zh": "保留经典的老用户，以及看完两个功能介绍且未选主题的新用户，会看到一次。与统计和功能介绍不同时主动出现。点「看看」进入设置的主题卡片，不管关不关闭，重启后都不再出现。"
       },
       "shot": "app",
       "code": ["src/ui/theme-notice.ts", "src/ui/theme.ts"]
@@ -1411,8 +1411,8 @@
       "to": "new-themes",
       "kind": "option",
       "when": {
-        "en": "Updated from a version before 0.20.0",
-        "zh": "从 0.20.0 之前的版本更新"
+        "en": "Earlier Classic or unseen new-user theme notice, with no higher-priority prompt this start",
+        "zh": "老经典用户或尚未了解主题的新用户，且本次没有更优先的提示"
       }
     },
     {

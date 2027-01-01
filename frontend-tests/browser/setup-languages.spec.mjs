@@ -29,7 +29,7 @@ async function openLanguages(page, pair = shipped) {
 
 test("reopened Setup reads the saved pair and keeps a deliberate edit", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("meowcal.setupAcknowledged", "true"));
-  const { stored, source, target, next } = await openLanguages(page, {
+  const { stored, source, target } = await openLanguages(page, {
     sourceLanguage: "zh-CN",
     targetLanguage: "en-US",
   });
@@ -53,9 +53,9 @@ test("reopened Setup reads the saved pair and keeps a deliberate edit", async ({
     };
   });
   await reopen();
-  await expect(page.locator("footer .primary-button")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Checking this PC…" })).toBeDisabled();
   await reopen();
-  await next.click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await source.click();
   await page.getByRole("option", { name: "Korean", exact: true }).click();
   await page.evaluate((settings) => window.finishRead(settings), defaultSettings);
@@ -65,11 +65,18 @@ test("reopened Setup reads the saved pair and keeps a deliberate edit", async ({
 });
 
 test("a failed reopen offers retry before continuing", async ({ page }) => {
-  const { next } = await openLanguages(page);
+  await page.addInitScript(() => localStorage.setItem("meowcal.setupAcknowledged", "true"));
+  const { next, source, target } = await openLanguages(page, {
+    sourceLanguage: "ja-JP",
+    targetLanguage: "fr-FR",
+  });
   await page.route("**/api/settings", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.evaluate(() => window.TauriBridge.event.emit("wizard-reset", false));
   await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(next).toBeEnabled();
+  await expect(source).toContainText("Japanese");
+  await expect(target).toContainText("French");
 });
 
 for (const { locale, target: expected } of [

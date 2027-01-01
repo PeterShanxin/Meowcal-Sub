@@ -203,8 +203,8 @@ flowchart TB
   first_translation -->|"Stops translating"| tour_areas_1
   tour_areas_1 -->|"Clicks Next"| tour_areas_2
   tour_areas_2 -->|"Clicks Next"| tour_areas_3
-  tour_areas_3 -->|"Clicks Done"| tour_find_1
-  tour_areas_1 -->|"Clicks Skip"| tour_find_1
+  tour_areas_3 -->|"Finishes, then starts again (if finding tour is unseen)"| tour_find_1
+  tour_areas_1 -->|"Skips, then starts again (if finding tour is unseen)"| tour_find_1
   waiting -.->|"Nothing can be read"| nothing_read
   nothing_read -->|"Stops and tries something else"| home
   first_translation -.->|"The PC cannot keep up"| slow
@@ -258,7 +258,7 @@ flowchart TB
 | `tour-find-1` | Finding tour, page 1: automatic finding | 自动找字幕介绍，第 1 页 | app | Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the menu switches it at once. |
 | `tour-find-2` | Finding tour, page 2: wrong guesses | 自动找字幕介绍，第 2 页：认错了会自己走 | app | Explains found areas that go away. |
 | `tour-find-3` | Finding tour, page 3: your own areas | 自动找字幕介绍，第 3 页：动过就归你 | app | Explains areas the user has changed. |
-| `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. |
+| `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. More features opens Settings → Help and keeps the remaining introductions and theme notice from opening automatically. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |
@@ -282,9 +282,9 @@ flowchart TB
 | `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
 | `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The animation stops after 30 seconds without a find. The language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
-| `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on Home after the first translated line, or at the next start if the app was closed first. |
+| `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on idle Home after the first translated line, if the statistics question did not already take this start. Otherwise it waits for the next start. |
 | `tour-areas-2` | Areas tour, page 2: keep translations together | 区域介绍，第 2 页：合并译文 | app | Explains how to combine two translations. |
-| `tour-areas-3` | Areas tour, page 3: adjust areas | 区域介绍，第 3 页：调整区域 | app | Closing this tour opens the one about automatic finding, unless the user has seen it. |
+| `tour-areas-3` | Areas tour, page 3: adjust areas | 区域介绍，第 3 页：调整区域 | app | Finish or skip the tour and the next automatic introduction waits for a later start. More features opens Settings → Help and stops further unsolicited introductions and theme notices. |
 | `yellow-border` | Windows 10: a yellow border | Windows 10：屏幕有黄框 | app | Home explains the border once. |
 | `slow` | Translation is slow | 翻译太慢 | app | Two slow lines out of five bring up this notice. |
 | `nothing-read` | Nothing is ever read | 一直没有译文 | app | Protected video, a badly placed box, or subtitles in a script that the chosen language’s reader cannot read all look like this. Home gives no hint. |

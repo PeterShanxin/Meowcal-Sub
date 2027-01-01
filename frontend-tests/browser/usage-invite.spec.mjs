@@ -100,3 +100,40 @@ test("the question has the start to itself; the tours wait for the next one", as
   await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
   await expect(invite).toHaveCount(0);
 });
+
+for (const outcome of ["enable", "dismiss", "ignore"]) {
+  test(`earlier Classic user: statistics and theme notice cannot share a start (${outcome})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const options = {
+      earlier: "off",
+      family: "classic",
+      appearance: { origin: "kept", notice: "none" },
+    };
+    await open(page, options);
+    const invite = page.locator(".invite-corner");
+    const theme = page.locator(".theme-notice");
+    await expect(invite).toBeVisible();
+    await expect.poll(async () => (await recorded(page)).invitations).toBe(1);
+    await expect(theme).toHaveCount(0);
+    if (outcome === "enable") {
+      await turnOn(invite).click();
+      await expect(invite).toHaveAttribute("data-stage", "thanks");
+    } else if (outcome === "dismiss") {
+      await invite.getByRole("button", { name: "Dismiss" }).click();
+      await expect(invite).toHaveCount(0);
+    }
+    await openPrivacy(page);
+    await button(page, "Home").click();
+    await statusRead(page);
+    await expect(theme).toHaveCount(0);
+    // A new WebView run uses the same durable ledger, seeded from the prior receipt.
+    // Do not mount the fake Home before the mocked native bridge is installed.
+    await page.evaluate(() => localStorage.removeItem("meowcal.setupAcknowledged"));
+    await open(page, { ...options, earlier: outcome === "enable" ? "on" : "off", seen: true });
+    await statusRead(page);
+    await expect(invite).toHaveCount(0);
+    await expect(theme).toHaveText(/Two new themes: Sketch and Minimal/);
+  });
+}

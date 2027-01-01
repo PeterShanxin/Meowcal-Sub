@@ -28,13 +28,21 @@ export async function open(
     clipped = false,
     family = defaultSettings.appearance.family,
     mode = defaultSettings.appearance.mode,
+    appearance = {},
   } = {},
 ) {
   await page.setViewportSize(compact ? { width: 560, height: 430 } : { width: 680, height: 500 });
   const settings = {
     ...defaultSettings,
     uiLanguage: language,
-    appearance: { ...defaultSettings.appearance, family, mode },
+    appearance: {
+      ...defaultSettings.appearance,
+      family,
+      mode,
+      theme:
+        family === "classic" && mode === "light" ? "porcelain" : defaultSettings.appearance.theme,
+      ...appearance,
+    },
   };
   await page.route("**/api/capture-region", (route) => route.fulfill({ json: null }));
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
@@ -47,6 +55,10 @@ export async function open(
   await page.route("**/api/engine/{status,refresh}", (route) =>
     route.fulfill({ json: { phase: "ready" } }),
   );
+  // Prevent an initial Home mount from reading the browser stub before the
+  // synthetic native ledger is installed, including when simulating another run.
+  if (page.url() !== "about:blank")
+    await page.evaluate(() => localStorage.removeItem("meowcal.setupAcknowledged"));
   await page.goto(setup ? "/wizard.html" : "/");
   if (setup) {
     await page.waitForFunction(() => document.querySelector("meowcal-setup")?.loading === false);

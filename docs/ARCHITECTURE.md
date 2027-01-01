@@ -1110,15 +1110,21 @@ Shared contracts have one owner before parallel decomposition begins:
   (`feature-tour*.ts`) open when they become useful, never by themselves before
   the first translated line. `SessionStatusController` records that line, a
   `translation-update` whose `displayState` is `translated`, in WebView local
-  storage under `meowcal.translatedOnce.v1`. An idle Home then offers the tour of
-  several areas and, straight after it closes, the one about finding, in the same
-  run or at the next start. Choosing automatic finding on Home for the first time
+  storage under `meowcal.translatedOnce.v1`. An idle Home offers the areas tour and then the finding tour on separate app
+  starts. `prompt-turn.ts` arbitrates unsolicited prompts in this order: usage
+  statistics, areas tour, finding tour, theme notice. It waits for the usage
+  question status and permits at most one kind per run. Choosing More features
+  on the last step opens Settings → Help and records
+  `meowcal.featureGuidesOpened.v1`; later tours and theme notices do not open
+  unsolicited, but the optional statistics question is unaffected. Choosing automatic finding on Home for the first time
   opens the one about finding earlier; later the menu switches it at once, and
   the link in Classic goes to the setting. Each
   opens once and is remembered in WebView local storage under
   `meowcal.featureTour.findSubtitles.v1` and
-  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists
-  them and opens either again through a `show-tour` event. Their pictures are
+  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists the tours and themes; it opens either
+  tour again through a `show-tour` event or the theme settings through
+  `show-themes`. New users who have not chosen a theme receive the theme
+  notice once after both tours. Their pictures are
   drawn in CSS
   (`feature-tour-scenes.css`, `feature-tour-areas.css`) and stand still under
   reduced motion.

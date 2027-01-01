@@ -57,6 +57,7 @@ export class UsageConsent implements ReactiveController {
   }
 
   private async answer(enabled: boolean): Promise<void> {
+    if (this.state !== "asking" && this.state !== "failed") return;
     this.to("saving");
     try {
       await window.TauriBridge.invoke("usage_choose", { enabled });
@@ -64,6 +65,9 @@ export class UsageConsent implements ReactiveController {
       this.to("failed");
       return;
     }
+    // The answer is durable even if closing the wizard fails. The regular
+    // Open app button then lets the user retry without saving consent twice.
+    this.to("none");
     await this.answered();
   }
 

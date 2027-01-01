@@ -85,3 +85,62 @@ for (const options of [{ earlier: "on" }, { earlier: "off" }, { available: false
     await expect(page.locator(".usage-consent")).toHaveCount(0);
   });
 }
+
+for (const answer of [undefined, false]) {
+  test(`Setup ${answer === undefined ? "closed without answering" : "declined"} determines whether Home asks`, async ({
+    page,
+  }) => {
+    await open(page, { setup: true });
+    await expect(page.locator(".usage-consent")).toBeVisible();
+    if (answer === false) {
+      await button(page, answers().no).click();
+      await expect.poll(() => page.evaluate(() => window.usageTest.wizardClose)).not.toBeNull();
+    }
+    const { choice, decisions } = await recorded(page);
+    expect(choice).not.toBe(true);
+    expect(decisions).toEqual(answer === false ? [false] : []);
+    await open(page, { earlier: answer === false ? "off" : null, seen: answer === false });
+    const invite = page.locator(".invite-corner");
+    if (answer === false) {
+      await expect(invite).toHaveCount(0);
+    } else {
+      await expect(invite).toBeVisible();
+      await expect.poll(async () => (await recorded(page)).invitations).toBe(1);
+      await open(page, { seen: true });
+      await expect(invite).toHaveCount(0);
+    }
+    expect((await recorded(page)).choice).not.toBe(true);
+  });
+}
+
+test("a saved answer survives a failed wizard close and is not sent again", async ({ page }) => {
+  await open(page, { setup: true });
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    let close = 0;
+    bridge.invoke = (method, args) => {
+      if (method === "close_engine_wizard" && ++close === 1)
+        return Promise.reject("TEST_CLOSE_FAILED");
+      return invoke(method, args);
+    };
+  });
+  await button(page, answers().yes).click();
+  await expect(button(page, "Open app")).toBeEnabled();
+  expect((await recorded(page)).decisions).toEqual([true]);
+  await button(page, "Open app").click();
+  await expect
+    .poll(() => page.evaluate(() => window.usageTest.wizardClose))
+    .toMatchObject({ modelDownloaded: true });
+  expect((await recorded(page)).decisions).toEqual([true]);
+});
+
+test("the second immediate activation cannot submit consent again", async ({ page }) => {
+  await open(page, { setup: true });
+  await button(page, answers().yes).evaluate((control) => {
+    control.click();
+    control.click();
+  });
+  await expect.poll(() => page.evaluate(() => window.usageTest.wizardClose)).not.toBeNull();
+  expect((await recorded(page)).decisions).toEqual([true]);
+});

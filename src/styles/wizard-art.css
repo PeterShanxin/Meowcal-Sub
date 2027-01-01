@@ -126,3 +126,14 @@
     }
   }
 }
+
+/* A failed first check needs room for the error and the recovery action.
+   Keep the premiere, but make its screen smaller when the PC needs help. */
+[data-family="sketch"] .wizard-welcome:has(.error-box) {
+  --screen: min(560px, 100vw - 40px, ((100vh - 32px) - 205px) * 560 / 334);
+  align-content: safe center;
+
+  & .welcome-start {
+    gap: 10px;
+  }
+}

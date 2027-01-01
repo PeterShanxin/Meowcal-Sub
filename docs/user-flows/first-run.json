@@ -671,8 +671,8 @@
         "zh": "自动找字幕介绍，第 4 页：要不要打开"
       },
       "note": {
-        "en": "Turning it on returns to Home, ready to start.",
-        "zh": "点「现在打开」就回到首页，可以直接开始。"
+        "en": "Turning it on returns to Home, ready to start. More features opens Settings → Help and keeps the remaining introductions and theme notice from opening automatically.",
+        "zh": "点「现在打开」就回到首页，可以直接开始。点「更多功能」进入设置 → 帮助，之后不再自动弹功能介绍和主题提示。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -995,8 +995,8 @@
         "zh": "区域介绍，第 1 页：加一个区域"
       },
       "note": {
-        "en": "Opens once by itself on Home after the first translated line, or at the next start if the app was closed first.",
-        "zh": "第一次翻出译文、回到首页时，自动打开一次。没回首页就关掉应用，下次启动再打开。"
+        "en": "Opens once by itself on idle Home after the first translated line, if the statistics question did not already take this start. Otherwise it waits for the next start.",
+        "zh": "第一次翻出译文、回到空闲首页且本次没有统计询问时，自动打开一次；否则等下次启动。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -1023,8 +1023,8 @@
         "zh": "区域介绍，第 3 页：调整区域"
       },
       "note": {
-        "en": "Closing this tour opens the one about automatic finding, unless the user has seen it.",
-        "zh": "关掉这个介绍，会接着弹自动找字幕的介绍；看过的不再弹。"
+        "en": "Finish or skip the tour and the next automatic introduction waits for a later start. More features opens Settings → Help and stops further unsolicited introductions and theme notices.",
+        "zh": "完成或跳过后，下一项功能介绍等后续启动。点「更多功能」进入设置 → 帮助，之后不再自动弹功能介绍和主题提示。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -2058,8 +2058,8 @@
       "to": "tour-find-1",
       "kind": "link",
       "when": {
-        "en": "Clicks Done",
-        "zh": "点「完成」"
+        "en": "Finishes, then starts again (if finding tour is unseen)",
+        "zh": "完成，之后重新启动（未看过自动寻找介绍）"
       }
     },
     {
@@ -2067,8 +2067,8 @@
       "to": "tour-find-1",
       "kind": "link",
       "when": {
-        "en": "Clicks Skip",
-        "zh": "点「跳过」"
+        "en": "Skips, then starts again (if finding tour is unseen)",
+        "zh": "跳过，之后重新启动（未看过自动寻找介绍）"
       }
     },
     {
