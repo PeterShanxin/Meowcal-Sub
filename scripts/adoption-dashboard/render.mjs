@@ -31,39 +31,41 @@ function usageSections(usage) {
   return [
     section(
       "Coverage",
-      "accepted summaries; days of acceptance in UTC",
+      "accepted summaries; UTC reporting days",
       `<p>${number(usage.acceptedSummaries)} accepted summaries` +
         (usage.period
           ? ` from ${escapeHtml(usage.period.from)} to ${escapeHtml(usage.period.to)}.`
           : ".") +
         " A summary is one upload from a reporting app, not a person or an installation.</p>" +
         ((usage.archivedSchema3Days ?? []).length
-          ? "<p>Older data contains only schema 3 reports; legacy reports expire after 13 months. Do not compare those totals directly with recent mixed-schema data.</p>"
-          : "<p>Legacy reports expire after 13 months; new schema 3 aggregates remain available long term.</p>"),
+          ? "<p>Older data contains only schema 3 and 4 reports; legacy reports expire after 13 months. Do not compare those totals directly with recent mixed-schema data.</p>"
+          : "<p>Legacy reports expire after 13 months; schema 3 and 4 aggregates remain available long term.</p>"),
     ),
     section(
       "Active reporting installations",
-      "UTC periods; new schema 3 reporting installations only. The first reporting month and current month may be incomplete. Monthly counts are not sums of daily counts.",
+      "UTC periods; schema 3 and 4 reporting installations only. Schema 4 uses local first-report markers and counts are estimates; lost reports and reinstalls can affect totals. The first reporting month and current month may be incomplete. Monthly counts are not sums of daily counts.",
       table(
         ["Day", "Installations"],
-        (usage.activeDaily ?? []).map((row) => [row.day, number(row.activeInstallations)]),
+        (usage.activeDaily ?? []).map((row) => [row.day, (row.estimated ? "≈ " : "") + number(row.activeInstallations)]),
       ) +
         table(
           ["Month", "Installations"],
-          (usage.activeMonthly ?? []).map((row) => [row.month, number(row.activeInstallations)]),
+          (usage.activeMonthly ?? []).map((row) => [row.month, (row.estimated ? "≈ " : "") + number(row.activeInstallations)]),
         ),
     ),
     section(
       "Installations affected by errors",
-      "Each reporting installation contributes once per month per error code. Small groups are omitted.",
+      "Per-month error counts; estimates may exceed active estimates if first reports were lost. Small groups are omitted.",
       table(
         ["Month", "Error", "Affected", "Active", "Share"],
         (usage.deviceErrors ?? []).map((row) => [
           row.month,
           row.code,
-          number(row.affected),
-          number(row.measured),
-          ((row.affected / row.measured) * 100).toFixed(1) + "%",
+          (row.estimated ? "≈ " : "") + number(row.affected),
+          (row.estimated ? "≈ " : "") + number(row.measured),
+          row.measured > 0 && row.affected <= row.measured
+            ? ((row.affected / row.measured) * 100).toFixed(1) + "%"
+            : "—",
         ]),
       ),
     ),

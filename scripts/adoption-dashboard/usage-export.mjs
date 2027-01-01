@@ -1,5 +1,5 @@
 // The only module that knows the shape of the usage receiver's export
-// (services/feedback/USAGE_SCHEMA.md, schemas 1 and 2).
+// (services/feedback/USAGE_SCHEMA.md, schemas 1–4).
 import { ERROR_CODES } from "../../services/feedback/usage-schema.mjs";
 
 export const LATENCY_LABELS = ["< 500 ms", "< 1 s", "< 2 s", "< 4 s", "< 8 s", "≥ 8 s"];
@@ -16,7 +16,7 @@ const DIMENSIONS = [
   "backend",
   "fallback",
 ];
-const SUPPORTED_SCHEMAS = [1, 2, 3];
+const SUPPORTED_SCHEMAS = [1, 2, 3, 4];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -57,24 +57,27 @@ function parseRow(row, day, schema) {
  * Returns rows with `day`, the nine dimensions and `latency`, plus the accepted-summary
  * count per day. A row's session count is the sum of its latency entries.
  */
-function parseInstallations(value) {
+function parseInstallations(value, schema) {
   if (value === null) return null;
+  const estimated = schema === 4 && value?.estimated === true;
   if (
     !value ||
+    (schema === 4 && typeof value.estimated !== "boolean") ||
     !isCount(value.activeInstallations) ||
-    value.activeInstallations === 0 ||
+    (!estimated && value.activeInstallations === 0) ||
     !value.affectedInstallations ||
     Object.keys(value.affectedInstallations).length !== ERROR_CODES.length ||
     !ERROR_CODES.every(
       (code) =>
         isCount(value.affectedInstallations[code]) &&
-        value.affectedInstallations[code] <= value.activeInstallations,
+        (estimated || value.affectedInstallations[code] <= value.activeInstallations),
     )
   )
     throw new Error("Invalid installation counters.");
   return {
     activeInstallations: value.activeInstallations,
     affectedInstallations: value.affectedInstallations,
+    ...(estimated ? { estimated: true } : {}),
   };
 }
 
@@ -86,17 +89,17 @@ export function parseUsageExport(text) {
     throw new Error("The usage export is not valid JSON.");
   }
   if (!SUPPORTED_SCHEMAS.includes(body?.schema) || !Array.isArray(body.days)) {
-    throw new Error(`Unsupported usage export; expected schema 1, 2 or 3.`);
+    throw new Error(`Unsupported usage export; expected schema 1, 2, 3 or 4.`);
   }
   const rows = [];
   const summaries = [];
   const dailyInstallations = [];
   const monthlyInstallations = [];
-  if (body.schema === 3) {
+  if (body.schema >= 3) {
     if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(body.month))
       throw new Error("Invalid usage export month.");
     const month = body.month;
-    const total = parseInstallations(body.installations);
+    const total = parseInstallations(body.installations, body.schema);
     if (total) monthlyInstallations.push({ month, ...total });
   }
   for (const entry of body.days) {
@@ -104,20 +107,20 @@ export function parseUsageExport(text) {
       throw new Error("The usage export has a malformed day.");
     }
     if (
-      body.schema === 3 &&
+      body.schema >= 3 &&
       entry.coverage !== undefined &&
-      !["schema3-only", "all-reporting-schemas"].includes(entry.coverage)
+      !["schema3-only", "all-reporting-schemas", ...(body.schema === 4 ? ["schema3-and-4"] : [])].includes(entry.coverage)
     )
       throw new Error("Invalid usage coverage.");
     summaries.push({
       day: entry.day,
       summaries: entry.summaries,
-      ...(body.schema === 3 && entry.coverage ? { coverage: entry.coverage } : {}),
+      ...(body.schema >= 3 && entry.coverage ? { coverage: entry.coverage } : {}),
     });
-    if (body.schema === 3) {
+    if (body.schema >= 3) {
       if (!entry.day.startsWith(body.month + "-"))
         throw new Error("Invalid usage export day scope.");
-      const total = parseInstallations(entry.installations);
+      const total = parseInstallations(entry.installations, body.schema);
       if (total) dailyInstallations.push({ day: entry.day, ...total });
     }
     for (const row of entry.sessions)
@@ -126,7 +129,7 @@ export function parseUsageExport(text) {
   return {
     rows,
     summaries,
-    ...(body.schema === 3 ? { dailyInstallations, monthlyInstallations } : {}),
+    ...(body.schema >= 3 ? { dailyInstallations, monthlyInstallations } : {}),
   };
 }
 

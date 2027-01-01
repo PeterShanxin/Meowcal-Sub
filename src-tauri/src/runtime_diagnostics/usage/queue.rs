@@ -4,9 +4,10 @@
 //! completed while logging was Off join a summary from memory and leave
 //! nothing here (`unsaved.rs`).
 mod disk;
+mod ledger;
 
 use super::super::{record::Channel, store, Record};
-use super::installation::{rotate, Installation};
+use super::installation::{Contribution, CountingPeriods, Installation};
 use super::summary::Batch;
 use super::unsaved::Unsaved;
 use crate::sync_utils::lock_or_recover;
@@ -35,8 +36,10 @@ struct Pending {
     /// file, so a restart cannot rebuild the summary and drops it.
     digest: String,
     attempted: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     installation: Option<Installation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    contribution: Option<Contribution>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -44,13 +47,15 @@ struct Pending {
 pub(super) struct Ledger {
     // None means neither Setup nor Home has asked yet.
     pub choice: Option<bool>,
-    // Legacy consent covers v2 only. A new choice explicitly covers v3.
+    // Legacy consent covers v2 only. The newer scope uses identifier-free v4.
     #[serde(default)]
     pub installation_consent: bool,
     #[serde(default)]
     pub installation_notice_seen: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     installation: Option<Installation>,
+    #[serde(default)]
+    periods: CountingPeriods,
     last_attempt: Option<Duration>,
     pending: Option<Pending>,
     enabled_since: Option<SystemTime>,
@@ -73,135 +78,6 @@ fn record_key(path: &Path, record: &Record) -> io::Result<String> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
-impl Ledger {
-    pub fn choose(&mut self, enabled: bool) {
-        self.choice = Some(enabled);
-        // A choice made in this version must never trigger the legacy off invitation.
-        self.installation_notice_seen = true;
-        if enabled {
-            if !self.installation_consent {
-                self.pending = None;
-                self.eligible.clear();
-                self.enabled_since = Some(SystemTime::now());
-            }
-            self.installation_consent = true;
-            self.enabled_since.get_or_insert_with(SystemTime::now);
-        } else {
-            self.installation_consent = false;
-            self.installation = None;
-            self.enabled_since = None;
-            self.pending = None;
-            self.eligible.clear();
-        }
-    }
-
-    fn due(&self, now: Duration) -> bool {
-        self.choice == Some(true)
-            && self
-                .last_attempt
-                .is_none_or(|last| now.saturating_sub(last) >= DAY)
-    }
-
-    fn settle(&mut self, keys: Vec<String>) {
-        for key in keys {
-            self.eligible.remove(&key);
-        }
-    }
-
-    fn prepare(
-        &mut self,
-        records: &Records,
-        unsaved: &mut Unsaved,
-        now: Duration,
-    ) -> Option<Batch> {
-        self.eligible.retain(|_, until| *until > now);
-        // New summaries use the current month's code. A retry retains its
-        // original code and bytes; a late acceptance counts sessions only.
-        if self.installation_consent {
-            rotate(&mut self.installation, now);
-        }
-        let extra = unsaved.records();
-        if let Some(saved) = &self.pending {
-            let (own, expected) = unsaved
-                .part_of(saved.id)
-                .unwrap_or((&[], saved.digest.as_str()));
-            let candidates = saved
-                .keys
-                .iter()
-                .filter(|key| self.eligible.contains_key(*key))
-                .filter_map(|key| records.get_key_value(key))
-                .chain(own.iter().filter_map(|key| extra.get_key_value(key)));
-            if let Some(batch) =
-                Batch::build_with_installation(saved.id, candidates, saved.installation.as_ref())
-            {
-                if batch.keys.iter().eq(saved.keys.iter().chain(own))
-                    && digest(&batch.body) == expected
-                {
-                    return Some(batch);
-                }
-            }
-            // If an attempted request changed or expired, its remaining rows
-            // cannot safely be re-keyed. The receiver might have accepted them.
-            if saved.attempted {
-                self.settle(saved.keys.clone());
-            }
-            self.pending = None;
-        }
-        unsaved.release();
-        let extra = unsaved.records();
-        let candidates = records
-            .iter()
-            .filter(|(key, _)| self.eligible.contains_key(*key))
-            .chain(&extra);
-        let batch =
-            Batch::build_with_installation(Uuid::new_v4(), candidates, self.installation.as_ref())?;
-        let mixed = unsaved.hold(&batch);
-        self.pending = Some(Pending {
-            id: batch.id,
-            keys: batch
-                .keys
-                .iter()
-                .filter(|key| !extra.contains_key(*key))
-                .cloned()
-                .collect(),
-            digest: if mixed {
-                String::new()
-            } else {
-                digest(&batch.body)
-            },
-            attempted: false,
-            installation: self.installation.clone(),
-        });
-        Some(batch)
-    }
-
-    fn reserve(
-        &mut self,
-        records: &Records,
-        unsaved: &mut Unsaved,
-        now: Duration,
-    ) -> Option<Batch> {
-        if !self.due(now) {
-            return None;
-        }
-        let batch = self.prepare(records, unsaved, now)?;
-        self.last_attempt = Some(now);
-        self.pending.as_mut()?.attempted = true;
-        unsaved.attempt();
-        Some(batch)
-    }
-
-    /// Whether a session started under the consent that still stands.
-    fn counts(&self, started: SystemTime) -> bool {
-        self.choice == Some(true) && self.enabled_since.is_some_and(|since| started >= since)
-    }
-
-    pub fn finish(&mut self, id: Uuid) {
-        if let Some(saved) = self.pending.take_if(|p| p.id == id && p.attempted) {
-            self.settle(saved.keys);
-        }
-    }
-}
 
 #[derive(Clone)]
 pub(super) struct Files {
@@ -254,6 +130,7 @@ impl Files {
             Err(error) => return Err(error),
         };
         let before = ledger.clone();
+        ledger.scrub_legacy();
         let result = change(&mut ledger)?;
         if ledger != before {
             let bytes = serde_json::to_vec(&ledger)?;
@@ -391,7 +268,10 @@ impl Files {
             let Ok(record) = serde_json::from_slice::<Record>(&bytes) else {
                 continue;
             };
-            if record.channel == self.channel && record.validate().is_ok() {
+            if record.channel == self.channel &&
+                record.app_version == env!("CARGO_PKG_VERSION") &&
+                record.validate().is_ok()
+            {
                 records.insert(record_key(&path, &record)?, record);
             }
         }

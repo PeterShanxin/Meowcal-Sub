@@ -85,21 +85,20 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
         expected
     );
     assert_eq!(batch.keys.len(), 7);
-    let v3: Value = serde_json::from_str(include_str!(
-        "../../../../services/feedback/usage-example.v3.json"
+    let v4: Value = serde_json::from_str(include_str!(
+        "../../../../services/feedback/usage-example.v4.json"
     ))
     .unwrap();
-    let install = installation::Installation {
-        month: v3["installation"]["month"].as_str().unwrap().into(),
-        id: Uuid::parse_str(v3["installation"]["id"].as_str().unwrap()).unwrap(),
-    };
-    let batch = summary::Batch::build_with_installation(
-        id,
+    let contribution: installation::Contribution =
+        serde_json::from_value(v4["contribution"].clone()).unwrap();
+    let batch = summary::Batch::build_with_contribution(
+        Uuid::parse_str(v4["summary"].as_str().unwrap()).unwrap(),
         sessions.iter().map(|(k, v)| (k, v)),
-        Some(&install),
+        Some(&contribution),
     )
     .unwrap();
-    assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), v3);
+    assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), v4);
+
 }
 
 #[test]
@@ -344,7 +343,7 @@ async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
     let url = Url::parse("https://example.test/v2/usage").unwrap();
     let pending = request(&client, url, body).unwrap();
     assert_eq!(pending.method(), reqwest::Method::POST);
-    assert_eq!(pending.url().path(), "/v3/usage");
+    assert_eq!(pending.url().path(), "/v4/usage");
     assert_eq!(pending.headers().len(), 2);
     assert_eq!(pending.headers()["Content-Type"], "application/json");
     assert_eq!(

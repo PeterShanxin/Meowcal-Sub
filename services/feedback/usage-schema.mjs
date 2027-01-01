@@ -2,7 +2,7 @@
 // the app mirrors this file, and a new field needs a named product decision
 // and a new SCHEMA_VERSION. USAGE_SCHEMA.md describes the same shape.
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const ERROR_CODES = [
   "CAPTURE_FAILED",
   "DISPLAY_CHANGED",
@@ -79,11 +79,13 @@ const ROW_KEYS = [...DIMENSIONS, "latency"].sort();
 const NEW_KEYS = [...ROW_KEYS, "errorCounts"].sort();
 const TOP_KEYS = ["schema", "sessions", "summary"].sort();
 const DEVICE_KEYS = [...TOP_KEYS, "installation"].sort();
+const ESTIMATE_KEYS = [...TOP_KEYS, "contribution"].sort();
 // A new current schema must not remove support for earlier wire formats.
 const TOP_KEYS_BY_SCHEMA = new Map([
   [1, TOP_KEYS],
   [2, TOP_KEYS],
   [3, DEVICE_KEYS],
+  [4, ESTIMATE_KEYS],
 ]);
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
@@ -136,6 +138,33 @@ function parseRow(row, schema) {
   return parsed;
 }
 
+function parseContribution(value, rows) {
+  if (
+    !plain(value) ||
+    !exactKeys(value, ["day", "dayErrors", "firstDay", "firstMonth", "monthErrors"]) ||
+    typeof value.day !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value.day) ||
+    !Number.isFinite(Date.parse(value.day)) ||
+    new Date(value.day).toISOString().slice(0, 10) !== value.day ||
+    typeof value.firstDay !== "boolean" ||
+    typeof value.firstMonth !== "boolean"
+  )
+    return null;
+  const observed = new Set(
+    ERROR_CODES.filter((code) => rows.some((row) => row.errorCounts[code] > 0)),
+  );
+  for (const codes of [value.dayErrors, value.monthErrors]) {
+    if (
+      !Array.isArray(codes) ||
+      codes.length > ERROR_CODES.length ||
+      new Set(codes).size !== codes.length ||
+      codes.some((code) => !observed.has(code))
+    )
+      return null;
+  }
+  return value;
+}
+
 // Returns { summary, rows } for a valid summary, otherwise null.
 export function parseUsage(text) {
   let body;
@@ -167,6 +196,8 @@ export function parseUsage(text) {
     return null;
   const rows = body.sessions.map((row) => parseRow(row, body.schema));
   if (rows.includes(null)) return null;
+  const contribution = body.schema === 4 ? parseContribution(body.contribution, rows) : null;
+  if (body.schema === 4 && !contribution) return null;
   const sessions = rows.reduce((sum, row) => sum + row.latency.reduce((a, n) => a + n, 0), 0);
   return sessions > MAX_SUMMARY_SESSIONS
     ? null
@@ -175,5 +206,6 @@ export function parseUsage(text) {
         summary: body.summary,
         rows,
         ...(body.schema === 3 ? { installation: body.installation } : {}),
+        ...(body.schema === 4 ? { contribution } : {}),
       };
 }

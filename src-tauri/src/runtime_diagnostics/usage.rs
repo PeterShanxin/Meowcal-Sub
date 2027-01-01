@@ -269,8 +269,8 @@ enum Outcome {
 }
 
 fn request(client: &Client, mut endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
-    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 3) {
-        endpoint.set_path("/v3/usage");
+    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 4) {
+        endpoint.set_path("/v4/usage");
     }
     client
         .post(endpoint)

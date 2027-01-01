@@ -29,30 +29,47 @@ fn legacy_enabled_scope_changes_only_at_notice_and_never_backfills() {
     save(&files, 2);
     let second: Value =
         serde_json::from_str(&files.preview(SystemTime::now()).unwrap().unwrap()).unwrap();
-    assert_eq!(second["schema"], 3);
-    assert!(second["installation"]["id"].is_string());
+    assert_eq!(second["schema"], 4);
+    assert!(second.get("installation").is_none());
+    assert_eq!(second["contribution"]["firstDay"], true);
     assert_ne!(second["summary"], first["summary"]);
 }
 
 #[test]
-fn device_code_repeats_in_preview_and_opt_out_removes_it() {
+fn legacy_identifier_is_removed_without_changing_choice_and_without_reissuing_old_data() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(());
-    choose(&files, &cancel, true).unwrap();
-    save(&files, 1);
     let now = SystemTime::now();
-    let first = files.preview(now).unwrap().unwrap();
-    assert_eq!(first, files.preview(now).unwrap().unwrap());
+    let token = Uuid::new_v4();
+    let legacy = serde_json::json!({
+        "choice": true, "installationConsent": true, "installationNoticeSeen": true,
+        "installation": { "month": "2027-01", "id": token },
+        "enabledSince": now, "lastAttempt": null,
+        "pending": null, "eligible": {}
+    });
+    fs::write(files.state.join("usage-v2.json"), serde_json::to_vec(&legacy).unwrap()).unwrap();
+    let before = status(&files, true, true).unwrap();
+    assert!(before.enabled && before.installation_consent && !before.ask);
+    let stored = fs::read_to_string(files.state.join("usage-v2.json")).unwrap();
+    assert!(!stored.contains(&token.to_string()));
+    assert!(files.preview(SystemTime::now()).unwrap().is_none());
+
+    save(&files, 1);
+    let first = files.preview(SystemTime::now()).unwrap().unwrap();
+    assert_eq!(first, files.preview(SystemTime::now()).unwrap().unwrap());
     let json: Value = serde_json::from_str(&first).unwrap();
-    let token = json["installation"]["id"].clone();
-    choose(&files, &cancel, false).unwrap();
+    assert_eq!(json["schema"], 4);
+    assert!(json.get("installation").is_none());
+    assert_eq!(json["contribution"]["firstDay"], true);
+    assert_eq!(json["contribution"]["firstMonth"], true);
+    let batch = files.reserve(SystemTime::now()).unwrap().unwrap();
+    assert_eq!(first, batch.body);
+    files.finish(batch.id).unwrap();
+    choose(&files, &watch::channel(()).0, false).unwrap();
     let ledger: Value =
         serde_json::from_slice(&fs::read(files.state.join("usage-v2.json")).unwrap()).unwrap();
-    assert!(ledger["installation"].is_null());
-    assert!(files.preview(now).unwrap().is_none());
-    assert!(!serde_json::to_string(&ledger)
-        .unwrap()
-        .contains(token.as_str().unwrap()));
+    assert!(ledger["periods"]["day"].is_null());
+    assert!(ledger["periods"]["month"].is_null());
+    assert!(files.preview(SystemTime::now()).unwrap().is_none());
 }
 
 #[test]

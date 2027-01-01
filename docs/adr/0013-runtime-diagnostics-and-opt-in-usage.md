@@ -103,7 +103,7 @@ Usage statistics are **off until the user turns them on**.
   request that ships the upload. A Store release enables upload only after the
   Partner Center disclosure is updated.
 
-### Amendment: monthly installation counts (unreleased, schema 3)
+### Historical candidate: monthly installation counts (legacy schema 3)
 
 A usage-heavy installation must not dominate the reliability picture. The
 candidate default-on scope sends a locally generated random v4 UUID for the
@@ -136,6 +136,28 @@ where affirmative consent is required. If the exemption cannot be established
 for the distribution scope, retain opt-in collection. Existing Store upload
 and exact-version authorization gates remain in place; a UI prototype is
 not production authorization.
+
+### Amendment, 2027-01-01 (#759): identifier-free installation estimates (schema 4)
+
+Peter chose to remove the monthly random installation identifier from both
+distribution channels. The next release sends only an original UTC report day
+and local first-report/error markers per day and month, together with the
+existing bounded session rows and a random one-time summary receipt ID.
+No new installation code is generated, transmitted or retained. A new explicit
+wire schema preserves the ability to read earlier schemas and historical data.
+The server stores aggregate period totals without a device key. Legacy v3
+membership digests retain their existing expiry; this change does not rewrite
+historical server data.
+
+Read the old local ledger without changing consent or notice state; discard
+obsolete identifier/pending data before preparing any request. Previewing
+does not spend a marker. All first-report/error markers are durably reserved
+before sending, and retries reuse the exact original summary and date. A
+missing first contribution can cause under-counts, and clearing local state
+or re-enabling can cause over-counts. The dashboard must mark estimates and
+omit error shares with invalid denominators. This changes measurement scope,
+not the user's choice or the release's consent/disclosure gate. No old data
+is reconstructed or newly backfilled.
 
 ### Adoption Dashboard
 
