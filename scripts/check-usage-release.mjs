@@ -35,8 +35,8 @@ if (process.argv[2] === "release") {
   requireReceiverOrigin();
 } else if (process.argv[2] === "package") {
   // A release forwards its validated version unconditionally; manual and preflight builds do not.
-  const official =
-    env.GITHUB_WORKFLOW_REF === "PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main";
+  const releaseRef = "PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main";
+  const official = env.GITHUB_WORKFLOW_REF === releaseRef;
   if (official || env.MEOWCAL_USAGE_RELEASE_VERSION) {
     requireApproval(
       /^\d+\.\d+\.\d+$/.test(env.MEOWCAL_USAGE_RELEASE_VERSION ?? "") &&
@@ -45,8 +45,7 @@ if (process.argv[2] === "release") {
     );
     requireReceiverOrigin();
     requireApproval(
-      env.MEOWCAL_USAGE_RELEASE_CHANNEL !== "store" ||
-        env.MEOWCAL_STORE_USAGE_DISCLOSED === "1",
+      env.MEOWCAL_USAGE_RELEASE_CHANNEL !== "store" || env.MEOWCAL_STORE_USAGE_DISCLOSED === "1",
       "Store disclosure is missing in an approved release package.",
     );
   } else {

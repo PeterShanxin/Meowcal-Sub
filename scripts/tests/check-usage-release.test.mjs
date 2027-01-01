@@ -39,8 +39,7 @@ for (const [name, value, reason] of [
 }
 
 const direct = {
-  GITHUB_WORKFLOW_REF:
-    "PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main",
+  GITHUB_WORKFLOW_REF: "PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main",
   MEOWCAL_USAGE_RELEASE_VERSION: "0.20.1",
   MEOWCAL_USAGE_ENABLED: "1",
   MEOWCAL_USAGE_RELEASE_CHANNEL: "direct",
