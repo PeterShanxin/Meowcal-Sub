@@ -78,7 +78,6 @@ fn record_key(path: &Path, record: &Record) -> io::Result<String> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
-
 #[derive(Clone)]
 pub(super) struct Files {
     pub state: PathBuf,
@@ -268,9 +267,9 @@ impl Files {
             let Ok(record) = serde_json::from_slice::<Record>(&bytes) else {
                 continue;
             };
-            if record.channel == self.channel &&
-                record.app_version == env!("CARGO_PKG_VERSION") &&
-                record.validate().is_ok()
+            if record.channel == self.channel
+                && record.app_version == env!("CARGO_PKG_VERSION")
+                && record.validate().is_ok()
             {
                 records.insert(record_key(&path, &record)?, record);
             }

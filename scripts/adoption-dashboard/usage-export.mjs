@@ -102,6 +102,8 @@ export function parseUsageExport(text) {
     const total = parseInstallations(body.installations, body.schema);
     if (total) monthlyInstallations.push({ month, ...total });
   }
+  const coverageValues = ["schema3-only", "all-reporting-schemas"];
+  if (body.schema === 4) coverageValues.push("schema3-and-4");
   for (const entry of body.days) {
     if (!DAY.test(entry?.day) || !isCount(entry.summaries) || !Array.isArray(entry.sessions)) {
       throw new Error("The usage export has a malformed day.");
@@ -109,7 +111,7 @@ export function parseUsageExport(text) {
     if (
       body.schema >= 3 &&
       entry.coverage !== undefined &&
-      !["schema3-only", "all-reporting-schemas", ...(body.schema === 4 ? ["schema3-and-4"] : [])].includes(entry.coverage)
+      !coverageValues.includes(entry.coverage)
     )
       throw new Error("Invalid usage coverage.");
     summaries.push({

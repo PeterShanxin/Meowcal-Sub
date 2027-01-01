@@ -8,7 +8,10 @@ impl Ledger {
     // data before any preview/reserve so they cannot be transmitted or re-keyed.
     pub(super) fn scrub_legacy(&mut self) {
         if self.installation.take().is_some()
-            || self.pending.as_ref().is_some_and(|p| p.installation.is_some())
+            || self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.installation.is_some())
         {
             self.pending = None;
             self.eligible.clear();
@@ -65,8 +68,11 @@ impl Ledger {
         // receiver's accepted late window it is settled rather than re-keyed.
         if let Some(saved) = &self.pending {
             if let Some(contribution) = &saved.contribution {
-                let age = chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?
-                    .signed_duration_since(chrono::NaiveDate::parse_from_str(&contribution.day, "%Y-%m-%d").ok()?);
+                let age = chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+                    .ok()?
+                    .signed_duration_since(
+                        chrono::NaiveDate::parse_from_str(&contribution.day, "%Y-%m-%d").ok()?,
+                    );
                 if saved.attempted && age.num_days() < 0 {
                     return None;
                 }
@@ -111,8 +117,11 @@ impl Ledger {
             .iter()
             .filter(|(key, _)| self.eligible.contains_key(*key))
             .chain(&extra);
-        let placeholder = self.installation_consent.then(|| Contribution::placeholder(day.clone()));
-        let mut batch = Batch::build_with_contribution(Uuid::new_v4(), candidates, placeholder.as_ref())?;
+        let placeholder = self
+            .installation_consent
+            .then(|| Contribution::placeholder(day.clone()));
+        let mut batch =
+            Batch::build_with_contribution(Uuid::new_v4(), candidates, placeholder.as_ref())?;
         let contribution = if self.installation_consent {
             let value = self.periods.propose(day, &batch.observed_errors)?;
             batch.set_contribution(&value)?;
@@ -166,7 +175,7 @@ impl Ledger {
         self.choice == Some(true) && self.enabled_since.is_some_and(|since| started >= since)
     }
 
-    pub(super) fn finish(&mut self, id: Uuid) {
+    pub(in crate::runtime_diagnostics::usage) fn finish(&mut self, id: Uuid) {
         if let Some(saved) = self.pending.take_if(|p| p.id == id && p.attempted) {
             self.settle(saved.keys);
         }

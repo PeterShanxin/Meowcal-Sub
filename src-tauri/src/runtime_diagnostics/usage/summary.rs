@@ -216,10 +216,22 @@ impl Batch {
         } else {
             serde_json::to_string(&summary).ok()?
         };
-        let observed_errors = CODES.iter().filter(|code| {
-            summary.sessions.iter().any(|row| row.errors.get(**code).is_some_and(|count| *count > 0))
-        }).map(|code| (*code).to_owned()).collect();
-        (!keys.is_empty() && body.len() <= MAX_BYTES).then_some(Self { id, keys, body, observed_errors })
+        let observed_errors = CODES
+            .iter()
+            .filter(|code| {
+                summary
+                    .sessions
+                    .iter()
+                    .any(|row| row.errors.get(**code).is_some_and(|count| *count > 0))
+            })
+            .map(|code| (*code).to_owned())
+            .collect();
+        (!keys.is_empty() && body.len() <= MAX_BYTES).then_some(Self {
+            id,
+            keys,
+            body,
+            observed_errors,
+        })
     }
 
     pub fn set_contribution(&mut self, contribution: &Contribution) -> Option<()> {

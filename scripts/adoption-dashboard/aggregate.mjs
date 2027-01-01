@@ -134,10 +134,10 @@ export function buildUsageViews({
       ({ month, activeInstallations: measured, affectedInstallations, estimated }) =>
         ERROR_CODES.flatMap((code) => {
           const affected = affectedInstallations[code];
-          return affected >= MIN_CELL && (
-            (estimated && affected > measured) ||
-            affected === measured || measured - affected >= MIN_CELL
-          )
+          return affected >= MIN_CELL &&
+            ((estimated && affected > measured) ||
+              affected === measured ||
+              measured - affected >= MIN_CELL)
             ? [{ month, code, affected, measured, ...(estimated ? { estimated: true } : {}) }]
             : [];
         }),

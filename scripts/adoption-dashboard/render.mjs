@@ -46,11 +46,17 @@ function usageSections(usage) {
       "UTC periods; schema 3 and 4 reporting installations only. Schema 4 uses local first-report markers and counts are estimates; lost reports and reinstalls can affect totals. The first reporting month and current month may be incomplete. Monthly counts are not sums of daily counts.",
       table(
         ["Day", "Installations"],
-        (usage.activeDaily ?? []).map((row) => [row.day, (row.estimated ? "≈ " : "") + number(row.activeInstallations)]),
+        (usage.activeDaily ?? []).map((row) => [
+          row.day,
+          (row.estimated ? "≈ " : "") + number(row.activeInstallations),
+        ]),
       ) +
         table(
           ["Month", "Installations"],
-          (usage.activeMonthly ?? []).map((row) => [row.month, (row.estimated ? "≈ " : "") + number(row.activeInstallations)]),
+          (usage.activeMonthly ?? []).map((row) => [
+            row.month,
+            (row.estimated ? "≈ " : "") + number(row.activeInstallations),
+          ]),
         ),
     ),
     section(

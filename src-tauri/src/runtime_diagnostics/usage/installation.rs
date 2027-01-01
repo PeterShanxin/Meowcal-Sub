@@ -37,12 +37,20 @@ pub(super) struct CountingPeriods {
 
 pub(super) fn utc_day(now: Duration) -> Option<String> {
     let time = SystemTime::UNIX_EPOCH.checked_add(now)?;
-    Some(chrono::DateTime::<chrono::Utc>::from(time).format("%Y-%m-%d").to_string())
+    Some(
+        chrono::DateTime::<chrono::Utc>::from(time)
+            .format("%Y-%m-%d")
+            .to_string(),
+    )
 }
 
 fn mask(codes: &[String]) -> u8 {
     CODES.iter().enumerate().fold(0, |mask, (i, code)| {
-        mask | if codes.iter().any(|v| v.as_str() == *code) { 1 << i } else { 0 }
+        mask | if codes.iter().any(|v| v.as_str() == *code) {
+            1 << i
+        } else {
+            0
+        }
     })
 }
 
@@ -54,17 +62,29 @@ fn new_in_period(period: Option<&Period>, name: &str, codes: &[String]) -> (bool
         _ => 0,
     };
     let new = mask(codes) & !seen;
-    (first, CODES.iter().enumerate().filter_map(|(i, code)| {
-        (new & (1 << i) != 0).then(|| (*code).to_owned())
-    }).collect())
+    (
+        first,
+        CODES
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| new & (1 << *i) != 0)
+            .map(|(_, code)| (*code).to_owned())
+            .collect(),
+    )
 }
 
 fn reserve_period(period: &mut Option<Period>, name: &str, codes: &[String]) {
     if period.as_ref().is_some_and(|old| old.name.as_str() > name) {
         return;
     }
-    let before = period.as_ref().filter(|old| old.name == name).map_or(0, |old| old.errors);
-    *period = Some(Period { name: name.into(), errors: before | mask(codes) });
+    let before = period
+        .as_ref()
+        .filter(|old| old.name == name)
+        .map_or(0, |old| old.errors);
+    *period = Some(Period {
+        name: name.into(),
+        errors: before | mask(codes),
+    });
 }
 
 impl Contribution {
@@ -72,7 +92,13 @@ impl Contribution {
     // error flags are derived only from the selected rows, never discarded rows.
     pub fn placeholder(day: String) -> Self {
         let errors: Vec<String> = CODES.iter().map(|code| (*code).to_owned()).collect();
-        Self { day, first_day: false, first_month: false, day_errors: errors.clone(), month_errors: errors }
+        Self {
+            day,
+            first_day: false,
+            first_month: false,
+            day_errors: errors.clone(),
+            month_errors: errors,
+        }
     }
 }
 
@@ -81,7 +107,13 @@ impl CountingPeriods {
         let month = day.get(..7)?;
         let (first_day, day_errors) = new_in_period(self.day.as_ref(), &day, errors);
         let (first_month, month_errors) = new_in_period(self.month.as_ref(), month, errors);
-        Some(Contribution { day, first_day, first_month, day_errors, month_errors })
+        Some(Contribution {
+            day,
+            first_day,
+            first_month,
+            day_errors,
+            month_errors,
+        })
     }
 
     // Persist the contribution at reservation, before the request can leave.

@@ -501,14 +501,49 @@ test("v3 reports distinct installation counts per period and suppresses tiny err
 });
 
 test("schema 4 estimates permit a missing first report and never display an impossible percentage", () => {
-  const errorCodes = ["CAPTURE_FAILED", "DISPLAY_CHANGED", "OCR_FAILED", "OVERLAY_SEND_FAILED", "TRANSLATION_FAILED", "TRANSLATION_TIMEOUT"];
-  const installations = { activeInstallations: 0, affectedInstallations: Object.fromEntries(errorCodes.map((code) => [code, code === "OCR_FAILED" ? 5 : 0])), estimated: true };
-  const input = JSON.stringify({ schema: 4, month: "2030-01", installations, days: [{ day: "2030-01-01", summaries: 1, installations, coverage: "all-reporting-schemas", sessions: [] }] });
+  const errorCodes = [
+    "CAPTURE_FAILED",
+    "DISPLAY_CHANGED",
+    "OCR_FAILED",
+    "OVERLAY_SEND_FAILED",
+    "TRANSLATION_FAILED",
+    "TRANSLATION_TIMEOUT",
+  ];
+  const installations = {
+    activeInstallations: 0,
+    affectedInstallations: Object.fromEntries(
+      errorCodes.map((code) => [code, code === "OCR_FAILED" ? 5 : 0]),
+    ),
+    estimated: true,
+  };
+  const input = JSON.stringify({
+    schema: 4,
+    month: "2030-01",
+    installations,
+    days: [
+      {
+        day: "2030-01-01",
+        summaries: 1,
+        installations,
+        coverage: "all-reporting-schemas",
+        sessions: [],
+      },
+    ],
+  });
   const usage = buildUsageViews(parseUsageExport(input));
   assert.equal(usage.activeMonthly[0].estimated, true);
-  assert.deepEqual(usage.deviceErrors[0], { month: "2030-01", code: "OCR_FAILED", affected: 5, measured: 0, estimated: true });
+  assert.deepEqual(usage.deviceErrors[0], {
+    month: "2030-01",
+    code: "OCR_FAILED",
+    affected: 5,
+    measured: 0,
+    estimated: true,
+  });
   const html = renderDashboard({ usage, generatedAt: "2030-01-02T00:00:00Z" });
   assert.ok(html.includes("≈ 5"));
   assert.ok(!html.includes("Infinity%"));
-  assert.throws(() => parseUsageExport(input.replaceAll('"estimated":true', '"estimated":false')), /Invalid installation counters/);
+  assert.throws(
+    () => parseUsageExport(input.replaceAll('"estimated":true', '"estimated":false')),
+    /Invalid installation counters/,
+  );
 });

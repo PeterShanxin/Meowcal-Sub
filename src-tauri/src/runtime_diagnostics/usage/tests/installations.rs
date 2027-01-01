@@ -46,7 +46,11 @@ fn legacy_identifier_is_removed_without_changing_choice_and_without_reissuing_ol
         "enabledSince": now, "lastAttempt": null,
         "pending": null, "eligible": {}
     });
-    fs::write(files.state.join("usage-v2.json"), serde_json::to_vec(&legacy).unwrap()).unwrap();
+    fs::write(
+        files.state.join("usage-v2.json"),
+        serde_json::to_vec(&legacy).unwrap(),
+    )
+    .unwrap();
     let before = status(&files, true, true).unwrap();
     assert!(before.enabled && before.installation_consent && !before.ask);
     let stored = fs::read_to_string(files.state.join("usage-v2.json")).unwrap();

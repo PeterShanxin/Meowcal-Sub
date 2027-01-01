@@ -98,7 +98,6 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
     )
     .unwrap();
     assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), v4);
-
 }
 
 #[test]
