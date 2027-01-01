@@ -18,7 +18,7 @@ const pair = (x, y) => {
 };
 
 /** One stroke as an outline that swells and thins. */
-export function stroke(rng, points, { w = 1.8, ends = [0.92, 0.74], wobble = 0.24 } = {}) {
+export function stroke(rng, points, { w = 2.05, ends = [0.92, 0.74], wobble = 0.3 } = {}) {
   const c = curve(points, 0.4);
   const len = [0];
   for (let i = 1; i < c.length; i++)
@@ -79,7 +79,7 @@ const cog = (teeth, out, inn, cx, cy, turn = 0) =>
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   });
 
-const thin = { w: 1.65 };
+const thin = { w: 1.8 };
 /** name: [strokes, tint], where the tint is a shape slightly off its outline. */
 export const icons = {
   home: [
@@ -134,17 +134,24 @@ export const icons = {
         [3.1, 6.9],
         [6, 4.9],
       ],
+      // What is said, and what it means, as in the birds' balloons.
       [
-        [6.7, 12.1],
-        [10.3, 11.8],
+        [
+          [6.5, 11.5],
+          [8.9, 8.7],
+          [11.6, 11.4],
+          [14.4, 8.7],
+          [17.4, 11.2],
+        ],
+        { w: 1.75 },
       ],
       [
-        [13, 12],
-        [17.3, 11.7],
-      ],
-      [
-        [6.8, 15.7],
-        [14.4, 15.4],
+        [
+          [6.6, 15.3],
+          [12, 14.9],
+          [17.2, 15.1],
+        ],
+        { w: 1.85 },
       ],
     ],
     [
@@ -155,7 +162,7 @@ export const icons = {
     ],
   ],
   gear: [
-    [cog(8, 9.5, 7, 12, 12, 0.08), ring(12.1, 12, 2.9, -60, 315, 9)],
+    [cog(8, 10.5, 7.7, 12, 12, 0.08), ring(12.1, 12, 3, -60, 315, 9)],
     ring(13.2, 13.1, 7.7, 0, 360, 12).slice(0, -1),
   ],
   feedback: [
@@ -219,8 +226,8 @@ export const icons = {
         [6.9, 6],
       ],
       [
-        [10.2, 5.9],
-        [13.9, 5.8],
+        [9.9, 5.9],
+        [14.2, 5.7],
       ],
       [
         [17.2, 5.9],
@@ -235,8 +242,8 @@ export const icons = {
         [17, 18],
       ],
       [
-        [13.8, 18.1],
-        [10.1, 18.2],
+        [14.1, 18.1],
+        [9.8, 18.3],
       ],
       [
         [6.9, 18.1],
@@ -543,13 +550,12 @@ export const icons = {
         [5.1, 10],
       ],
       [
-        [3.2, 15],
-        [4.6, 13.8],
-        [6.4, 14.3],
-        [6.5, 16.2],
-        [4.8, 18.4],
-        [3.1, 20.2, 1],
-        [6.9, 20],
+        [3, 14.7],
+        [4.7, 13.5],
+        [6.7, 14.3],
+        [6.3, 16.4],
+        [3.1, 20.1, 1],
+        [7.2, 19.9],
       ],
       [
         [10.8, 7.2],
