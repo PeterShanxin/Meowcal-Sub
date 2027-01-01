@@ -257,12 +257,31 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
         })
         .await
         .unwrap();
+        // An unattempted preview is refreshed at the UTC day boundary.
+        // Its session data is unchanged; the new date gets its own first flags.
+        let refreshed = files.preview(now + DAY).unwrap().unwrap();
+        assert_ne!(refreshed, next);
+        let refreshed_json: Value = serde_json::from_str(&refreshed).unwrap();
+        assert_eq!(refreshed_json["sessions"], json["sessions"]);
+        assert_eq!(json["contribution"]["firstDay"], false);
+        assert_eq!(refreshed_json["contribution"]["firstDay"], true);
+        assert_eq!(
+            refreshed_json["contribution"]["dayErrors"],
+            serde_json::json!(["TRANSLATION_TIMEOUT"])
+        );
+        let old_day = json["contribution"]["day"].as_str().unwrap();
+        let new_day = refreshed_json["contribution"]["day"].as_str().unwrap();
+        assert_ne!(old_day, new_day);
+        assert_eq!(
+            refreshed_json["contribution"]["firstMonth"],
+            old_day[..7] != new_day[..7]
+        );
         deliver(
             files.clone(),
             restart.subscribe(),
             now + DAY,
             |body| async move {
-                assert_eq!(body, next);
+                assert_eq!(body, refreshed);
                 Outcome::Settled
             },
         )
