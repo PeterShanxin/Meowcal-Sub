@@ -36,15 +36,6 @@ export class InitialSetup {
     }
   }
 
-  listen(onPrivacy: () => void) {
-    return window.TauriBridge.event.listen("engine-wizard-closed", ({ payload }) => {
-      if (this.listeners.disposed) return;
-      this.closed(payload);
-      const result = payload as { modelDownloaded?: boolean; openPrivacy?: boolean } | null;
-      if (result?.modelDownloaded === true && result.openPrivacy === true) onPrivacy();
-    });
-  }
-
   closed(payload: unknown): void {
     if (this.listeners.disposed) return;
     const completed = Boolean((payload as { modelDownloaded?: boolean } | null)?.modelDownloaded);

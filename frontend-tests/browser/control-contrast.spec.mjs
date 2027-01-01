@@ -264,7 +264,7 @@ for (const family of ["classic", "sketch", "minimal"]) {
 }
 test("controls in setup stand out in every theme", async ({ page }) => {
   await openPage(page, "/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await checkThemes(page, /language-source.*language-target/);
 });
 

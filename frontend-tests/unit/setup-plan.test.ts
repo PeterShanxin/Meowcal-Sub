@@ -150,10 +150,10 @@ describe("setup item progress", () => {
   it("shows how much of the model has arrived, and leaves the step to the bar above", () => {
     let rows = applyLine(waiting(), order, "Model: 40% (ETA: 90s) [bytes:453300000]")!;
     const text = () => progressText(rows.model, 1_133_080_512);
-    expect(text()).toBe("453.3 of 1133.1 MB · About 2 min left");
+    expect(text()).toBe("0.45 of 1.13 GB · About 2 min left");
     rows = applyLine(rows, order, "Model download waiting for data.")!;
     expect(rows.model.transfer?.percent).toBe(40);
-    expect(text()).toBe("453.3 of 1133.1 MB");
+    expect(text()).toBe("0.45 of 1.13 GB");
     for (const line of [
       "Verifying the HY-MT model...",
       "Warming up and checking a sample translation...",

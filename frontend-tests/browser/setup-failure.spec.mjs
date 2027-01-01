@@ -78,8 +78,8 @@ async function openDownloads(page, { sourceLanguage = "en", size = { width: 680,
   await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
   await page.setViewportSize(size);
   await page.goto("/wizard.html");
-  for (let i = 0; i < 2; i++)
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
 async function startInstall(page, locale = "en") {
@@ -424,6 +424,52 @@ test("Setup repairs its Core when it cannot run, and goes on", async ({ page }) 
   await repair.click();
   await page.waitForFunction(() => typeof window.finishRepair === "function");
   await page.evaluate(() => window.finishRepair());
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
   await expect(alert).toHaveCount(0);
 });
+
+for (const size of [
+  { width: 680, height: 500 },
+  { width: 560, height: 430 },
+]) {
+  test(`welcome keeps both retry and Core repair readable at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
+    await page.goto("/wizard.html");
+    const welcome = page.locator(".wizard-welcome");
+    const alert = welcome.getByRole("alert");
+    await expect(alert).toContainText("Couldn’t load settings");
+    const retry = welcome.getByRole("button", { name: "Try again", exact: true });
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    if (process.env.MEOWCAL_USAGE_SCREENSHOTS)
+      await page.screenshot({
+        path: `${process.env.MEOWCAL_USAGE_SCREENSHOTS}/welcome-settings-error-${size.width}.png`,
+        animations: "disabled",
+      });
+    await page.evaluate((settings) => {
+      const bridge = window.TauriBridge;
+      const invoke = bridge.invoke.bind(bridge);
+      bridge.invoke = (method, params) => {
+        if (method === "get_settings") return Promise.resolve(settings);
+        if (method === "get_subtitle_languages") return Promise.reject("CORE_NOT_REGISTERED");
+        return invoke(method, params);
+      };
+    }, defaultSettings);
+    await retry.click();
+    await expect(alert).toContainText("files are missing or damaged.");
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(welcome.getByRole("button", { name: "Repair", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    expect(await welcome.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(size.width);
+    if (process.env.MEOWCAL_USAGE_SCREENSHOTS)
+      await page.screenshot({
+        path: `${process.env.MEOWCAL_USAGE_SCREENSHOTS}/welcome-core-error-${size.width}.png`,
+        animations: "disabled",
+      });
+  });
+}

@@ -45,7 +45,7 @@ flowchart TB
     backup_source["Switching to the backup source"]
     pack_download["Downloading a subtitle pack"]
     npu_skipped["NPU acceleration unavailable"]
-    stats_on["Statistics details"]
+    stats_details["Statistics details"]
     pc_unsupported["The PC does not meet the requirements"]
     disk_full["Not enough disk space"]
     no_network["No network"]
@@ -105,7 +105,7 @@ flowchart TB
   site -->|"Picks the portable ZIP"| portable
   store -->|"Clicks Open"| welcome
   portable -->|"Opens Meowcal Sub.exe"| welcome
-  welcome ==>|"Clicks Continue"| languages
+  welcome ==>|"Clicks Start"| languages
   languages ==>|"Clicks Original subtitles"| language_list
   language_list ==>|"Picks a language and clicks Continue"| downloads
   downloads ==>|"Agrees to the terms and clicks Install"| engine
@@ -124,7 +124,7 @@ flowchart TB
   engine_check ==>|"The engine answers"| engine_measure
   engine_measure ==>|"The test ends"| all_done
   all_done ==>|"The sample translation comes back"| ready
-  ready ==>|"Clicks Open app"| home
+  ready ==>|"Answers the question about statistics"| home
   engine -.->|"Memory or Windows is below the minimum"| pc_unsupported
   engine -.->|"Less than 3 GB free"| disk_full
   model -->|"No data arrives"| waiting_data
@@ -136,7 +136,7 @@ flowchart TB
   model -.->|"The pack cannot be downloaded"| pack_failed
   all_done -.->|"The engine is not ready in time"| engine_failed
   all_done -.->|"No translation comes back"| sample_failed
-  ready -->|"Clicks Go to Settings, then Usage details"| stats_on
+  ready -->|"Clicks Details"| stats_details
   waiting_data -->|"Data arrives again"| model
   backup_source -->|"The backup source answers"| model
   pack_download -->|"The pack is installed"| all_done
@@ -153,7 +153,7 @@ flowchart TB
   core_missing -->|"Clicks Cancel"| closed
   engine_failed -->|"Clicks Try again"| all_done
   sample_failed -->|"Clicks Try again"| all_done
-  stats_on -->|"Closes the details"| ready
+  stats_details -->|"Closes the details"| ready
   home ==>|"Plays the video and clicks Select subtitle area"| select
   home -->|"Picks Find subtitles automatically in the menu"| tour_find_1
   tour_find_1 -->|"Clicks Next"| tour_find_2
@@ -203,8 +203,8 @@ flowchart TB
   first_translation -->|"Stops translating"| tour_areas_1
   tour_areas_1 -->|"Clicks Next"| tour_areas_2
   tour_areas_2 -->|"Clicks Next"| tour_areas_3
-  tour_areas_3 -->|"Clicks Done"| tour_find_1
-  tour_areas_1 -->|"Clicks Skip"| tour_find_1
+  tour_areas_3 -->|"Finishes, then starts again (if finding tour is unseen)"| tour_find_1
+  tour_areas_1 -->|"Skips, then starts again (if finding tour is unseen)"| tour_find_1
   waiting -.->|"Nothing can be read"| nothing_read
   nothing_read -->|"Stops and tries something else"| home
   first_translation -.->|"The PC cannot keep up"| slow
@@ -224,7 +224,7 @@ flowchart TB
 | `installer-finish` | App installed | 应用装好了 | installer | Run Meowcal Sub and the desktop shortcut are already ticked. |
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
-| `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |
+| `welcome` | Welcome | 欢迎 | app | A picture, one sentence and one button. Home stays hidden until setup is complete. |
 | `languages` | Languages, as first shown | 语言，刚打开时 | app | The translation language starts as the Windows language. The original language is an empty slot with a dashed frame. Until the user picks it, Continue says so, and pressing it moves there. |
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Each row says what the download is for. Until the user agrees to the model terms, Install says so, and pressing it moves to the box to tick. |
@@ -241,12 +241,12 @@ flowchart TB
 | `engine-check` | Trying the engine | 试运行引擎 | app | Core loads the model for the first time. |
 | `engine-measure` | Testing the speed | 测速 | app | Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most. |
 | `all-done` | The last checks | 最后的检查 | app | Every row says Done while the app starts the engine and runs a sample translation. The bar is not full yet and says what is being done. |
-| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice. |
+| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks whether to share usage statistics. Each of the two answers also finishes Setup. Nothing is shared before an answer; closing the window leaves the question to Home. |
 | `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The line above the bar says that it is waiting, and the bar stays where it is. |
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
 | `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | The model is already installed. Setup goes on without the NPU files. |
-| `stats-on` | Statistics details | 统计详情 | app | From Setup, open Settings → Privacy and view Usage details, including what is excluded, counted and retained. |
+| `stats-details` | Statistics details | 统计详情 | app | Before choosing: what is never sent, each field that is, and how long it stays. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
 | `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |
@@ -258,7 +258,7 @@ flowchart TB
 | `tour-find-1` | Finding tour, page 1: automatic finding | 自动找字幕介绍，第 1 页 | app | Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the menu switches it at once. |
 | `tour-find-2` | Finding tour, page 2: wrong guesses | 自动找字幕介绍，第 2 页：认错了会自己走 | app | Explains found areas that go away. |
 | `tour-find-3` | Finding tour, page 3: your own areas | 自动找字幕介绍，第 3 页：动过就归你 | app | Explains areas the user has changed. |
-| `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. |
+| `tour-find-4` | Finding tour, page 4: turn it on? | 自动找字幕介绍，第 4 页：要不要打开 | app | Turning it on returns to Home, ready to start. More features opens Settings → Help and keeps the remaining introductions and theme notice from opening automatically. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |
@@ -282,9 +282,9 @@ flowchart TB
 | `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
 | `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The animation stops after 30 seconds without a find. The language pair remains available. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
-| `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on Home after the first translated line, or at the next start if the app was closed first. |
+| `tour-areas-1` | Areas tour, page 1: add an area | 区域介绍，第 1 页：加一个区域 | app | Opens once by itself on idle Home after the first translated line, if the statistics question did not already take this start. Otherwise it waits for the next start. |
 | `tour-areas-2` | Areas tour, page 2: keep translations together | 区域介绍，第 2 页：合并译文 | app | Explains how to combine two translations. |
-| `tour-areas-3` | Areas tour, page 3: adjust areas | 区域介绍，第 3 页：调整区域 | app | Closing this tour opens the one about automatic finding, unless the user has seen it. |
+| `tour-areas-3` | Areas tour, page 3: adjust areas | 区域介绍，第 3 页：调整区域 | app | Finish or skip the tour and the next automatic introduction waits for a later start. More features opens Settings → Help and stops further unsolicited introductions and theme notices. |
 | `yellow-border` | Windows 10: a yellow border | Windows 10：屏幕有黄框 | app | Home explains the border once. |
 | `slow` | Translation is slow | 翻译太慢 | app | Two slow lines out of five bring up this notice. |
 | `nothing-read` | Nothing is ever read | 一直没有译文 | app | Protected video, a badly placed box, or subtitles in a script that the chosen language’s reader cannot read all look like this. Home gives no hint. |

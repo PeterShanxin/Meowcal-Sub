@@ -72,16 +72,16 @@ not constitute Windows publisher signing.
 show a known support code next to the failure. You can include that code in a
 screenshot without opening the technical details.
 
-**Unreleased.** First-time setup has five steps:
+**Unreleased.** Press **Start** on the first page. First-time setup then has four
+steps:
 
-1. **Welcome** says what setup will do.
-2. **Choose your languages** picks the subtitle language and the language to
+1. **Choose your languages** picks the subtitle language and the language to
    translate into. On a first install the second one starts as the Windows
    display language when the app can translate into it. The first one is empty:
    choose the language of the subtitles to continue. You can change both later
    on Home.
-3. **Review the downloads** says what each item is for and how large it is before
-   anything downloads, and asks for agreement to the model terms. **Model license
+2. **Review the downloads** lists each item and its size before anything
+   downloads, and asks for agreement to the model terms. **Model license
    and usage terms** opens with a short summary, and the full terms follow:
    - the **translation engine**, included with the app, so nothing downloads;
    - the **AI translation model**, about 1.13 GB. Expand it to see which
@@ -98,11 +98,11 @@ screenshot without opening the technical details.
 
    A Core that does not report sizes shows the model as "about 1.13 GB".
 
-4. **Installing** shows one bar for the whole setup, and how far each download is.
+3. **Installing** shows one bar for the whole setup, and how far each download is.
    After the downloads, **Speed test on this PC** finds the fastest way to
    translate, which keeps the translation in step with the video. If setup stops,
    finished items stay installed and **Try again** continues from there.
-5. **Setup is done** shows a sample translation that ran on this PC. Next, open
+4. **Setup is done** shows a sample translation that ran on this PC. Next, open
    your video and draw a box around its subtitles, as described below.
 
 When a step still needs an answer, the text next to **Continue** or **Install**
@@ -150,11 +150,14 @@ counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
 
 After the first session that translated a line, Home opens an introduction about several
 subtitle areas: adding one, showing translations together, and moving, resizing or
-removing an area. When you close it, the introduction about finding subtitles
-automatically follows. If you closed Meowcal Sub before you returned to Home, they open
-at the next start. Each opens by itself only once, and one that you have already seen
-does not open again. Watch either introduction again at any time under
-**Settings** → **Help**.
+removing an area. In the planned 0.20.1 release, Home shows only one unsolicited prompt per
+start: the statistics question first, then the areas introduction, the finding
+introduction, and the theme notice on separate starts. If you close the app
+before returning to Home, the introductions remain available for later starts.
+Each opens automatically only once. Choose **More features** on the last step
+to open **Settings** → **Help**, where you can watch either introduction again
+and explore themes. After doing this, introductions and theme notices do not
+open automatically; the optional statistics question is unaffected.
 
 When areas from your previous session exist for this display, a quieter button,
 **Use last areas**, appears beside the main button. It brings back those areas,
@@ -455,7 +458,9 @@ Windows unless you choose one. The translation island is light or dark to match,
 and Minimal gives it a shape of its own. **Classic**
 keeps Midnight, Porcelain, Aurora, and Cinema. New users start with Sketch. If you
 used the app before, it keeps the look you had, and Home tells you once about the
-new themes: **Explore themes** takes you to them, **×** closes the message.
+new themes: **Take a look** takes you to them, **×** closes the message. In the
+planned 0.20.1 release, new users who have not chosen a theme see this notice
+after both introductions; it does not share a start with the statistics question.
 
 **Settings → About** shows the app version and project link.
 **Help and terms → Translation model terms** there holds the provider and the
@@ -509,7 +514,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality**                                             | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                                                                   |
 | **Engine → Translation engine**                                                | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Upcoming release. Stop translation before checking or repairing. The app tries local recovery first and offers **Download needed files** when required. |
 | **About → Automatically check for updates**                                    | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Turn it off to check only by hand.                                                                                                                      |
-| **Privacy → Help improve Meowcal Sub?**                                        | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [What is shared](#usage-statistics).                                                                                                                    |
+| **Privacy → Help improve Meowcal Sub’s features and performance**              | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [What is shared](#usage-statistics).                                                                                                                    |
 | **Developer options → Developer mode**                                         | Shows **Show subtitle diagnostics**, the engine phase, and the support code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | For troubleshooting only.                                                                                                                               |
 | **Unreleased.** Under **Settings → Engine → Recognition languages**,           |
 | choose **Install** for a downloadable reader. You can cancel a download, retry |
@@ -733,19 +738,23 @@ app. The Download and install action is unchanged.
 
 ## Usage statistics
 
-Sharing is off by default. From v0.16.1, the installer and portable versions
-offer it; the Microsoft Store version does not share statistics yet. Where
-available, Setup asks once on the last step. If you already have Meowcal Sub,
-you can dismiss the one-time Home card with **No thanks**. Skipping the question keeps sharing off.
+Nothing is shared until you turn it on. From v0.20.1, the last page of Setup asks
+whether you want to help, with two buttons, **Sure** and **No thanks**. Either one
+finishes Setup, and **Details** shows what would be sent before you choose.
 
-In v0.20.0, reporting is unavailable. In the proposed v0.20.1 release, previously unasked profiles receive a readable one-time notice in Setup or Home before sharing is enabled, subject to privacy and Store review. An old off choice stays off; an optional Home invitation can be accepted once, or dismissed/ignored without enabling sharing. **Got it** dismisses the default-on notice and **Go to Settings** opens Privacy. The switch remains in Settings → Privacy.
-Use **Settings → Privacy** to change your choice.
-A disabled switch means this build cannot send statistics.
+If you close Setup without choosing, or an earlier version recorded that you do
+not share, Home asks once more with a small card. Choose **Turn on**, or close the
+card to keep sharing off. The card appears in one run of the app only, and no
+later version asks again. If you already share, the app keeps sending only what
+you agreed to until you turn sharing off and on again.
 
-Choose **Usage details** in Settings → Privacy, or **Details** on the optional
-Home invitation, to see what is sent and how it is stored. Opening the details
-does not change your choice. The upcoming release no longer displays the raw
-summary. The technical format remains documented in the repository.
+Use **Settings → Privacy** to change your choice at any time. A disabled switch
+means this build cannot send statistics, as in v0.20.0.
+
+Choose **Usage details** in Settings → Privacy, or **Details** in Setup or on the
+Home card, to see what is sent and how it is stored. Opening the details
+does not change your choice. The technical format is in the
+[schema](../services/feedback/USAGE_SCHEMA.md).
 Sharing helps us decide which languages and readers to improve. At most once
 every 24 hours, the app sends counts of completed translation sessions started
 after you opted in. We exclude internal tests and sessions that started before
@@ -774,12 +783,15 @@ The summary has a format version and a random number
 to prevent a retry from being counted twice. It has no installation identifier,
 personal information, subtitles, translations, screenshots or log files.
 
-The proposed schema 4 sends an original UTC report date and local first-report and first-error markers for each UTC day and month, not an installation identifier. No earlier sessions are included. Installation counts are estimates: missing reports may under-count and reinstalling, clearing state or opting back in may over-count. The receiver preserves only aggregate contributions, and old session-only data and prior choices remain unchanged. The separate one-time summary ID is only for retry deduplication.
+If you turn sharing on in v0.20.1 or later, the summary also has the UTC report date
+and whether the report, and each kind of problem, is the first that day or month.
+The totals only estimate active devices. A missed report lowers them.
+Reinstalling, clearing the app's data or turning sharing back on raises them.
 
 Turning sharing off cancels pending sends. It leaves local records available
 for feedback until they expire after seven days. The service discards the
 request body, stores no IP address in the statistics database, keeps the retry number for eight days and
-keeps daily counts from older versions for 13 months. New schema 4 aggregate counts are kept long term without device counting keys; legacy schema 3 keys retain their original expiry. Turning sharing off cannot recall counts
+keeps totals long term. Daily totals in the earlier format stay for 13 months. Turning sharing off cannot recall counts
 the service already received.
 
 ## Logs and diagnostics

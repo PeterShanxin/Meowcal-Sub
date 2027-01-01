@@ -51,6 +51,7 @@ import {
   type SampleResult,
   type SetupView,
 } from "./setup-steps";
+import { UsageConsent } from "./usage-consent";
 import "./meowcal-titlebar";
 
 @customElement("meowcal-setup")
@@ -82,6 +83,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
   @state() overall: Overall = notStarted;
   /** The user pressed the main button before the step was answered. */
   @state() asked = false;
+  readonly usage = new UsageConsent(this, () => this.close());
   /** The plan the install step runs, fixed when it starts. */
   @state() private items: SetupItem[] = [];
   private engineInstalled = false;
@@ -329,9 +331,9 @@ export class MeowcalSetup extends LitElement implements SetupView {
     }
   }
 
-  private async close(openPrivacy = false): Promise<void> {
+  private async close(): Promise<void> {
     try {
-      await closeSetup(Boolean(this.sample) || this.existingEngine, openPrivacy);
+      await closeSetup(Boolean(this.sample) || this.existingEngine);
     } catch (error) {
       this.error = errorMessage(error);
     }
@@ -376,7 +378,6 @@ export class MeowcalSetup extends LitElement implements SetupView {
       next: () => this.go(1),
       back: () => this.go(-1),
       close: () => void this.close(),
-      openPrivacy: () => void this.close(true),
       acceptModelTerms: (accepted: boolean) => (this.modelTermsAccepted = accepted),
       pickLanguage: (side: LanguageSide, value: string) => this.pickLanguage(side, value),
       swapLanguages: () => this.pickLanguage("swap"),

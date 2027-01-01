@@ -16,11 +16,16 @@ export const peekingCat = html`<span class="invite-cat" aria-hidden="true"
   ><meowcal-art name="peek"></meowcal-art
 ></span>`;
 
-/** One optional invitation for a previously recorded-off profile. */
+/** Once shown, the invitation stays on Home until it is answered or the app closes. */
+export const invitation = { open: false };
+
+/**
+ * Home's one invitation to share statistics, for users who never answered and for
+ * those who answered off in an earlier version. Showing it changes nothing.
+ */
 @customElement("meowcal-usage-invite")
 export class UsageInvite extends LitElement {
   @state() private stage: "ask" | "thanks" | "leaving" | "gone" = "ask";
-  @state() private ready = false;
   @state() private saving = false;
   @state() private failed = false;
   private stopNotice?: () => void;
@@ -36,6 +41,7 @@ export class UsageInvite extends LitElement {
   }
 
   protected firstUpdated() {
+    if (invitation.open) return;
     this.stopNotice = observeReadableNotice(
       this,
       () => void this.claim(),
@@ -49,46 +55,34 @@ export class UsageInvite extends LitElement {
     window.clearTimeout(this.timer);
   }
 
+  /** Uses up the invitation. One that cannot be recorded is shown again next time. */
   private async claim() {
-    if (!this.isConnected || this.stage !== "ask") return;
-    try {
-      this.ready = await window.TauriBridge.invoke<boolean>("usage_reinvite_shown");
-      if (!this.ready && this.stage === "ask") this.leave();
-    } catch {
-      this.failed = true;
-    }
+    const shown = await window.TauriBridge.invoke<boolean>("usage_invitation_shown").catch(
+      () => null,
+    );
+    if (this.stage !== "ask") return;
+    if (shown) invitation.open = true;
+    else if (shown === false) this.leave();
   }
 
-  private readonly agree = async () => {
-    if (!this.ready || this.saving || this.stage !== "ask") return;
-    this.saving = true;
-    this.failed = false;
-    try {
-      await window.TauriBridge.invoke("usage_choose", { enabled: true });
-      this.stage = "thanks";
-      this.timer = window.setTimeout(() => this.leave(), THANKS_MS);
-    } catch {
-      this.failed = true;
-    } finally {
-      this.saving = false;
-    }
-  };
-
-  private readonly decline = async () => {
+  private async answer(enabled: boolean) {
     if (this.saving || this.stage !== "ask") return;
     this.saving = true;
     this.failed = false;
     try {
-      // Explicitly keep sharing off even if the visual receipt has not finished.
-      await window.TauriBridge.invoke("usage_choose", { enabled: false });
+      await window.TauriBridge.invoke("usage_choose", { enabled });
       this.stopNotice?.();
-      this.leave();
+      invitation.open = false;
+      if (enabled) {
+        this.stage = "thanks";
+        this.timer = window.setTimeout(() => this.leave(), THANKS_MS);
+      } else this.leave();
     } catch {
       this.failed = true;
     } finally {
       this.saving = false;
     }
-  };
+  }
 
   private leave() {
     this.stage = reduced() ? "gone" : "leaving";
@@ -105,13 +99,7 @@ export class UsageInvite extends LitElement {
       <div class="invite-card">
         <span class="invite-copy">
           <span class="invite-line" ?data-on=${ask}>
-            <strong
-              >${
-                family === "sketch"
-                  ? t("Help improve features and performance")
-                  : t("Help improve Meowcal Sub’s features and performance")
-              }</strong
-            >
+            <strong>${t("Help improve features and performance?")}</strong>
             <span class="invite-detail"
               >${t(
                 "Sends performance, error and language data.\nNo subtitles, translations or images.",
@@ -139,8 +127,8 @@ export class UsageInvite extends LitElement {
             ? html`<button
                   type="button"
                   class="primary-button compact"
-                  ?disabled=${!this.ready || this.saving}
-                  @click=${this.agree}
+                  ?disabled=${this.saving}
+                  @click=${() => this.answer(true)}
                 >
                   ${t("Turn on")}
                 </button>
@@ -149,7 +137,7 @@ export class UsageInvite extends LitElement {
                   class="theme-notice-close"
                   aria-label=${t("Dismiss")}
                   ?disabled=${this.saving}
-                  @click=${this.decline}
+                  @click=${() => this.answer(false)}
                 >
                   ${icon("close")}
                 </button>`

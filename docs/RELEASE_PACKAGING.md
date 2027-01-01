@@ -151,12 +151,13 @@ Center disclosure. Configure the HTTPS receiver origin as `MEOWCAL_FEEDBACK_URL`
 The official release passes its validated version to every package job; each
 job fails before building if its resolved reporting flag is off or its Store
 disclosure is absent. Manual builds and release preflight receive no approval.
-Clear the approvals after packaging. Client consent is still required where
-applicable; this gate does not establish default-on eligibility.
+Clear the approvals after packaging. This gate does not replace the user's
+own answer, which every build needs before it sends anything.
 
 Keep the receiver closed to that version until publication. Follow the
 [receiver instructions](../services/feedback/README.md) for the public version
-list. Before authorizing a build with default-on audience measurement, document the applicable exemption for the intended distribution scope, update app/site and Store disclosures, and verify that the notice has rendered before new collection and prior off choices remain off. Do not approve a build where the exemption is unavailable. Never submit test data there. For QA, including tests of a released
+list. Before authorizing a build, update the app, site and Store disclosures and verify
+that nothing is sent before an answer. Never submit test data there. For QA, including tests of a released
 installer, launch a fresh process with `MEOWCAL_USAGE_DISABLED=1` and an
 isolated profile. An ordinary launch of an official installer cannot tell
 whether its operator is testing. Do not reuse a running production process.

@@ -1,0 +1,181 @@
+/* Setup's last question: what sharing sends, and the faces that ask for it. */
+.usage-consent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+
+  & h2 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  & p {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  & [role="alert"] {
+    color: var(--danger);
+  }
+
+  & meowcal-usage {
+    display: inline;
+  }
+
+  & meowcal-usage > .link-button {
+    min-height: 0;
+    padding: 0;
+    font-size: inherit;
+    font-weight: 500;
+    line-height: inherit;
+  }
+}
+
+.usage-consent .usage-plea {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.usage-faces {
+  display: grid;
+  justify-items: center;
+  min-width: 5.2em;
+  color: var(--accent);
+  font-size: 21px;
+  line-height: 1.5;
+  font-family: "Segoe UI", "Segoe UI Symbol", "Microsoft YaHei UI", sans-serif;
+}
+
+.usage-faces span {
+  grid-area: 1 / 1;
+}
+
+.usage-faces span + span {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) .usage-faces span {
+    animation: usage-expression 9.6s linear infinite;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(2) {
+    animation-delay: -8s;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(3) {
+    animation-delay: -6.4s;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(4) {
+    animation-delay: -4.8s;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(5) {
+    animation-delay: -3.2s;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(6) {
+    animation-delay: -1.6s;
+  }
+}
+
+@keyframes usage-expression {
+  0%,
+  15%,
+  100% {
+    opacity: 1;
+  }
+  16.667%,
+  98.333% {
+    opacity: 0;
+  }
+}
+
+/* The two answers stand together, so that neither has to be looked for. */
+.wizard-footer:has(.usage-answers) {
+  grid-template-columns: auto 1fr;
+
+  & > span:empty {
+    display: none;
+  }
+}
+
+.usage-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  min-width: 0;
+
+  & .secondary-button {
+    height: 36px;
+    padding-inline: 16px;
+    color: var(--text-1);
+    border-radius: 10px;
+  }
+}
+
+/* Sketch: the developer asks in a hand-drawn bubble, which points at the answer. */
+[data-family="sketch"] .usage-consent {
+  border-radius: 18px;
+}
+
+[data-family="sketch"] .usage-plea {
+  position: relative;
+  padding: 9px 14px 14px;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    background: var(--art-ink);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 82' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M104.1 4.9Q108.5 6.3 112.2 7.8Q115.9 9.3 118.3 11.4Q120.6 13.6 122.1 16.1Q123.6 18.6 125 21.9Q126.4 25.2 126.5 29.6Q126.6 33.9 126.5 40.5Q126.3 47.1 125.9 49.9Q125.4 52.8 123.8 56.1Q122.3 59.3 119.4 61.1Q116.5 63 112.9 64.1Q109.4 65.2 105.6 66.3Q101.9 67.5 96.8 68.4Q91.7 69.4 88.3 69.5L85 69.7L88.1 75.2L91.1 80.8L82.4 76L73.7 71.2L63.9 71.3Q54.1 71.4 47.1 70.8Q40.2 70.2 35 69.4Q29.9 68.6 25.7 67.3Q21.6 66 18.5 65Q15.5 64.1 12.7 62Q9.8 59.9 7.5 57.1Q5.2 54.3 4.1 51Q3 47.7 3.1 43.2Q3.1 38.7 3.5 32.4Q4 26.2 5 23.2Q6 20.2 7 17.2Q7.9 14.1 11 12Q14.1 10 17.4 8.3Q20.6 6.7 24 5.7Q27.4 4.7 32.8 3.8Q38.3 3 44.3 2.6Q50.2 2.3 63.4 2.5Q76.5 2.7 82.9 2.5Q89.3 2.4 94.5 2.9Q99.7 3.4 104.1 4.9zM103.4 7.3Q107.7 8.7 111.2 10.1Q114.6 11.5 116.8 13.3Q119 15 120.6 17.2Q122.3 19.4 123.8 22.4Q125.2 25.4 125.2 29.7Q125.2 33.9 124.8 40.4Q124.4 46.9 123.7 49.4Q123.1 52 121.7 54.8Q120.3 57.6 117.9 59.4Q115.6 61.1 112.2 62.4Q108.9 63.7 105.3 65Q101.7 66.3 96.6 67.2Q91.5 68 87.2 68.8L83 69.5L86.9 73.9L90.9 78.2L82.6 73.5L74.3 68.8L64.2 69Q54.1 69.3 47.2 69Q40.3 68.7 35.2 68Q30.1 67.4 26.1 66Q22 64.6 19.3 63.5Q16.5 62.3 14 60.2Q11.6 58.1 9.5 55.6Q7.4 53.1 6.3 50.2Q5.1 47.3 4.9 43Q4.6 38.7 4.9 32.5Q5.1 26.4 6.2 23.5Q7.3 20.7 8.4 18.1Q9.5 15.4 12.4 13.8Q15.4 12.2 18.5 10.6Q21.6 9 24.7 7.9Q27.9 6.8 33.2 5.6Q38.5 4.4 44.4 4Q50.3 3.5 63.4 3.8Q76.5 4.1 82.8 4.3Q89.2 4.5 94.2 5.2Q99.2 5.9 103.4 7.3z'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+    content: "";
+  }
+}
+
+[data-family="sketch"] .usage-faces {
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+@media (max-width: 619px) {
+  .usage-consent {
+    padding: 10px 14px;
+  }
+
+  .usage-answers :is(.primary-button.compact, .secondary-button) {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-height: 470px) {
+  .wizard-content:has(.usage-consent) {
+    padding-block: 5px;
+
+    & .wizard-body {
+      margin-top: 5px;
+      gap: 6px;
+    }
+
+    & .finish-mark {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 2px;
+    }
+  }
+}

@@ -71,16 +71,14 @@ test("closing the notice lets the tour open, and it does not come back in this r
   expect(await calls(page)).toContainEqual(["restart"]);
   await expect(tour(page)).toBeHidden();
   await expect(page.locator("meowcal-usage")).toHaveCount(0);
-  await page.evaluate(() => localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1"));
+  // Keep the area tour due while recovery owns Home. Simulating it as already
+  // seen would let the theme notice legitimately take this run's prompt turn.
   await notice(page).getByRole("button", { name: "Dismiss" }).click();
   await expect(notice(page)).toHaveCount(0);
-  await expect(page.locator("#home-title")).toBeFocused();
   await expect(page.locator("meowcal-usage")).toHaveCount(1);
-  await page.evaluate(() => {
-    localStorage.removeItem("meowcal.featureTour.subtitleAreas.v1");
-    document.querySelector("meowcal-app").controller.publish({});
-  });
   await expect(tour(page)).toBeVisible();
+  await expect(tour(page).getByRole("button", { name: "Next" })).toBeFocused();
+  await expect(page.locator(".theme-notice")).toHaveCount(0);
 
   await page.evaluate(
     (again) =>
@@ -88,6 +86,15 @@ test("closing the notice lets the tour open, and it does not come back in this r
     recovery,
   );
   await expect(notice(page)).toHaveCount(0);
+});
+
+test("closing recovery returns focus to Home when no guide is due", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("meowcal.featureGuidesOpened.v1", "1"));
+  await openHome(page, { kind: "inUse", backupSavedAtMs: null, damagedFile: null });
+  await notice(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(tour(page)).toBeHidden();
+  await expect(page.locator("#home-title")).toBeFocused();
 });
 
 test("default settings offer Setup, and opening it closes the notice", async ({ page }) => {

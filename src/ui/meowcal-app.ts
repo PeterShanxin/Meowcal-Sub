@@ -9,7 +9,8 @@ import type { AppScreen, IconName, UiSnapshot } from "./contracts";
 import { openWindowsSettings, runMessageAction } from "./message-action";
 import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { homeActions } from "./home-actions";
+import { homeActions, openThemes } from "./home-actions";
+import { promptTurn } from "./prompt-turn";
 import { renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { toastMessage } from "./toast-message";
@@ -18,7 +19,7 @@ import { reopenAction } from "./settings-recovery-state";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
-import { dueTour, type TourName } from "./feature-tour-state";
+import { dueTour, GUIDES_OPENED_KEY, type TourName } from "./feature-tour-state";
 import { shownFamily } from "./theme";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
@@ -72,10 +73,6 @@ export class MeowcalApp extends LitElement {
     undefined,
     () => this.openRepair(),
     () => void runMessageAction(this, this.controller, () => this.openRepair()),
-    () => {
-      this.settingsSection = "privacy";
-      this.controller.setScreen("settings");
-    },
   );
   private focusRefresh = () => void this.controller.refresh();
 
@@ -96,10 +93,18 @@ export class MeowcalApp extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** Runs after every update and when a tour closes, so a second due tour follows the first. */
   private offerTour(): void {
     const due = dueTour(this.snapshot);
-    if (due && !this.querySelector("dialog[open]")) void this.tour?.open(due);
+    if (!due || !promptTurn.free(due) || this.querySelector("dialog[open]")) return;
+    promptTurn.take(due);
+    void this.tour?.open(due);
+  }
+
+  /** From the end of a tour: every feature in one list, and no more tours unasked. */
+  private showFeatures(): void {
+    localStorage.setItem(GUIDES_OPENED_KEY, "1");
+    this.settingsSection = "help";
+    this.controller.setScreen("settings");
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -293,6 +298,8 @@ export class MeowcalApp extends LitElement {
         @readers-changed=${this.focusRefresh}
         @show-tour=${(event: CustomEvent<{ tour: TourName; origin: Element }>) =>
           void this.tour?.open(event.detail.tour, event.detail.origin)}
+        @show-themes=${() => openThemes({ app: this, setSection: (section) => (this.settingsSection = section) }, this.controller)}
+        @prompts-settled=${() => this.requestUpdate()}
       >
         <meowcal-titlebar
           label=${t("Meowcal Sub")}
@@ -327,7 +334,8 @@ export class MeowcalApp extends LitElement {
       ></meowcal-repair>
       <meowcal-feature-tour
         .finding=${this.snapshot.settings.findSubtitles}
-        @tour-closed=${() => this.offerTour()}
+        .fromHome=${this.snapshot.screen === "home"}
+        @show-features=${this.showFeatures}
         .onEnable=${() => void this.controller.updatePreference("findSubtitles", true)}
       ></meowcal-feature-tour>
       <meowcal-feedback

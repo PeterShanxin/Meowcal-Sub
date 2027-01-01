@@ -17,6 +17,8 @@ export class FeatureTour extends LitElement {
   @property({ attribute: false }) onEnable!: () => void;
   /** Whether finding subtitles is already on, so the tour need not offer it. */
   @property({ type: Boolean }) finding = false;
+  /** Whether the tour opened over Home, where the other features are not in sight. */
+  @property({ type: Boolean }) fromHome = false;
   @state() private tour: TourName = "find";
   @query("dialog") private dialog!: HTMLDialogElement;
   @state() private step = 0;
@@ -67,6 +69,11 @@ export class FeatureTour extends LitElement {
     this.onSkip?.();
   }
 
+  private more() {
+    this.close();
+    this.dispatchEvent(new Event("show-features"));
+  }
+
   protected render() {
     const steps = tours[this.tour];
     const { title, tag, body, scene } = steps[this.step];
@@ -76,10 +83,7 @@ export class FeatureTour extends LitElement {
       class="feedback-confirm feature-tour"
       aria-labelledby="feature-tour-title"
       aria-describedby="feature-tour-body"
-      @close=${() => {
-        completeTour(this.tour);
-        this.dispatchEvent(new Event("tour-closed"));
-      }}
+      @close=${() => completeTour(this.tour)}
     >
       <header class="feedback-header">
         <h2 id="feature-tour-title">
@@ -95,11 +99,15 @@ export class FeatureTour extends LitElement {
       </div>
       <footer>
         ${
-          last
-            ? nothing
-            : html`<button type="button" class="link-button" @click=${this.skip}>
+          !last
+            ? html`<button type="button" class="link-button" @click=${this.skip}>
                 ${t("Skip")}
               </button>`
+            : this.fromHome
+              ? html`<button type="button" class="link-button" @click=${this.more}>
+                  ${t("More features")}
+                </button>`
+              : nothing
         }
         ${
           this.step > 0

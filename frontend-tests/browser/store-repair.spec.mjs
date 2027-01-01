@@ -64,8 +64,8 @@ async function missingProgram(
   await page.goto(["home", "settings", "start", "check"].includes(screen) ? "/" : "/wizard.html");
   if (screen === "start") await page.getByRole("button", { name: "Use last areas" }).click();
   if (screen === "install") {
-    for (let step = 0; step < 2; step++)
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("checkbox", { name: /I agree/ }).check();
     await page.getByRole("button", { name: "Install", exact: true }).click();
   }

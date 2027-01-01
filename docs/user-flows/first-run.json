@@ -196,8 +196,8 @@
         "zh": "欢迎"
       },
       "note": {
-        "en": "Setup says what it will do. Home stays hidden until setup is complete.",
-        "zh": "说明接下来做什么。设置没做完之前，首页不会出现。"
+        "en": "A picture, one sentence and one button. Home stays hidden until setup is complete.",
+        "zh": "一幅画、一句话、一个按钮。设置没做完之前，首页不会出现。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/initial-setup.ts"]
@@ -433,11 +433,11 @@
         "zh": "安装完成"
       },
       "note": {
-        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and displays a concise default-on usage statistics notice.",
-        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，并显示一句默认开启使用统计的提示。"
+        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks whether to share usage statistics. Each of the two answers also finishes Setup. Nothing is shared before an answer; closing the window leaves the question to Home.",
+        "zh": "先提示下一步：打开视频，框选字幕区域。下方显示一句在本机完成的示例翻译，再问要不要分享使用统计。两个按钮点哪个都会完成安装；没选之前不会分享，直接关掉窗口就由首页再问一次。"
       },
       "shot": "app",
-      "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]
+      "code": ["src/ui/setup-steps.ts", "src/ui/usage-consent.ts"]
     },
     {
       "id": "waiting-data",
@@ -496,15 +496,15 @@
       "code": ["src/ui/setup-plan.ts"]
     },
     {
-      "id": "stats-on",
+      "id": "stats-details",
       "stage": "install",
       "title": {
         "en": "Statistics details",
         "zh": "统计详情"
       },
       "note": {
-        "en": "From Setup, open Settings → Privacy and view Usage details, including what is excluded, counted and retained.",
-        "zh": "从安装完成页进入设置 → 隐私，查看统计详情和不分享的内容、统计范围与保留时间。"
+        "en": "Before choosing: what is never sent, each field that is, and how long it stays.",
+        "zh": "选之前就能看：哪些绝不发送、发送哪几项、各保留多久。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -671,8 +671,8 @@
         "zh": "自动找字幕介绍，第 4 页：要不要打开"
       },
       "note": {
-        "en": "Turning it on returns to Home, ready to start.",
-        "zh": "点「现在打开」就回到首页，可以直接开始。"
+        "en": "Turning it on returns to Home, ready to start. More features opens Settings → Help and keeps the remaining introductions and theme notice from opening automatically.",
+        "zh": "点「现在打开」就回到首页，可以直接开始。点「更多功能」进入设置 → 帮助，之后不再自动弹功能介绍和主题提示。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -995,8 +995,8 @@
         "zh": "区域介绍，第 1 页：加一个区域"
       },
       "note": {
-        "en": "Opens once by itself on Home after the first translated line, or at the next start if the app was closed first.",
-        "zh": "第一次翻出译文、回到首页时，自动打开一次。没回首页就关掉应用，下次启动再打开。"
+        "en": "Opens once by itself on idle Home after the first translated line, if the statistics question did not already take this start. Otherwise it waits for the next start.",
+        "zh": "第一次翻出译文、回到空闲首页且本次没有统计询问时，自动打开一次；否则等下次启动。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -1023,8 +1023,8 @@
         "zh": "区域介绍，第 3 页：调整区域"
       },
       "note": {
-        "en": "Closing this tour opens the one about automatic finding, unless the user has seen it.",
-        "zh": "关掉这个介绍，会接着弹自动找字幕的介绍；看过的不再弹。"
+        "en": "Finish or skip the tour and the next automatic introduction waits for a later start. More features opens Settings → Help and stops further unsolicited introductions and theme notices.",
+        "zh": "完成或跳过后，下一项功能介绍等后续启动。点「更多功能」进入设置 → 帮助，之后不再自动弹功能介绍和主题提示。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -1200,8 +1200,8 @@
       "to": "languages",
       "kind": "main",
       "when": {
-        "en": "Clicks Continue",
-        "zh": "点「继续」"
+        "en": "Clicks Start",
+        "zh": "点「开始」"
       }
     },
     {
@@ -1371,8 +1371,8 @@
       "to": "home",
       "kind": "main",
       "when": {
-        "en": "Clicks Open app",
-        "zh": "点「打开应用」"
+        "en": "Answers the question about statistics",
+        "zh": "选好要不要分享统计"
       }
     },
     {
@@ -1476,11 +1476,11 @@
     },
     {
       "from": "ready",
-      "to": "stats-on",
+      "to": "stats-details",
       "kind": "option",
       "when": {
-        "en": "Clicks Go to Settings, then Usage details",
-        "zh": "点「去设置」后查看「统计详情」"
+        "en": "Clicks Details",
+        "zh": "点「详情」"
       }
     },
     {
@@ -1628,7 +1628,7 @@
       }
     },
     {
-      "from": "stats-on",
+      "from": "stats-details",
       "to": "ready",
       "kind": "link",
       "when": {
@@ -2058,8 +2058,8 @@
       "to": "tour-find-1",
       "kind": "link",
       "when": {
-        "en": "Clicks Done",
-        "zh": "点「完成」"
+        "en": "Finishes, then starts again (if finding tour is unseen)",
+        "zh": "完成，之后重新启动（未看过自动寻找介绍）"
       }
     },
     {
@@ -2067,8 +2067,8 @@
       "to": "tour-find-1",
       "kind": "link",
       "when": {
-        "en": "Clicks Skip",
-        "zh": "点「跳过」"
+        "en": "Skips, then starts again (if finding tour is unseen)",
+        "zh": "跳过，之后重新启动（未看过自动寻找介绍）"
       }
     },
     {

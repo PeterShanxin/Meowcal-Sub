@@ -5,31 +5,38 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
-import { observeReadableNotice } from "./usage-notice-visibility";
-import { peekingCat } from "./usage-invite";
+import { promptTurn } from "./prompt-turn";
+import { keptRows, sentRows, type DetailRow } from "./usage-detail-rows";
+import { invitation, peekingCat } from "./usage-invite";
 import { shownFamily } from "./theme";
 import "../styles/usage-details-themes.css";
 import "../styles/usage.css";
 
-interface Status {
+export interface UsageStatus {
   available: boolean;
   enabled: boolean;
+  /** The window that reads the status still has the question for this profile. */
   ask: boolean;
-  reinvite?: boolean;
+  /** Sharing covers the current scope, not only that of an earlier version. */
   installation_consent: boolean;
 }
 
-/** Consent lives outside the settings autosave queue. Opening details never opts in. */
-let deferThemeNoticeThisRun = false;
+const list = (rows: DetailRow[]) =>
+  html`<dl class="usage-category-list">
+    ${rows.map(
+      ([name, text]) =>
+        html`<dt>${name}</dt>
+          <dd>${text}</dd>`,
+    )}
+  </dl>`;
 
+/** Consent lives outside the settings autosave queue. Opening details never opts in. */
 @customElement("meowcal-usage")
 export class UsageStatistics extends LitElement {
-  @property() surface: "home" | "setup" | "settings" | "details" = "settings";
-  @property({ attribute: false }) onSettings?: () => void;
-  @state() private status?: Status;
+  @property() surface: "home" | "settings" | "details" = "settings";
+  @state() private status?: UsageStatus;
   @state() private failed = false;
   @state() private saving = false;
-  private stopNotice?: () => void;
 
   constructor() {
     super();
@@ -49,55 +56,20 @@ export class UsageStatistics extends LitElement {
     try {
       this.status = window.TauriBridge.isBrowserMode()
         ? { available: false, enabled: false, ask: false, installation_consent: false }
-        : await window.TauriBridge.invoke<Status>("usage_status", {
-            prompt: this.surface === "home" || this.surface === "setup",
+        : await window.TauriBridge.invoke<UsageStatus>("usage_status", {
+            prompt: this.surface === "home",
           });
-      if (this.surface === "home") {
-        deferThemeNoticeThisRun ||=
-          this.status.available && (this.status.ask || !!this.status.reinvite);
-        this.toggleAttribute("data-defer-theme-notice", deferThemeNoticeThisRun);
-        this.setAttribute("data-usage-loaded", "");
-      }
-      if (
-        (this.surface === "home" || this.surface === "setup") &&
-        this.status.available &&
-        this.status.ask
-      ) {
-        await this.updateComplete;
-        if (!this.isConnected) return;
-        this.stopNotice?.();
-        this.stopNotice = observeReadableNotice(this, () => void this.noticeShown());
-      }
-    } catch {
-      this.failed = true;
-      if (this.surface === "home") this.setAttribute("data-usage-loaded", "");
-    }
-  }
-
-  override disconnectedCallback() {
-    super.disconnectedCallback();
-    this.stopNotice?.();
-    this.stopNotice = undefined;
-  }
-
-  private async noticeShown() {
-    if (
-      !this.status?.ask ||
-      (this.surface !== "home" && this.surface !== "setup") ||
-      !this.isConnected
-    )
-      return;
-    try {
-      const enabled = await window.TauriBridge.invoke<boolean>("usage_notice_shown");
-      this.status = {
-        ...this.status,
-        enabled,
-        installation_consent: enabled,
-        ask: enabled && this.status.ask,
-      };
     } catch {
       this.failed = true;
     }
+    if (this.surface === "home") {
+      promptTurn.settle(this.invites(this.status));
+      this.dispatchEvent(new Event("prompts-settled", { bubbles: true }));
+    }
+  }
+
+  private invites(status?: UsageStatus): boolean {
+    return !!status?.available && !status.enabled && (status.ask || invitation.open);
   }
 
   private async choose(enabled: boolean) {
@@ -110,8 +82,8 @@ export class UsageStatistics extends LitElement {
         ...this.status,
         enabled,
         installation_consent: enabled,
-        ask: this.surface === "setup",
       };
+      invitation.open = false;
     } catch {
       this.failed = true;
     } finally {
@@ -148,63 +120,11 @@ export class UsageStatistics extends LitElement {
         </div>
         <section class="usage-category" aria-labelledby="usage-category-heading">
           <h3 id="usage-category-heading">${t("What we send")}</h3>
-          <dl class="usage-category-list">
-            <dt>${t("App usage")}</dt>
-            <dd>
-              ${t(
-                "Session counts, language pairs, app version and processor type (x64 or ARM64). Recognition mode (chosen, default or unknown), reader used and why it switched. Translation processor (CPU, GPU, NPU or unknown).",
-              )}
-            </dd>
-            <dt>${t("Performance and errors")}</dt>
-            <dd>
-              ${
-                deviceCounts
-                  ? t(
-                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors. Whether each error type is first reported that UTC day or month.",
-                    )
-                  : t(
-                      "Translation time ranges and sessions with capture, display, recognition, translation, timeout or overlay errors.",
-                    )
-              }
-            </dd>
-            ${
-              deviceCounts
-                ? html`<dt>${t("Active installations")}</dt>
-                    <dd>
-                      ${t(
-                        "We send the original report date and whether it is the first report of the UTC day or month. No device identifier. Counts are estimates; missed reports, reinstalling or re-enabling can change them.",
-                      )}
-                    </dd>`
-                : nothing
-            }
-          </dl>
+          ${list(sentRows(deviceCounts))}
         </section>
         <section class="usage-retention" aria-labelledby="usage-retention-heading">
           <h3 id="usage-retention-heading">${t("Sending and storage")}</h3>
-          <dl class="usage-category-list">
-            <dt>${t("How often")}</dt>
-            <dd>
-              ${t(
-                "At most once every 24 hours, for sessions started while sharing is on. Each summary has a format version and a random number, reused only to avoid double-counting retries.",
-              )}
-            </dd>
-            <dt>${t("Turning it off")}</dt>
-            <dd>${t("Anytime in Settings → Privacy. Unsent statistics are cancelled.")}</dd>
-            <dt>${t("Kept on this PC")}</dt>
-            <dd>
-              ${t(
-                "Session records stay for 7 days for feedback. With logging off, session records stay in memory only.",
-              )}
-            </dd>
-            <dt>${t("Kept on our server")}</dt>
-            <dd>
-              ${
-                deviceCounts
-                  ? t("Aggregate totals long term; summary numbers for 8 days.")
-                  : t("Daily totals for 13 months; summary numbers for 8 days.")
-              }
-            </dd>
-          </dl>
+          ${list(keptRows(deviceCounts))}
         </section>
       </div>
     </dialog>`;
@@ -219,51 +139,15 @@ export class UsageStatistics extends LitElement {
           </p>`
         : nothing;
     }
-    const { available, enabled, ask, reinvite, installation_consent } = this.status;
+    const { available, enabled, installation_consent } = this.status;
     if (this.surface === "details")
       return html`<button type="button" class="link-button" @click=${this.showDetails}>
           ${t("Details")}</button
         >${this.dialog()}`;
-    if (this.surface === "home" && available && reinvite && !enabled)
-      return html`<meowcal-usage-invite></meowcal-usage-invite>`;
-    if ((!ask || !available) && this.surface !== "settings") return nothing;
-    if (this.failed && this.surface !== "settings") return nothing;
-    if (this.surface !== "settings") {
-      const ready = enabled && installation_consent;
-      return html`<div
-        class=${this.surface === "home" ? "usage-notice" : "usage-setup-notice"}
-        role="status"
-      >
-        <div class="usage-notice-copy">
-          <strong>${t("Help improve Meowcal Sub’s features and performance")}</strong>
-          <p>
-            ${t(
-              "Meowcal Sub sends performance, error and language usage data to make it faster and fix issues. No subtitles, translations or screenshots. You can turn this off anytime.",
-            )}
-          </p>
-        </div>
-        <div class="usage-notice-actions">
-          <button
-            class="link-button usage-dismiss"
-            type="button"
-            ?disabled=${!ready}
-            @click=${() => {
-              this.status = { ...this.status!, ask: false };
-            }}
-          >
-            ${t("Got it")}
-          </button>
-          <button
-            class="link-button"
-            type="button"
-            ?disabled=${!ready || !this.onSettings}
-            @click=${() => this.onSettings?.()}
-          >
-            ${t("Go to Settings")}
-          </button>
-        </div>
-      </div>`;
-    }
+    if (this.surface === "home")
+      return this.invites(this.status) && promptTurn.free("usage")
+        ? html`<meowcal-usage-invite></meowcal-usage-invite>`
+        : nothing;
     return html`<div class="usage-panel">
       <div class="usage-heading">
         <label for="usage-switch"

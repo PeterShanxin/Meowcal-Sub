@@ -4,13 +4,14 @@ import { locateEngineFolder, repairEngineFolder } from "../../src/ui/engine-stat
 import { deriveHomePresentation } from "../../src/ui/home-state";
 import type { TauriBridgeApi, UiSnapshot } from "../../src/ui/contracts";
 
+const controllers = new Set<AppController>();
+
 function createController(
   invoke: TauriBridgeApi["invoke"],
   emit: TauriBridgeApi["event"]["emit"] = vi.fn().mockResolvedValue(undefined),
   browserMode = true,
   updates?: TauriBridgeApi["updates"],
   clock?: () => number,
-  onUsagePrivacy?: () => void,
 ): {
   controller: AppController;
   snapshots: UiSnapshot[];
@@ -58,14 +59,10 @@ function createController(
       globalThis.clearInterval(id)) as unknown as Window["clearInterval"],
   });
   vi.stubGlobal("localStorage", storage);
+  const controller = new AppController((snapshot) => snapshots.push(snapshot), clock);
+  controllers.add(controller);
   return {
-    controller: new AppController(
-      (snapshot) => snapshots.push(snapshot),
-      clock,
-      undefined,
-      undefined,
-      onUsagePrivacy,
-    ),
+    controller,
     snapshots,
     listeners,
     storage,
@@ -78,6 +75,9 @@ describe("AppController settings persistence", () => {
   });
 
   afterEach(() => {
+    // Stop real update timers before removing the mocked window.
+    for (const controller of controllers) controller.dispose();
+    controllers.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -1294,29 +1294,6 @@ describe("AppController settings persistence", () => {
     listeners.get("engine-wizard-closed")?.({ payload: { modelDownloaded: true } });
     expect(storage.setItem).toHaveBeenCalledWith("meowcal.setupAcknowledged", "true");
     expect(invoke).toHaveBeenCalledWith("show_main_after_setup");
-    controller.dispose();
-  });
-
-  it("routes a completed Setup Privacy request without routing a cancelled Setup", async () => {
-    const invoke = vi.fn().mockResolvedValue(undefined);
-    const privacy = vi.fn();
-    const { controller, listeners } = createController(
-      invoke,
-      undefined,
-      false,
-      undefined,
-      undefined,
-      privacy,
-    );
-    await controller.initialize();
-    listeners.get("engine-wizard-closed")?.({
-      payload: { modelDownloaded: false, openPrivacy: true },
-    });
-    expect(privacy).not.toHaveBeenCalled();
-    listeners.get("engine-wizard-closed")?.({
-      payload: { modelDownloaded: true, openPrivacy: true },
-    });
-    expect(privacy).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
 

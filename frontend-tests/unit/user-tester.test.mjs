@@ -617,11 +617,13 @@ describe("the native stand-in", () => {
     expect((await ask("get_display_context")).lastAreas).toBe(false);
     // The app asks about usage statistics once, whatever the answer was.
     expect((await ask("usage_status", { prompt: true })).ask).toBe(true);
-    await ask("usage_notice_shown");
+    expect(await ask("usage_invitation_shown")).toBe(true);
     expect(await ask("usage_status", { prompt: true })).toMatchObject({
       ask: false,
-      enabled: true,
+      enabled: false,
     });
+    await ask("usage_choose", { enabled: true });
+    expect((await ask("usage_status", { prompt: false })).enabled).toBe(true);
     await ask("save_settings", { settings: { sourceLanguage: "ko" } });
     await ask("set_ui_language", { language: "en" });
     expect(await ask("get_settings")).toMatchObject({ sourceLanguage: "ko", uiLanguage: "en" });

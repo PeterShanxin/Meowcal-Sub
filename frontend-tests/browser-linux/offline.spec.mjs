@@ -79,7 +79,7 @@ test("setup navigation never claims OCR installation or translation readiness of
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(retry).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Install recognition" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Setup is done" })).toHaveCount(0);

@@ -155,16 +155,22 @@ export function packRows(
 
 export const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1);
 
+/** Both parts use the unit of `formatBytes` for the whole size. */
+const progressOf = (done: number, total: number) =>
+  total >= 1e9
+    ? t("{done} of {total} GB", {
+        done: (done / 1e9).toFixed(2),
+        total: (total / 1e9).toFixed(2),
+      })
+    : t("{done} of {total} MB", { done: megabytes(done), total: megabytes(total) });
+
 /** "5.2 of 11.9 MB · About 12 sec left" while the size and percentage are known. */
 export function transferText(size: number, transfer: PackTransfer) {
   if (transfer.percent === undefined) return t("Starting download…");
   const text = transfer.file
     ? t("File {part} of {total}: {percent}%", { ...transfer.file })
     : size
-      ? t("{done} of {total} MB", {
-          done: megabytes(transfer.bytes ?? (size * transfer.percent) / 100),
-          total: megabytes(size),
-        })
+      ? progressOf(transfer.bytes ?? (size * transfer.percent) / 100, size)
       : `${transfer.percent}%`;
   return withEstimate(text, transfer.etaSeconds ?? 0);
 }

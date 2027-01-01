@@ -210,10 +210,10 @@ export class NativeSide {
       installation_consent: this.usage === true,
     };
   }
-  on_usage_notice_shown() {
-    if (!this.asked && this.usage !== false) this.usage = true;
+  on_usage_invitation_shown() {
+    const ask = !this.asked;
     this.asked = true;
-    return this.usage === true;
+    return ask;
   }
   on_usage_choose({ enabled }) {
     this.usage = enabled;

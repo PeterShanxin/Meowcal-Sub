@@ -25,32 +25,19 @@ not update Partner Center.
 - [ ] Publish matching English and Simplified Chinese privacy copy on the
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
-  performance and fixed session error counts, purpose, enrollment notice/choice and withdrawal, seven-day local records, memory-only counts while logging is Off,
-  eight-day summary deduplication, the existing 13-month policy for older summaries, and the proposed identifier-free schema 4 reporting, UTC first-report/error markers, estimated installation totals, long-term aggregate retention, and legacy schema 3 counting-key expiry. Document that the
+  performance and fixed session error counts, purpose, the explicit choice in Setup and on Home, and withdrawal, seven-day local records, memory-only counts while logging is Off,
+  eight-day summary deduplication, the existing 13-month policy for older summaries, and the identifier-free schema 4 reporting, UTC first-report/error markers, estimated installation totals, long-term aggregate retention, and legacy schema 3 counting-key expiry. Document that the
   receiver discards the payload and stores no IP address in its statistics database. Verify the disclosure
   is live and record the confirmation with the release evidence.
-- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that ignoring or dismissing the legacy-off invitation leaves sharing off, a rendered default-on notice never overrides an existing off choice, the disclosed categories match the actual
+- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that nothing is sent before an answer, that closing Setup or dismissing the Home card leaves sharing off, that earlier participants stay in their earlier scope, that the disclosed categories match the actual
   request, and turning sharing off cancels pending sends.
 
-### Default-on candidate gate (unreleased)
-
-Before enabling the proposed default-on scope, review the actual schema 4
-ingestion data flow independently of the aggregate dashboard and compact UI.
-Verify what the payload contains, whether reports can be linked using any retained information,
-the production receiver and network/request logs (including IP handling),
-retention, parties and access permissions. Establish that the proposed
-audience-measurement basis and Microsoft Store policy permit notice-based
-default-on in the intended distribution scope. Microsoft Store §10.5.2 requires
-express in-product opt-in when customer personal information is disclosed to
-an outside service or third party. A dismissal button is not consent. If the
-basis or applicability remains uncertain, keep the current opt-in release
-behavior and use a compact affirmative control; do not enable production
-uploads for this candidate. Match the app, site and Store privacy disclosures
-to the final behavior and record the reviewed exact release SHA.
-
-Verify no pre-notice send, no re-enabling previously disabled profiles, no
-queued flush after disable, the legacy unset/on distinction, and the reporting
-installation denominators with isolated synthetic fixtures and mock transport.
+Sharing always needs the user's own answer. Microsoft Store §10.5.2 requires
+express in-product opt-in when customer personal information is disclosed to an
+outside service or third party, and dismissing a notice is not consent. A
+release that turns sharing on by itself needs a new decision in
+[ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md) first. Record the
+reviewed exact release SHA.
 
 Only after confirmation, compile the approved Store release with
 `MEOWCAL_USAGE_ENABLED=1`, `MEOWCAL_STORE_USAGE_DISCLOSED=1`,

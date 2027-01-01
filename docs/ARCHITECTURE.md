@@ -474,11 +474,12 @@ After a valid GitHub issue receipt, Rust records the issue number, submitted pub
 Deploy the schema 4 receiver before distributing a schema 4 client. Released clients keep their existing endpoints.
 
 The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
-own consent file and no browser send endpoint. Home and Setup display a
-shared one-time notice for profiles that have never been asked. The candidate
-enables sharing only when the notice is readable. A recorded off choice stays
-off; the one-time Home invitation cannot enable sharing without an explicit
-choice. Settings → Privacy can change that choice independently of settings
+own consent file and no browser send endpoint. `Ledger::asks` decides who still
+has the question: Setup (`ui/usage-consent.ts`) asks a profile without an answer,
+and Home (`ui/usage-invite.ts`) asks once more, also a profile that an earlier
+version recorded as off. Home uses the question up when its card can be read, and
+any answer in this version settles it. Showing a question never enables sharing.
+Settings → Privacy can change that choice independently of settings
 autosave. The worker only
 starts for an explicitly authorized stable version and channel. A release
 profile alone cannot enable uploads. See the [build and QA controls](../services/feedback/README.md#usage-statistics-unreleased). Store builds additionally require the
@@ -513,7 +514,7 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
-In the proposed schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Existing off choices remain off; legacy enabled choices use v2 until the notice is displayed. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
+In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Consent recorded by an earlier version keeps sending schema 2 until the user turns sharing off and on again. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
 
 The receiver owns the versioned usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). It validates
@@ -1109,15 +1110,21 @@ Shared contracts have one owner before parallel decomposition begins:
   (`feature-tour*.ts`) open when they become useful, never by themselves before
   the first translated line. `SessionStatusController` records that line, a
   `translation-update` whose `displayState` is `translated`, in WebView local
-  storage under `meowcal.translatedOnce.v1`. An idle Home then offers the tour of
-  several areas and, straight after it closes, the one about finding, in the same
-  run or at the next start. Choosing automatic finding on Home for the first time
+  storage under `meowcal.translatedOnce.v1`. An idle Home offers the areas tour and then the finding tour on separate app
+  starts. `prompt-turn.ts` arbitrates unsolicited prompts in this order: usage
+  statistics, areas tour, finding tour, theme notice. It waits for the usage
+  question status and permits at most one kind per run. Choosing More features
+  on the last step opens Settings → Help and records
+  `meowcal.featureGuidesOpened.v1`; later tours and theme notices do not open
+  unsolicited, but the optional statistics question is unaffected. Choosing automatic finding on Home for the first time
   opens the one about finding earlier; later the menu switches it at once, and
   the link in Classic goes to the setting. Each
   opens once and is remembered in WebView local storage under
   `meowcal.featureTour.findSubtitles.v1` and
-  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists
-  them and opens either again through a `show-tour` event. Their pictures are
+  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists the tours and themes; it opens either
+  tour again through a `show-tour` event or the theme settings through
+  `show-themes`. New users who have not chosen a theme receive the theme
+  notice once after both tours. Their pictures are
   drawn in CSS
   (`feature-tour-scenes.css`, `feature-tour-areas.css`) and stand still under
   reduced motion.

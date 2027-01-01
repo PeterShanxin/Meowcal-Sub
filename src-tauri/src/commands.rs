@@ -310,14 +310,8 @@ pub fn close_engine_wizard(
     app: AppHandle,
     model_downloaded: bool,
     selected_model: Option<String>,
-    open_privacy: Option<bool>,
 ) -> Result<(), String> {
-    crate::wizard_window::close(
-        &app,
-        model_downloaded,
-        selected_model,
-        open_privacy.unwrap_or(false),
-    )
+    crate::wizard_window::close(&app, model_downloaded, selected_model)
 }
 
 #[tauri::command]

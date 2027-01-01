@@ -84,7 +84,7 @@ test("a notice nobody closed doesn't come back after a restart either", async ({
 
 test("an earlier user explores, switches, and can go back to the old look", async ({ page }) => {
   const saved = await openHome(page, { theme: "aurora", reduceMotion: false });
-  await notice(page).getByRole("button", { name: "Explore themes" }).click();
+  await notice(page).getByRole("button", { name: "Take a look" }).click();
   await expect(page.locator("#theme-label")).toBeFocused();
   await expect.poll(lastSaved(saved)).toMatchObject({ notice: "explored", origin: "kept" });
 

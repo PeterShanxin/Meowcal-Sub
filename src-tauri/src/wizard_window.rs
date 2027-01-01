@@ -81,7 +81,6 @@ pub fn close(
     app: &AppHandle,
     model_downloaded: bool,
     selected_model: Option<String>,
-    open_privacy: bool,
 ) -> Result<(), String> {
     info!("Closing Foundry setup wizard");
     if let Some(window) = app.get_webview_window("foundry-wizard") {
@@ -93,7 +92,6 @@ pub fn close(
         serde_json::json!({
             "modelDownloaded": model_downloaded,
             "selectedModel": selected_model,
-            "openPrivacy": model_downloaded && open_privacy,
         }),
     );
     Ok(())

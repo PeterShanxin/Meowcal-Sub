@@ -75,13 +75,13 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
   items.push({
     id: "runtime",
     name: t("Translation engine"),
-    detail: t("Runs the AI on this PC"),
+    detail: "",
     bytes: bundled ? 0 : (downloads?.runtimeBytes ?? 0),
   });
   items.push({
     id: "model",
     name: t("AI translation model"),
-    detail: t("Translates subtitles into your language"),
+    detail: "",
     bytes: downloads?.modelBytes ?? MODEL_BYTES,
     approximate: !downloads,
   });
@@ -89,7 +89,7 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
     items.push({
       id: "acceleration",
       name: t("Snapdragon NPU acceleration"),
-      detail: t("Faster translation on this PC. Not required to translate."),
+      detail: "",
       bytes: downloads.accelerationBytes,
     });
   }

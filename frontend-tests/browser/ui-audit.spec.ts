@@ -28,7 +28,7 @@ test("setup advances after the install command completes", async ({ page }) => {
 test("setup saves a changed pair onto the latest stored settings only", async ({ page }) => {
   await mockSettings(page);
   await page.goto("/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: /^Translate into/ }).click();
   await page.getByRole("option", { name: "Japanese", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Translate into/ })).toContainText("Japanese");
@@ -84,7 +84,7 @@ test("existing engine shows a completion screen and opens the app", async ({ pag
   });
   await expect(page.getByRole("heading", { name: "Existing setup detected" })).toBeVisible();
   await expect(page.locator(".setup-sample")).toHaveCount(0);
-  await expect(page.locator(".step-indicator")).toHaveCount(0);
+  await expect(page.locator(".step-dots")).toHaveCount(0);
   const footer = await page.locator(".wizard-footer").boundingBox();
   const open = await page.getByRole("button", { name: "Open app" }).boundingBox();
   expect(open!.x + open!.width).toBeGreaterThan(footer!.x + footer!.width - 30);
@@ -95,7 +95,7 @@ test("existing engine shows a completion screen and opens the app", async ({ pag
 });
 
 async function toDownloads(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeFocused();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeFocused();
@@ -145,7 +145,7 @@ test("setup stays recoverable when initialization fails", async ({ page }) => {
   );
   await page.goto("/wizard.html");
   await expect(page.getByRole("alert")).toContainText("Couldn’t load settings");
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   offline = false;
@@ -216,15 +216,10 @@ test("setup shows one bar for the whole install and what each item is doing", as
   let before = -1;
   for (const [line, step, id, detail] of [
     ["Preparing the bundled translation runtime...", "Preparing the translation engine…", "", ""],
-    ["Model: 2%", "Downloading the AI translation model…", "model", "22.7 of 1133.1 MB"],
-    ["Model: 42% (ETA: 168s)", "", "model", "475.9 of 1133.1 MB · About 3 min left"],
-    [
-      "Model download waiting for data.",
-      "Waiting for download data…",
-      "model",
-      "475.9 of 1133.1 MB",
-    ],
-    ["Model download reconnecting.", "Reconnecting…", "model", "475.9 of 1133.1 MB"],
+    ["Model: 2%", "Downloading the AI translation model…", "model", "0.02 of 1.13 GB"],
+    ["Model: 42% (ETA: 168s)", "", "model", "0.48 of 1.13 GB · About 3 min left"],
+    ["Model download waiting for data.", "Waiting for download data…", "model", "0.48 of 1.13 GB"],
+    ["Model download reconnecting.", "Reconnecting…", "model", "0.48 of 1.13 GB"],
     ["Verifying the HY-MT model...", "Checking the downloaded file…", "", ""],
     ["Warming up and checking a sample translation...", "Running a test translation…", "", ""],
     ["Acceleration 2/4: 50%", "Downloading acceleration…", "acceleration", "File 2 of 4: 50%"],
@@ -474,7 +469,7 @@ for (const width of [320, 390, 560, 1000]) {
       expect(badge!.y + badge!.height).toBeLessThan(nav!.y);
     }
     await page.goto("/wizard.html");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
     const footer = await page
       .locator(".wizard-footer")
       .evaluate((el) => ({ width: el.clientWidth, scroll: el.scrollWidth }));

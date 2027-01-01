@@ -2,7 +2,7 @@
 export function observeReadableNotice(
   host: HTMLElement,
   shown: () => void,
-  selector = ".usage-notice-copy, .usage-notice-actions button",
+  selector: string,
 ): () => void {
   const parts = Array.from(host.querySelectorAll<HTMLElement>(selector));
   const visible = new Set<Element>();

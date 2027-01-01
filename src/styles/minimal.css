@@ -102,7 +102,7 @@
     translate: 0 -50%;
   }
 
-  & .home-screen:has(:is(.usage-notice, .theme-notice)) {
+  & .home-screen:has(.theme-notice) {
     padding: 0;
   }
 
@@ -198,7 +198,7 @@
     color: var(--tone);
   }
 
-  & .home-source:has(:is(.settings-recovery, .usage-notice)) {
+  & .home-source:has(.settings-recovery) {
     gap: 10px;
     padding-bottom: calc(var(--bar) / 2 + 12px);
   }

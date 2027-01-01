@@ -124,8 +124,9 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
   );
   await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
   await page.goto("/wizard.html");
+  const start = page.getByRole("button", { name: "Start", exact: true });
   const next = page.getByRole("button", { name: "Continue", exact: true });
-  await next.click();
+  await start.click();
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("1.13 GB");
   await page.evaluate(() => {
@@ -139,7 +140,8 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
         : invoke(name, args);
     return bridge.event.emit("wizard-reset", false);
   });
-  await next.click();
+  // Reopening starts at the welcome step, just like a fresh Setup.
+  await start.click();
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("0 MB");
   await page.getByRole("button", { name: "Back", exact: true }).click();

@@ -8,7 +8,7 @@ mod tests;
 mod unsaved;
 
 use crate::app_profile::AppProfile;
-use queue::Files;
+use queue::{Files, Surface};
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
 use std::future::Future;
@@ -75,7 +75,6 @@ pub struct UsageStatus {
     available: bool,
     enabled: bool,
     ask: bool,
-    reinvite: bool,
     installation_consent: bool,
 }
 
@@ -150,27 +149,21 @@ async fn blocking<T: Send + 'static>(
         .map_err(|_| ERROR.into())
 }
 
-fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatus> {
+fn status(files: &Files, available: bool, surface: Option<Surface>) -> io::Result<UsageStatus> {
     if !available {
         // An internal launch must not inspect or change production consent.
         return Ok(UsageStatus {
             available,
             enabled: false,
             ask: false,
-            reinvite: false,
             installation_consent: false,
         });
     }
     files.update(|ledger| {
-        // Both surfaces claim the same one-time notice. A recorded off choice is never changed.
-        let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
-        let ask =
-            prompt && (ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen));
         Ok(UsageStatus {
             available,
             enabled: ledger.choice == Some(true),
-            ask,
-            reinvite: prompt && ledger.choice == Some(false) && !ledger.installation_notice_seen,
+            ask: surface.is_some_and(|surface| ledger.asks(surface)),
             installation_consent: ledger.installation_consent,
         })
     })
@@ -179,56 +172,32 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
 #[tauri::command]
 pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageStatus, String> {
     let (files, available) = context(&window)?;
-    let home = window.label() == "main";
-    blocking(move || {
-        let mut result = status(&files, available, prompt)?;
-        result.reinvite &= home;
-        Ok(result)
-    })
-    .await
+    let surface = prompt.then(|| match window.label() {
+        "main" => Surface::Home,
+        _ => Surface::Setup,
+    });
+    blocking(move || status(&files, available, surface)).await
 }
 
-// The frontend calls this only after the default-on notice is rendered. A
-// prior or concurrent explicit off choice always wins; merely reading status
-// or opening usage details cannot enable sharing.
-fn notice_shown(files: &Files) -> io::Result<bool> {
+// Home's invitation is used up once it was on screen. That is not an answer:
+// sharing stays as it was until the user chooses.
+fn invitation_shown(files: &Files) -> io::Result<bool> {
     files.update(|ledger| {
-        let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
-        if ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen) {
-            ledger.choose(true);
-        }
-        Ok(ledger.choice == Some(true) && ledger.installation_consent)
-    })
-}
-
-#[tauri::command]
-pub async fn usage_notice_shown(window: WebviewWindow) -> Result<bool, String> {
-    let (files, available) = context(&window)?;
-    if !available {
-        return Err(ERROR.into());
-    }
-    blocking(move || notice_shown(&files)).await
-}
-
-// Claim the optional Home invitation only after it has rendered. A legacy
-// off choice remains off; this is not an enrollment or migration.
-fn reinvite_shown(files: &Files) -> io::Result<bool> {
-    files.update(|ledger| {
-        let shown = ledger.choice == Some(false) && !ledger.installation_notice_seen;
-        if shown {
+        let asked = ledger.asks(Surface::Home);
+        if asked {
             ledger.installation_notice_seen = true;
         }
-        Ok(shown)
+        Ok(asked)
     })
 }
 
 #[tauri::command]
-pub async fn usage_reinvite_shown(window: WebviewWindow) -> Result<bool, String> {
+pub async fn usage_invitation_shown(window: WebviewWindow) -> Result<bool, String> {
     let (files, available) = context(&window)?;
     if !available || window.label() != "main" {
         return Err(ERROR.into());
     }
-    blocking(move || reinvite_shown(&files)).await
+    blocking(move || invitation_shown(&files)).await
 }
 
 fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Result<()> {

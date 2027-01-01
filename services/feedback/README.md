@@ -108,7 +108,7 @@ installation code. The receiver stores period-scoped membership digests and
 error-presence bits only until the period ends, retaining daily/monthly
 aggregate installation totals separately. No identifiers appear in the
 authenticated v3 export; older exports remain unchanged. The production
-enablement and Store disclosure remain separate release gates. Before enabling default-on, verify the audience-measurement exemption across the distribution scope; no personal/account/hardware identifiers, cross-service use, advertising, raw payload retention or live test uploads. Preserve existing off choices.
+enablement and Store disclosure remain separate release gates. Every build sends only after the user's own answer. No personal, account or hardware identifiers, cross-service use, advertising, raw payload retention or live test uploads.
 
 **Schema 4.** New builds no longer send a device identifier. Instead, a
 per-summary contribution records the original UTC reporting day and local

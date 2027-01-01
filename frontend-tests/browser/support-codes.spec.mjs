@@ -76,9 +76,8 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
   page,
 }, testInfo) => {
   await open(page, "/wizard.html");
-  for (let i = 0; i < 2; i++) {
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-  }
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.evaluate(() => {
     const bridge = window.TauriBridge;
     const invoke = bridge.invoke.bind(bridge);
@@ -196,9 +195,8 @@ for (const [name, command, code, message] of [
   test(`Setup identifies a post-install failure: ${name}`, async ({ page }) => {
     test.skip(baseline, "The old UI intentionally did not distinguish these stages.");
     await open(page, "/wizard.html");
-    for (let i = 0; i < 2; i++) {
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
-    }
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.evaluate(
       ({ command, code }) => {
         const bridge = window.TauriBridge;

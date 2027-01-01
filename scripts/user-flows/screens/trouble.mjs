@@ -700,7 +700,7 @@ export const screens = {
     await app.page.evaluate(() =>
       Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } }),
     );
-    await app.press("Continue");
+    await app.press("Start");
     await app.sees("Choose your languages");
     await app.press("Continue");
     await app.page.locator(".model-consent input").check();
