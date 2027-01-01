@@ -76,6 +76,8 @@ fn record_key(path: &Path, record: &Record) -> io::Result<String> {
 impl Ledger {
     pub fn choose(&mut self, enabled: bool) {
         self.choice = Some(enabled);
+        // A choice made in this version must never trigger the legacy off invitation.
+        self.installation_notice_seen = true;
         if enabled {
             if !self.installation_consent {
                 self.pending = None;
@@ -83,7 +85,6 @@ impl Ledger {
                 self.enabled_since = Some(SystemTime::now());
             }
             self.installation_consent = true;
-            self.installation_notice_seen = true;
             self.enabled_since.get_or_insert_with(SystemTime::now);
         } else {
             self.installation_consent = false;

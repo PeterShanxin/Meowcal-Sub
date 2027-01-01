@@ -111,9 +111,12 @@ current UTC calendar month, never a hardware identifier. For an unchosen
 profile or an existing enabled participant, a rendered one-time notice
 enables the new scope; only after the notice is visible may new session data
 be enrolled. A recorded off choice, including an old dismissed invitation,
-is never overridden. Setup uses one short notice instead of an extra toggle;
-Home uses one compact dismiss-only row. Settings retains one clear switch
-and the full field details.
+is never overridden. A profile recorded off before the new policy may see one
+optional Home invitation, only after the invitation renders; seeing, ignoring
+or dismissing it never enables reporting. A new explicit off choice marks the
+invitation handled. A default-on notice and the optional invitation have
+separate native callbacks. The latter is not shown until the matching Home UI
+is ready. Settings retains a clear switch and the full field details.
 
 The receiver separates daily and monthly period-scoped hashes and records only
 membership and six error-presence bits per period, not per-installation language,

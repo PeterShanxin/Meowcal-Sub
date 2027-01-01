@@ -75,6 +75,7 @@ pub struct UsageStatus {
     available: bool,
     enabled: bool,
     ask: bool,
+    reinvite: bool,
     installation_consent: bool,
 }
 
@@ -156,6 +157,7 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
             available,
             enabled: false,
             ask: false,
+            reinvite: false,
             installation_consent: false,
         });
     }
@@ -168,6 +170,7 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
             available,
             enabled: ledger.choice == Some(true),
             ask,
+            reinvite: prompt && ledger.choice == Some(false) && !ledger.installation_notice_seen,
             installation_consent: ledger.installation_consent,
         })
     })
@@ -176,7 +179,13 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
 #[tauri::command]
 pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageStatus, String> {
     let (files, available) = context(&window)?;
-    blocking(move || status(&files, available, prompt)).await
+    let home = window.label() == "main";
+    blocking(move || {
+        let mut result = status(&files, available, prompt)?;
+        result.reinvite &= home;
+        Ok(result)
+    })
+    .await
 }
 
 // The frontend calls this only after the default-on notice is rendered. A
@@ -199,6 +208,27 @@ pub async fn usage_notice_shown(window: WebviewWindow) -> Result<bool, String> {
         return Err(ERROR.into());
     }
     blocking(move || notice_shown(&files)).await
+}
+
+// Claim the optional Home invitation only after it has rendered. A legacy
+// off choice remains off; this is not an enrollment or migration.
+fn reinvite_shown(files: &Files) -> io::Result<bool> {
+    files.update(|ledger| {
+        let shown = ledger.choice == Some(false) && !ledger.installation_notice_seen;
+        if shown {
+            ledger.installation_notice_seen = true;
+        }
+        Ok(shown)
+    })
+}
+
+#[tauri::command]
+pub async fn usage_reinvite_shown(window: WebviewWindow) -> Result<bool, String> {
+    let (files, available) = context(&window)?;
+    if !available || window.label() != "main" {
+        return Err(ERROR.into());
+    }
+    blocking(move || reinvite_shown(&files)).await
 }
 
 fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Result<()> {
