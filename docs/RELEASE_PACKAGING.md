@@ -140,14 +140,19 @@ The `.sig` files are not published. The updater reads the signature text out of
 
 ## Optional usage statistics
 
-All packaging jobs leave reporting off by default. Only the official
-`release.yml` run on `main` may prepare eligible binaries. Before an authorized
+Manual and preflight packaging leave reporting off. The official
+`release.yml` run on `main` refuses to reserve a release tag without usage
+approval and Store disclosure for the exact release. Before an authorized
 release, set the repository variables `MEOWCAL_USAGE_APPROVED_VERSION` to the
 stable application version without a leading v and `MEOWCAL_USAGE_APPROVED_SHA`
 to the full reviewed commit. The Store build separately requires
 `MEOWCAL_STORE_USAGE_DISCLOSED_VERSION` to match that version after Partner
-Center disclosure. Manual builds and release preflight receive no approval.
-Clear the approvals after packaging. Client consent is still required.
+Center disclosure. Configure the HTTPS receiver origin as `MEOWCAL_FEEDBACK_URL`.
+The official release passes its validated version to every package job; each
+job fails before building if its resolved reporting flag is off or its Store
+disclosure is absent. Manual builds and release preflight receive no approval.
+Clear the approvals after packaging. Client consent is still required where
+applicable; this gate does not establish default-on eligibility.
 
 Keep the receiver closed to that version until publication. Follow the
 [receiver instructions](../services/feedback/README.md) for the public version
