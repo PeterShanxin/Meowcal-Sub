@@ -1,5 +1,7 @@
 import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import type { IconName } from "./contracts";
+import { minimalGlyphs } from "./icons-minimal";
+import { sketchGlyphs } from "./icons-sketch";
 
 // One stroke family for the whole interface: 24px grid, 1.8 stroke, round caps.
 // Inline so icons inherit `currentColor` and stay crisp at every DPI.
@@ -58,7 +60,9 @@ export function icon(name: IconName, className = ""): TemplateResult {
     aria-hidden="true"
     focusable="false"
   >
-    ${glyphs[name]}
+    <g class="glyph-classic">${glyphs[name]}</g>
+    <g class="glyph-minimal">${minimalGlyphs[name]}</g>
+    <g class="glyph-sketch" fill="currentColor" stroke="none">${sketchGlyphs[name]}</g>
   </svg>`;
 }
 

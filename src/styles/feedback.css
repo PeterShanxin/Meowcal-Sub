@@ -1,6 +1,7 @@
 @import "./feedback-composer.css";
 @import "./feedback-history.css";
 @import "./feedback-minimal.css";
+@import "./feedback-sketch.css";
 
 .feedback-entry {
   width: 40px;

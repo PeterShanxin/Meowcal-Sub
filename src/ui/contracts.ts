@@ -50,6 +50,10 @@ export type IconName =
   | "update"
   | "wrench";
 
+/** Additional drawings used only by the selection and translation windows. */
+export type InlineIconName =
+  IconName | "add-area" | "split-plate" | "merge-plate" | "reset-plate" | "exit";
+
 export interface CaptureRegion {
   x: number;
   y: number;

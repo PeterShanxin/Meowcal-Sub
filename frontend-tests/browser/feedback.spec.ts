@@ -1403,3 +1403,60 @@ test.describe("Chinese interface", () => {
       });
   });
 });
+
+for (const [mode, viewport] of [
+  ["light", { width: 1000, height: 700 }],
+  ["dark", { width: 560, height: 430 }],
+] as const) {
+  test.describe(`Sketch feedback ${mode}`, () => {
+    test.use({ viewport, deviceScaleFactor: mode === "dark" ? 1.5 : 1 });
+    test("composer confirmation error receipt and history keep the drawing family", async ({
+      page,
+    }, info) => {
+      await page.clock.install();
+      await start(page, offline(allTries), { records: historyFixtures });
+      await page.evaluate((mode) => {
+        document.documentElement.dataset.family = "sketch";
+        document.documentElement.dataset.theme = `sketch-${mode}`;
+      }, mode);
+      await compose(page);
+      const nested = dialog(page);
+      await expect(nested).toHaveCSS("border-radius", "20px");
+      await expect(nested.locator(".glyph-sketch").first()).toHaveCSS("display", "inline");
+      await expect(nested.locator(".glyph-classic").first()).toHaveCSS("display", "none");
+      await nested.screenshot({ path: info.outputPath("composer.png"), animations: "disabled" });
+      await postButton(page).click();
+      const sheet = confirm(page);
+      await expect(sheet).toBeVisible();
+      await expect(sheet).toHaveCSS("border-radius", "20px");
+      await sheet.screenshot({ path: info.outputPath("confirm.png"), animations: "disabled" });
+      // All submissions above and below are handled by the in-memory Tauri bridge in start().
+      await sheet.getByRole("button", { name: "Post", exact: true }).click();
+      await exhaustRetries(page);
+      await expect(sheet.getByRole("alert")).toBeVisible();
+      await sheet.screenshot({ path: info.outputPath("error.png"), animations: "disabled" });
+      await sheet.getByRole("button", { name: "Back" }).click();
+      await postButton(page).click();
+      await sheet.getByRole("button", { name: "Post", exact: true }).click();
+      const receipt = nested.locator(".feedback-receipt");
+      await expect(receipt).toBeVisible();
+      await expect(receipt.locator(".glyph-sketch path").first()).toHaveCSS(
+        "animation-name",
+        "none",
+      );
+      await nested.screenshot({ path: info.outputPath("receipt.png"), animations: "disabled" });
+      await nested.getByRole("button", { name: "Close", exact: true }).click();
+      await page.getByRole("button", { name: "Feedback", exact: true }).click();
+      await historyButton(page).click();
+      await expect(historyPanel(page).getByText("#482")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("history.png"), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await page.emulateMedia({ forcedColors: "active" });
+      await expect(nested.locator(".feedback-title")).toHaveCSS("border-top-style", "solid");
+      await nested.screenshot({
+        path: info.outputPath("forced-colors.png"),
+        animations: "disabled",
+      });
+    });
+  });
+}
