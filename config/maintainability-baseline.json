@@ -83,6 +83,7 @@
     "src/ui/display-controller.ts",
     "src/ui/capture-border-hint.ts",
     "src/ui/feature-tour-state.ts",
+    "src/ui/prompt-turn.ts",
     "src/ui/auto-area-limit.ts",
     "src/scripts/area-layout.ts",
     "src/scripts/plate-placement.ts",

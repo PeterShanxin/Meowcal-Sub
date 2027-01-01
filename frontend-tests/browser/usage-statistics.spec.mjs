@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { button, capture, open, openPrivacy, recorded } from "./usage-test-helpers.mjs";
+import { button, capture, open, openPrivacy, recorded, statusRead } from "./usage-test-helpers.mjs";
 
 for (const language of ["en", "zh-CN"]) {
   const zh = language === "zh-CN";
@@ -43,7 +43,7 @@ for (const language of ["en", "zh-CN"]) {
 
   test(language + " sharing from an earlier version stays on as it was", async ({ page }) => {
     await open(page, { language, earlier: "on" });
-    await expect(page.locator("meowcal-usage[data-usage-loaded]")).toHaveCount(1);
+    await statusRead(page);
     await expect(page.locator(".invite-corner")).toHaveCount(0);
     await openPrivacy(page, zh);
     await expect(page.getByRole("switch", { name })).toBeChecked();
@@ -61,7 +61,7 @@ for (const language of ["en", "zh-CN"]) {
 
 test("a gated build does not ask and keeps usage details available", async ({ page }) => {
   await open(page, { available: false });
-  await expect(page.locator("meowcal-usage[data-usage-loaded]")).toHaveCount(1);
+  await statusRead(page);
   await expect(page.locator(".invite-corner")).toHaveCount(0);
   await openPrivacy(page);
   await expect(page.getByRole("switch")).toBeDisabled();

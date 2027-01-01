@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { expect } from "@playwright/test";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
 
@@ -21,6 +22,7 @@ export async function open(
     setup = false,
     earlier = null,
     seen = false,
+    translated = false,
     compact = false,
     lastAreas = false,
     clipped = false,
@@ -60,13 +62,14 @@ export async function open(
     await style.evaluate((element) => (element.id = "usage-test-clipping"));
   }
   await page.evaluate(
-    ({ available, setup, earlier, seen, lastAreas }) => {
+    ({ available, setup, earlier, seen, lastAreas, translated }) => {
       // Use the real surfaces, but no native data, consent storage or network.
       document.querySelector("#browser-mode-indicator")?.remove();
       const bridge = window.TauriBridge;
       const invoke = bridge.invoke.bind(bridge);
       bridge.isBrowserMode = () => false;
       const state = (window.usageTest = {
+        reads: 0,
         decisions: [],
         invitations: 0,
         wizardClose: null,
@@ -85,6 +88,7 @@ export async function open(
           return;
         }
         if (method === "usage_status") {
+          state.reads++;
           return {
             available,
             ask: args.prompt && asks(),
@@ -114,15 +118,18 @@ export async function open(
         wizard.step = "ready";
       } else {
         localStorage.setItem("meowcal.setupAcknowledged", "true");
-        localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
-        localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
+        if (translated) localStorage.setItem("meowcal.translatedOnce.v1", "1");
+        else {
+          localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
+          localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
+        }
         document.querySelector("meowcal-app").controller.publish({
           engine: { phase: "ready" },
           lastAreas,
         });
       }
     },
-    { available, setup, earlier, seen, lastAreas },
+    { available, setup, earlier, seen, lastAreas, translated },
   );
 }
 
@@ -134,6 +141,12 @@ export const recorded = (page) =>
     const { decisions, invitations, choice } = window.usageTest;
     return { decisions, invitations, choice };
   });
+
+/** Waits until Home knows whether to ask. */
+export async function statusRead(page) {
+  await expect.poll(() => page.evaluate(() => window.usageTest.reads)).toBeGreaterThan(0);
+  await settle(page);
+}
 
 /** Lets a receipt be sent, when one would be. */
 export const settle = (page) =>

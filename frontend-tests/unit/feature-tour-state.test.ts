@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import {
+  GUIDES_OPENED_KEY,
   TOUR_KEYS,
   TRANSLATED_KEY,
   completeTour,
@@ -78,5 +79,10 @@ it("knows a tour that an earlier version recorded", () => {
   stored.set("meowcal.featureTour.findSubtitles.v1", "1");
   expect(tourSeen("areas")).toBe(true);
   expect(tourSeen("find")).toBe(true);
+  expect(dueTour(snapshot())).toBeNull();
+});
+
+it("offers nothing to someone who went to the list of features", () => {
+  stored.set(GUIDES_OPENED_KEY, "1");
   expect(dueTour(snapshot())).toBeNull();
 });

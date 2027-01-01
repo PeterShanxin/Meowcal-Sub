@@ -201,7 +201,7 @@ export function notices(
   return html`
     <meowcal-usage surface="home"></meowcal-usage>
     ${
-      showsThemeNotice(snapshot.settings.appearance)
+      showsThemeNotice(snapshot)
         ? html`<meowcal-theme-notice
             .appearance=${snapshot.settings.appearance}
             .onOutcome=${actions.onThemeNotice}

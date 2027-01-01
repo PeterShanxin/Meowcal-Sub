@@ -3,7 +3,10 @@ import { customElement, property } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import "./home-art";
+import type { UiSnapshot } from "./contracts";
+import { dueTour, guidesOpened, tourSeen } from "./feature-tour-state";
 import { icon } from "./icons";
+import { promptTurn } from "./prompt-turn";
 import {
   resolveTheme,
   systemPrefersLight,
@@ -15,14 +18,24 @@ import "../styles/theme-notice.css";
 /** The notice stays for the rest of the run it first appears in, unless closed. */
 let open = false;
 
-/** Whether an earlier user, still on their own look, is due the one-time notice. */
-export function showsThemeNotice({ family, origin, notice }: AppearancePreferences): boolean {
-  return family === "classic" && origin === "kept" && (open || notice === "none");
+/**
+ * Whether the one-time notice is due: for an earlier user still on their own look,
+ * and for a new user who has not picked a theme, once the tours are behind them.
+ */
+export function showsThemeNotice(snapshot: UiSnapshot): boolean {
+  const { family, origin, notice } = snapshot.settings.appearance;
+  const earlier = origin === "kept" && family === "classic";
+  const newcomer = origin === "default" && tourSeen("areas") && tourSeen("find");
+  if (!earlier && !newcomer) return false;
+  return (
+    open ||
+    (notice === "none" && promptTurn.free("themes") && !dueTour(snapshot) && !guidesOpened())
+  );
 }
 
 /**
- * Tells an earlier user, once, that there are new themes. It counts as shown when
- * it is actually on screen, not while another notice holds its place.
+ * Says once that there are several themes. It counts as shown when it is actually
+ * on screen.
  */
 @customElement("meowcal-theme-notice")
 export class ThemeNoticeElement extends LitElement {
@@ -41,6 +54,7 @@ export class ThemeNoticeElement extends LitElement {
   }
 
   protected firstUpdated() {
+    promptTurn.take("themes");
     if (open) return;
     this.seen = new IntersectionObserver((entries) => {
       if (document.visibilityState !== "visible" || !entries.some((e) => e.isIntersecting)) return;
@@ -75,9 +89,15 @@ export class ThemeNoticeElement extends LitElement {
         aria-hidden="true"
         ><meowcal-art name="popcorn"></meowcal-art
       ></span>
-      <p>${t("Two new themes: Sketch and Minimal")}</p>
+      <p>
+        ${
+          this.appearance.origin === "kept"
+            ? t("Two new themes: Sketch and Minimal")
+            : t("Meowcal Sub has three themes")
+        }
+      </p>
       <button type="button" class="secondary-button compact" @click=${this.explore}>
-        ${t("Explore themes")}
+        ${t("Take a look")}
       </button>
       <button
         type="button"

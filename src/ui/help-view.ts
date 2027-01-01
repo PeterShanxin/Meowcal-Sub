@@ -39,6 +39,20 @@ export function renderHelp(): TemplateResult {
             </button>
           </div>`,
       )}
+      <div class="list-row">
+        <span
+          ><strong>${t("Themes")}</strong><small>${t("Sketch, Minimal and Classic")}</small></span
+        >
+        <button
+          type="button"
+          class="secondary-button compact"
+          aria-label=${t("Themes: take a look")}
+          @click=${(event: Event) =>
+            event.currentTarget!.dispatchEvent(new Event("show-themes", { bubbles: true }))}
+        >
+          ${t("Take a look")}
+        </button>
+      </div>
     </div>
   `;
 }

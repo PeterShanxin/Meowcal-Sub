@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { button, capture, open, openPrivacy, recorded, settle } from "./usage-test-helpers.mjs";
+import {
+  button,
+  capture,
+  open,
+  openPrivacy,
+  recorded,
+  settle,
+  statusRead,
+} from "./usage-test-helpers.mjs";
 
 const turnOn = (invite) => invite.getByRole("button", { name: "Turn on" });
 
@@ -35,7 +43,7 @@ for (const earlier of [null, "off"]) {
     await expect(invite).toHaveCount(0);
     expect((await recorded(page)).decisions).toEqual([false]);
     await open(page, { earlier: "off", seen: true });
-    await expect(page.locator("meowcal-usage[data-usage-loaded]")).toHaveCount(1);
+    await statusRead(page);
     await expect(invite).toHaveCount(0);
   });
 }
@@ -59,7 +67,7 @@ test("the invitation stays for the run and is used up only once it can be read",
   expect(await recorded(page)).toEqual({ decisions: [], invitations: 1, choice: null });
   // Closing the app without an answer leaves sharing off, and the next launch does not ask.
   await open(page, { seen: true });
-  await expect(page.locator("meowcal-usage[data-usage-loaded]")).toHaveCount(1);
+  await statusRead(page);
   await expect(invite).toHaveCount(0);
 });
 
@@ -73,4 +81,22 @@ test("a failed answer can be given again", async ({ page }) => {
   await turnOn(invite).click();
   await expect(invite).toHaveAttribute("data-stage", "thanks");
   expect((await recorded(page)).decisions).toEqual([true]);
+});
+
+test("the question has the start to itself; the tours wait for the next one", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { earlier: "off", translated: true });
+  const invite = page.locator(".invite-corner");
+  const tour = page.locator("dialog.feature-tour");
+  await expect(invite).toBeVisible();
+  await expect(tour).toBeHidden();
+  await invite.getByRole("button", { name: "Dismiss" }).click();
+  await expect(invite).toHaveCount(0);
+  await openPrivacy(page);
+  await button(page, "Home").click();
+  await settle(page);
+  await expect(tour).toBeHidden();
+  await open(page, { earlier: "off", seen: true, translated: true });
+  await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
+  await expect(invite).toHaveCount(0);
 });

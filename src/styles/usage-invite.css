@@ -1,12 +1,4 @@
 /* The one-time card for earlier users. It stands in the corner of Home and moves nothing else. */
-:is(.home-content, .home-source):has(
-    meowcal-usage[surface="home"]:not([data-usage-loaded]),
-    meowcal-usage[data-defer-theme-notice]
-  )
-  meowcal-theme-notice {
-  display: none;
-}
-
 .invite-corner {
   position: fixed;
   right: 24px;

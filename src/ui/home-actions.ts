@@ -21,6 +21,25 @@ export interface HomeHost {
   openRepair(): void;
 }
 
+/** Takes the user to one control in Settings. */
+export async function openSetting(
+  { app, setSection }: Pick<HomeHost, "app" | "setSection">,
+  controller: AppController,
+  section: SettingsSection,
+  selector: string,
+  block: "center" | "start",
+): Promise<void> {
+  setSection(section);
+  controller.setScreen("settings");
+  await app.updateComplete;
+  const control = app.querySelector<HTMLElement>(selector);
+  control?.scrollIntoView({ block });
+  control?.focus();
+}
+
+export const openThemes = (host: Pick<HomeHost, "app" | "setSection">, controller: AppController) =>
+  void openSetting(host, controller, "general", THEME_SETTING_SELECTOR, "start");
+
 export function homeActions(
   controller: AppController,
   presentation: HomePresentation,
@@ -28,19 +47,8 @@ export function homeActions(
 ): HomeActions {
   const { app } = host;
 
-  async function openSetting(
-    section: SettingsSection,
-    selector: string,
-    block: "center" | "start",
-  ) {
-    host.setSection(section);
-    controller.setScreen("settings");
-    await app.updateComplete;
-    const control = app.querySelector<HTMLElement>(selector);
-    control?.scrollIntoView({ block });
-    control?.focus();
-  }
-  const openFindSetting = () => void openSetting("translation", FIND_SETTING_SELECTOR, "center");
+  const openFindSetting = () =>
+    void openSetting(host, controller, "translation", FIND_SETTING_SELECTOR, "center");
 
   function runPrimary() {
     switch (presentation.action) {
@@ -93,7 +101,7 @@ export function homeActions(
       })(),
     onThemeNotice: (notice) => {
       saveAppearance(controller, { ...controller.current().settings.appearance, notice });
-      if (notice === "explored") void openSetting("general", THEME_SETTING_SELECTOR, "start");
+      if (notice === "explored") openThemes(host, controller);
     },
   };
 }

@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
+import { promptTurn } from "./prompt-turn";
 import { keptRows, sentRows, type DetailRow } from "./usage-detail-rows";
 import { invitation, peekingCat } from "./usage-invite";
 import { shownFamily } from "./theme";
@@ -19,9 +20,6 @@ export interface UsageStatus {
   /** Sharing covers the current scope, not only that of an earlier version. */
   installation_consent: boolean;
 }
-
-/** An earlier user is told about one thing at a time. */
-let deferThemeNoticeThisRun = false;
 
 const list = (rows: DetailRow[]) =>
   html`<dl class="usage-category-list">
@@ -61,19 +59,17 @@ export class UsageStatistics extends LitElement {
         : await window.TauriBridge.invoke<UsageStatus>("usage_status", {
             prompt: this.surface === "home",
           });
-      if (this.surface === "home") {
-        deferThemeNoticeThisRun ||= this.invites(this.status);
-        this.toggleAttribute("data-defer-theme-notice", deferThemeNoticeThisRun);
-        this.setAttribute("data-usage-loaded", "");
-      }
     } catch {
       this.failed = true;
-      if (this.surface === "home") this.setAttribute("data-usage-loaded", "");
+    }
+    if (this.surface === "home") {
+      promptTurn.settle(this.invites(this.status));
+      this.dispatchEvent(new Event("prompts-settled", { bubbles: true }));
     }
   }
 
-  private invites({ available, enabled, ask }: UsageStatus): boolean {
-    return available && !enabled && (ask || invitation.open);
+  private invites(status?: UsageStatus): boolean {
+    return !!status?.available && !status.enabled && (status.ask || invitation.open);
   }
 
   private async choose(enabled: boolean) {
@@ -149,7 +145,7 @@ export class UsageStatistics extends LitElement {
           ${t("Details")}</button
         >${this.dialog()}`;
     if (this.surface === "home")
-      return this.invites(this.status)
+      return this.invites(this.status) && promptTurn.free("usage")
         ? html`<meowcal-usage-invite></meowcal-usage-invite>`
         : nothing;
     return html`<div class="usage-panel">
