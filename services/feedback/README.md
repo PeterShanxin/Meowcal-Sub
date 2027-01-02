@@ -15,15 +15,28 @@ GitHub secret values cannot be read back. To rotate without exporting the old ke
 
 ## Open a report
 
-On Windows 11, sign in to GitHub CLI with an account that has write access to the repository. Run this command from a trusted checkout in PowerShell 7:
+On Windows 11, sign in to GitHub CLI with an account that has write access to the repository. Use PowerShell 7 in a trusted checkout. The number is the GitHub issue number.
+
+By default, the decrypted ZIP stays in memory. Use a private terminal to list its files.
 
 ```powershell
-.\scripts\open-feedback.ps1 184
+$report = .\scripts\open-feedback.ps1 184
+try {
+    $report.Zip.Entries | Select-Object FullName, Length
+} finally {
+    $report.Zip.Dispose()
+}
 ```
 
-The number is the GitHub issue number. The script downloads a checksum-pinned age CLI, creates an in-memory temporary identity, and submits its public recipient to the workflow on `main`. The workflow checks the caller's current repository access, fetches ciphertext by issue number, and streams the decrypted ZIP directly into encryption for that recipient. Only the re-encrypted archive becomes a workflow artifact. The temporary identity expires with the script process, so if retrieval is interrupted, run the command again.
+To keep a decrypted copy, pass `-OutputDirectory` with a private folder. The script returns the path to `feedback-184.zip` and never overwrites an existing file. Delete the copy when you finish.
 
-By default the script writes the ZIP to `%LOCALAPPDATA%\meowcal-sub\feedback\feedback-184.zip`. Pass `-OutputDirectory` to use another private folder. Existing output is preserved. Treat the returned ZIP as user-provided data and keep its contents out of public issues, logs and pull requests.
+```powershell
+.\scripts\open-feedback.ps1 184 -OutputDirectory C:\Private\Feedback
+```
+
+Treat the ZIP as untrusted. Keep filenames and contents out of public issues, logs and pull requests.
+
+The script downloads a checksum-pinned age CLI, creates an in-memory temporary identity, and submits its public recipient to the workflow on `main`. The workflow checks the caller's current repository access, fetches ciphertext by issue number, and streams the decrypted ZIP directly into encryption for that recipient. Only the re-encrypted archive becomes a workflow artifact. The temporary identity expires with the script process, so if retrieval is interrupted, run the command again.
 
 ## Public reports (unreleased)
 
