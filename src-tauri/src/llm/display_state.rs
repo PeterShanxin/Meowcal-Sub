@@ -30,7 +30,7 @@ pub(crate) fn line_outcome(state: TranslationDisplayState, warnings: &[String]) 
             retried: warnings.iter().any(|warning| {
                 matches!(
                     warning.strip_prefix("local_engine: "),
-                    Some("recovered_after_retry" | "context_degraded")
+                    Some("recovered_after_retry" | "context_degraded" | "context_leakage")
                 )
             }),
         },
@@ -148,6 +148,11 @@ mod tests {
             (
                 Translated,
                 vec!["local_engine: context_degraded"],
+                LineOutcome::Shown { retried: true },
+            ),
+            (
+                Translated,
+                vec!["local_engine: context_leakage"],
                 LineOutcome::Shown { retried: true },
             ),
             (EngineSlow, vec![], missed(Missed::Timeout)),
