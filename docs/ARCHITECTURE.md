@@ -1127,9 +1127,8 @@ Shared contracts have one owner before parallel decomposition begins:
   the link in Classic goes to the setting. Each
   opens once and is remembered in WebView local storage under
   `meowcal.featureTour.findSubtitles.v1` and
-  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists the tours and themes; it opens either
-  tour again through a `show-tour` event or the theme settings through
-  `show-themes`. New users who have not chosen a theme receive the theme
+  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists the two tours and opens either
+  through a `show-tour` event. The theme cards live in Settings → General. New users who have not chosen a theme receive the theme
   notice once after both tours. Their pictures are
   drawn in CSS
   (`feature-tour-scenes.css`, `feature-tour-areas.css`) and stand still under

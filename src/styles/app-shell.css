@@ -59,7 +59,8 @@ input:disabled {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
@@ -71,7 +72,8 @@ input:disabled {
 /* The Settings switch does the same as the Windows preference. */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
-[data-reduce-motion="true"] *::after {
+[data-reduce-motion="true"] *::after,
+[data-reduce-motion="true"] *::backdrop {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;

@@ -9,7 +9,7 @@ import type { AppScreen, IconName, UiSnapshot } from "./contracts";
 import { openWindowsSettings, runMessageAction } from "./message-action";
 import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { homeActions, openThemes } from "./home-actions";
+import { homeActions } from "./home-actions";
 import { promptTurn } from "./prompt-turn";
 import { renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
@@ -298,7 +298,6 @@ export class MeowcalApp extends LitElement {
         @readers-changed=${this.focusRefresh}
         @show-tour=${(event: CustomEvent<{ tour: TourName; origin: Element }>) =>
           void this.tour?.open(event.detail.tour, event.detail.origin)}
-        @show-themes=${() => openThemes({ app: this, setSection: (section) => (this.settingsSection = section) }, this.controller)}
         @prompts-settled=${() => this.requestUpdate()}
       >
         <meowcal-titlebar

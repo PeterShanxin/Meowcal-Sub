@@ -39,52 +39,6 @@
   position: relative;
 }
 
-/* Dialogs grow out of the control that opened them (`showModalFrom` sets the
-   origin) and fold away on the quicker curve. */
-.feedback-dialog,
-.feedback-confirm,
-.feedback-dialog::backdrop,
-.feedback-confirm::backdrop {
-  transition:
-    opacity var(--motion-collapse) var(--ease-collapse),
-    scale var(--motion-collapse) var(--ease-collapse),
-    display var(--motion-collapse) allow-discrete,
-    overlay var(--motion-collapse) allow-discrete;
-}
-
-.feedback-dialog:not([open]),
-.feedback-confirm:not([open]) {
-  opacity: 0;
-  scale: 0.96;
-}
-
-.feedback-dialog:not([open])::backdrop,
-.feedback-confirm:not([open])::backdrop {
-  opacity: 0;
-}
-
-.feedback-dialog[open],
-.feedback-confirm[open] {
-  transition:
-    opacity 200ms var(--ease-out),
-    scale var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)),
-    display var(--motion-spring, 560ms) allow-discrete,
-    overlay var(--motion-spring, 560ms) allow-discrete;
-}
-
-@starting-style {
-  .feedback-dialog[open],
-  .feedback-confirm[open] {
-    opacity: 0;
-    scale: 0.88;
-  }
-
-  .feedback-dialog[open]::backdrop,
-  .feedback-confirm[open]::backdrop {
-    opacity: 0;
-  }
-}
-
 .feedback-history-popover {
   transform-origin: top right;
   transition:

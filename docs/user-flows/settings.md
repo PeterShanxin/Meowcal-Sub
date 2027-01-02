@@ -297,7 +297,7 @@ flowchart TB
 | `stats-failed` | The choice is not saved | 选择没存下来 | app | The switch goes back to where it was. |
 | `logs-verbose` | Verbose logs | 详细日志 | app | Saves pictures of the subtitles and the text on this PC. They are sent only if the user adds them to feedback. The change applies at once, with no question. |
 | `developer` | Developer mode | 开发者模式 | app | Anyone can turn it on. Show subtitle diagnostics puts technical text on the video. Turning off Developer mode also turns that off. |
-| `help` | Settings: Help | 设置：帮助 | app | Both tours can be opened again at any time alongside the themes link. More features on a tour’s last step opens this list and prevents later unsolicited guides or theme notices; consent prompts are unaffected. |
+| `help` | Settings: Help | 设置：帮助 | app | Both tours can be opened again at any time; themes are in Settings → General. More features on a tour’s last step opens this list and prevents later unsolicited guides or theme notices; consent prompts are unaffected. |
 | `terms` | Model terms opened | 展开模型条款 | app | The same terms that the user agreed to in setup. The license is in English. |
 | `feedback` | Send feedback | 发送反馈 | app | The same form opens from the icon in the title bar. The rest is in the flow Something goes wrong. |
 | `live` | A translation is running | 正在翻译 | app | A new style from Subtitle style shows on the video at once. The island also has the style and the languages, so the user need not go back to Home. |

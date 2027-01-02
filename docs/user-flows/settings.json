@@ -1005,8 +1005,8 @@
         "zh": "设置：帮助"
       },
       "note": {
-        "en": "Both tours can be opened again at any time alongside the themes link. More features on a tour’s last step opens this list and prevents later unsolicited guides or theme notices; consent prompts are unaffected.",
-        "zh": "两个功能介绍随时可以再看，也可以查看主题。介绍最后一步的「更多功能」打开此列表，之后不再主动弹功能介绍和主题提示；统计询问不受影响。"
+        "en": "Both tours can be opened again at any time; themes are in Settings → General. More features on a tour’s last step opens this list and prevents later unsolicited guides or theme notices; consent prompts are unaffected.",
+        "zh": "两个功能介绍随时都能再看；主题在设置 → 常规中选择。介绍最后一步的「更多功能」打开此列表，之后不再主动弹功能介绍和主题提示；统计询问不受影响。"
       },
       "shot": "app",
       "code": ["src/ui/help-view.ts", "src/ui/feature-tour.ts"]

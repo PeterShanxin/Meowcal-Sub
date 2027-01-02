@@ -161,8 +161,9 @@ test("More features leads to the list, and nothing opens by itself after it", as
   // The list is right behind this tour.
   await expect(more).toHaveCount(0);
   await tour.getByRole("button", { name: "Maybe later" }).click();
-  await page.getByRole("button", { name: "Themes: take a look" }).click();
-  await expect(page.locator("#theme-label")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Themes: take a look" })).toHaveCount(0);
+  await page.getByRole("button", { name: "General", exact: true }).click();
+  await expect(page.locator("#theme-label")).toBeVisible();
 
   await page.reload();
   await expect(page.locator(".home-action")).toBeEnabled();

@@ -247,7 +247,7 @@
 }
 
 .theme-fading,
-.theme-fading * {
+.theme-fading :not(dialog) {
   transition:
     background-color 360ms ease,
     color 360ms ease,
