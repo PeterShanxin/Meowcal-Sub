@@ -53,7 +53,7 @@ impl Binding {
         // this in-memory compatibility edit to the audited embedded graph.
         let digest = crate::sha256::digest_reader(&mut &DETECTOR[..]).ok()?;
         if crate::sha256::encode_hex(&digest)
-            != "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+            != "1a6f3767154cafaa97c5fb6a4f0db0c436a4654947826a641fa323c32fb3ebfc"
             || !DETECTOR.starts_with(&[8, 10])
         {
             return None;
