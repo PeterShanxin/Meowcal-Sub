@@ -12,7 +12,8 @@ export async function capture(page, name) {
 
 /**
  * Opens Home, or Setup at its last step, for one kind of user. `earlier` is what a
- * previous version recorded: "off", "on" before 0.20.1, or "counts" in it; `seen` is whether this one already asked.
+ * previous version recorded: "off", "on" before 0.20.1, "counts" in it, or "lines" since; `seen` is
+ * whether this one already asked.
  */
 export async function open(
   page,
@@ -87,8 +88,8 @@ export async function open(
         wizardClose: null,
         fail: false,
         choice: earlier && earlier !== "off",
-        installation_consent: earlier === "counts",
-        lines_consent: false,
+        installation_consent: earlier === "counts" || earlier === "lines",
+        lines_consent: earlier === "lines",
         themes: [],
         seen,
       });

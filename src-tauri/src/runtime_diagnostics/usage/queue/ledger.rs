@@ -1,7 +1,7 @@
 use super::super::installation::utc_day;
 use super::{
     digest, Batch, Contribution, CountingPeriods, Details, Ledger, Pending, Records, Surface,
-    Theme, Unsaved, DAY,
+    Theme, Unsaved, DAY, TERMS,
 };
 use std::time::{Duration, SystemTime};
 use uuid::Uuid;
@@ -36,17 +36,17 @@ impl Ledger {
         // An answer given in this version is final: nothing asks again.
         self.installation_notice_seen = true;
         if enabled {
-            if !self.lines_consent {
+            if self.agreed_terms < TERMS {
                 self.pending = None;
                 self.eligible.clear();
                 self.enabled_since = Some(SystemTime::now());
             }
             self.installation_consent = true;
-            self.lines_consent = true;
+            self.agreed_terms = TERMS;
             self.enabled_since.get_or_insert_with(SystemTime::now);
         } else {
             self.installation_consent = false;
-            self.lines_consent = false;
+            self.agreed_terms = 0;
             self.installation = None;
             // Turning off clears local counting state; a later re-enable may
             // contribute again, which is why published counts are estimates.
@@ -139,7 +139,7 @@ impl Ledger {
         let placeholder = self
             .installation_consent
             .then(|| Contribution::placeholder(day.clone()));
-        let details = self.lines_consent.then_some(Details { theme });
+        let details = (self.agreed_terms >= 1).then_some(Details { theme });
         let mut batch = Batch::build_for(
             Uuid::new_v4(),
             candidates,

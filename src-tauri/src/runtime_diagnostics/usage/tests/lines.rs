@@ -87,39 +87,83 @@ fn the_receiver_example_is_built_from_records() {
     );
 }
 
-#[test]
-fn only_an_answer_in_this_version_adds_lines_and_the_theme() {
+/// A profile as 0.20.1 left it. That version described schema 4.
+fn from_0_20_1(choice: bool) -> impl std::ops::Deref<Target = Files> {
     let files = sandbox();
     *files.theme.lock().unwrap() = Some(THEME);
-    // Turned on in 0.20.1, which described schema 4.
     let ledger = serde_json::json!({
-        "choice": true, "installationConsent": true, "installationNoticeSeen": true,
-        "enabledSince": SystemTime::now(), "lastAttempt": null, "pending": null, "eligible": {}
+        "choice": choice, "installationConsent": choice, "installationNoticeSeen": true,
+        "enabledSince": choice.then(SystemTime::now), "lastAttempt": null, "pending": null,
+        "eligible": {}
     });
     fs::write(
         files.state.join("usage-v2.json"),
         serde_json::to_vec(&ledger).unwrap(),
     )
     .unwrap();
-    let before = status(&files, true, Some(Surface::Home)).unwrap();
-    assert!(before.enabled && before.installation_consent && !before.lines_consent && !before.ask);
-    enroll(&files, 1, Some(LINES));
-    let first = preview(&files);
-    assert_eq!(first["schema"], 4);
-    assert!(first.get("theme").is_none() && first["sessions"][0].get("lines").is_none());
+    files
+}
 
-    choose(&files, &watch::channel(()).0, false).unwrap();
-    assert!(!status(&files, true, None).unwrap().lines_consent);
+/// The terms on disk, which a later version reads to know whether it may only announce a change.
+fn agreed_terms(files: &Files) -> u64 {
+    let ledger: Value =
+        serde_json::from_slice(&fs::read(files.state.join("usage-v2.json")).unwrap()).unwrap();
+    ledger["agreedTerms"].as_u64().unwrap()
+}
+
+#[test]
+fn sharing_from_0_20_1_gains_lines_and_the_theme_only_by_agreeing() {
+    let files = from_0_20_1(true);
+    // Every launch without an answer leaves it at that, whatever Home shows.
+    for session in 1..=2 {
+        let before = status(&files, true, Some(Surface::Home)).unwrap();
+        assert!(before.enabled && before.installation_consent);
+        assert!(!before.lines_consent && !before.ask);
+        enroll(&files, session, Some(LINES));
+        let body = preview(&files);
+        assert_eq!(body["schema"], 4);
+        assert!(body.get("theme").is_none() && body["sessions"][0].get("lines").is_none());
+    }
+    assert_eq!(agreed_terms(&files), 0);
+
     share(&files);
+    assert_eq!(agreed_terms(&files), 1);
     assert!(status(&files, true, None).unwrap().lines_consent);
-    // The session counted under the earlier answer is not sent in the new scope.
+    // The sessions counted under the earlier answer are not sent in the new scope.
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
+    enroll(&files, 3, Some(LINES));
+    let body = preview(&files);
+    assert_eq!(body["schema"], 5);
+    assert_eq!(body["theme"]["family"], "classic");
+    assert_eq!(body["theme"]["origin"], "kept");
+    assert_eq!(body["sessions"][0]["lines"]["total"], 100);
+}
+
+#[test]
+fn turning_sharing_off_also_withdraws_the_terms() {
+    for agreed in [false, true] {
+        let files = from_0_20_1(true);
+        if agreed {
+            share(&files);
+        }
+        choose(&files, &watch::channel(()).0, false).unwrap();
+        assert_eq!(agreed_terms(&files), 0);
+        let off = status(&files, true, Some(Surface::Home)).unwrap();
+        assert!(!off.enabled && !off.lines_consent && !off.ask);
+        enroll(&files, 1, Some(LINES));
+        assert!(files.preview(SystemTime::now()).unwrap().is_none());
+    }
+}
+
+#[test]
+fn who_declined_earlier_accepts_the_terms_by_turning_sharing_on() {
+    let files = from_0_20_1(false);
+    enroll(&files, 1, Some(LINES));
+    assert!(files.preview(SystemTime::now()).unwrap().is_none());
+    share(&files);
+    assert_eq!(agreed_terms(&files), 1);
     enroll(&files, 2, Some(LINES));
-    let second = preview(&files);
-    assert_eq!(second["schema"], 5);
-    assert_eq!(second["theme"]["family"], "classic");
-    assert_eq!(second["theme"]["origin"], "kept");
-    assert_eq!(second["sessions"][0]["lines"]["total"], 100);
+    assert_eq!(preview(&files)["schema"], 5);
 }
 
 #[test]

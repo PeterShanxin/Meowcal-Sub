@@ -152,7 +152,8 @@ After the first session that translated a line, Home opens an introduction about
 subtitle areas: adding one, showing translations together, and moving, resizing or
 removing an area. In the planned 0.20.1 release, Home shows only one unsolicited prompt per
 start: the statistics question first, then the areas introduction, the finding
-introduction, and the theme notice on separate starts. If you close the app
+introduction, and the theme notice on separate starts. The line about a change to the
+statistics you share comes after all of them. If you close the app
 before returning to Home, the introductions remain available for later starts.
 Each opens automatically only once. Choose **More features** on the last step
 to open **Settings** → **Help**, where you can watch either introduction again
@@ -745,8 +746,19 @@ finishes Setup, and **Details** shows what would be sent before you choose.
 If you close Setup without choosing, or an earlier version recorded that you do
 not share, Home asks once more with a small card. Choose **Turn on**, or close the
 card to keep sharing off. The card appears in one run of the app only, and no
-later version asks again. If you already share, the app keeps sending only what
-you agreed to until you turn sharing off and on again.
+later version asks again.
+
+**Unreleased · if you already share.** Home shows one line when the statistics gain
+something. **Details** says what it is and why, and can turn sharing off. Choose
+**Agree** to include it. Until you do, the line stays and the app keeps sending only
+what you agreed to before. The line waits while Home has an introduction or the theme
+notice to show.
+
+**Unreleased · later changes.** Once you turn sharing on in the next release, or choose
+**Agree**, Home announces a later change to these anonymous statistics before it takes
+effect, and you can turn sharing off right there. This covers only counts, times and
+settings. Subtitle text, screenshots, video titles and anything that identifies you or
+your device would need your separate consent.
 
 Use **Settings → Privacy** to change your choice at any time. A disabled switch
 means this build cannot send statistics, as in v0.20.0.
@@ -789,8 +801,9 @@ The totals only estimate active devices. A missed report lowers them.
 Reinstalling, clearing the app's data or turning sharing back on raises them.
 
 **Unreleased · subtitle lines and theme.** If you turn sharing on in the next
-release, the summary also counts subtitle lines and names the theme in use.
-If you already share, it leaves both out until you turn sharing off and on again.
+release, or choose **Agree** on Home, the summary also counts subtitle lines and names
+the theme in use. We use the lines to miss fewer of them and to make translation faster
+and more accurate, and the theme to refine the current themes and make better ones.
 
 - **Lines.** How many lines were translated, how many a retry recovered and how
   many were missed: the translation timed out, failed, fell too far behind or was

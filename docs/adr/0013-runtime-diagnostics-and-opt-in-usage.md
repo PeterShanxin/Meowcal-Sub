@@ -193,10 +193,31 @@ lines to fix first, and whether the default theme suits users.
   all text, are left out. Text that recognition never read stays unknown, so the
   result is a share of recognized lines.
 - **Theme.** The summary names one of three families and how it came to be used.
-- **Scope.** Only turning sharing on in a version that describes these fields
-  covers them. Earlier participants keep the scope they agreed to, and nobody is asked again.
+- **Scope.** Only an answer in a version that describes these fields covers them:
+  turning sharing on, or **Agree** on the line that Home shows to earlier participants.
+  0.20.1 promised them that their scope would not grow by itself. Until they answer, the
+  line stays, blocks nothing, and they keep the scope they agreed to. Its details name
+  both additions and their purpose, state the rule below, and can turn sharing off.
 - **Limits.** Both are counts or fixed codes. They hold no text, time of a line or
   identifier, and stay out of feedback reports. Counting never delays a translation.
+
+### Amendment, 2027-01-02 (#568): later changes are announced
+
+Asking again for every added count leaves old and new scopes mixed for months. From the
+version that ships schema 5, its texts say that later changes to the anonymous statistics
+are announced. Everyone who turns sharing on or agrees in it accepts that, and the
+ledger records it as terms 1. Answers from earlier versions have no terms.
+
+- **Announce first.** A later version shows a participant with terms the same line on
+  Home, without an **Agree** button. It sends the new fields only after that line could
+  be read, and the details next to it can turn sharing off.
+- **Limits.** This covers anonymous counts, times and settings with a named purpose.
+  Subtitle or recognized text, screenshots, video titles, and any user, account, device
+  or installation identifier need separate consent, whatever the terms.
+- **Without terms,** a participant is asked to agree first and is never only notified.
+
+This replaces the last point of the 2027-01-01 amendment on asking, for answers given
+under these terms.
 
 ### Adoption Dashboard
 

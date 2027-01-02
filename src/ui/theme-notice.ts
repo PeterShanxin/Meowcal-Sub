@@ -22,15 +22,16 @@ let open = false;
  * Whether the one-time notice is due: for an earlier user still on their own look,
  * and for a new user who has not picked a theme, once the tours are behind them.
  */
-export function showsThemeNotice(snapshot: UiSnapshot): boolean {
+export function themeNoticeDue(snapshot: UiSnapshot): boolean {
   const { family, origin, notice } = snapshot.settings.appearance;
   const earlier = origin === "kept" && family === "classic";
   const newcomer = origin === "default" && tourSeen("areas") && tourSeen("find");
   if (!earlier && !newcomer) return false;
-  return (
-    open ||
-    (notice === "none" && promptTurn.free("themes") && !dueTour(snapshot) && !guidesOpened())
-  );
+  return open || (notice === "none" && !dueTour(snapshot) && !guidesOpened());
+}
+
+export function showsThemeNotice(snapshot: UiSnapshot): boolean {
+  return themeNoticeDue(snapshot) && (open || promptTurn.free("themes"));
 }
 
 /**

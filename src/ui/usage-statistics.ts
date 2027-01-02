@@ -9,6 +9,7 @@ import { promptTurn } from "./prompt-turn";
 import { keptRows, sentRows, type DetailRow, type UsageScope } from "./usage-detail-rows";
 import { invitation, peekingCat } from "./usage-invite";
 import { shownFamily } from "./theme";
+import "./usage-update";
 import "../styles/usage-details-themes.css";
 import "../styles/usage.css";
 
@@ -40,6 +41,10 @@ const list = (rows: DetailRow[]) =>
 @customElement("meowcal-usage")
 export class UsageStatistics extends LitElement {
   @property() surface: "home" | "settings" | "details" = "settings";
+  /** Home has another prompt for this user. The news about the statistics can wait for it. */
+  @property({ attribute: false }) othersDue = false;
+  /** Details of everything this version can send, also where sharing covers less. */
+  @property({ type: Boolean }) whole = false;
   @state() private status?: UsageStatus;
   @state() private failed = false;
   @state() private saving = false;
@@ -84,6 +89,12 @@ export class UsageStatistics extends LitElement {
     return !!status?.available && !status.enabled && (status.ask || invitation.open);
   }
 
+  /** Sharing goes on under earlier terms: this version can send more, once agreed. */
+  private updates({ available, enabled, lines_consent }: UsageStatus): boolean {
+    const turn = promptTurn.holds("update") || (!this.othersDue && promptTurn.free("update"));
+    return available && enabled && !lines_consent && turn;
+  }
+
   private async choose(enabled: boolean) {
     if (this.saving || !this.status) return;
     this.saving = true;
@@ -112,7 +123,7 @@ export class UsageStatistics extends LitElement {
   }
 
   private dialog() {
-    const scope = scopeOf(this.status!);
+    const scope = this.whole ? "lines" : scopeOf(this.status!);
     return html`<dialog class="usage-dialog" aria-labelledby="usage-heading">
       <header>
         <h2 id="usage-heading">${t("Help improve Meowcal Sub’s features and performance")}</h2>
@@ -128,6 +139,7 @@ export class UsageStatistics extends LitElement {
               ${t(
                 "No subtitles, translations, screenshots, account details or device identifiers.",
               )}
+              ${scope === "lines" ? t("We’ll announce later changes on Home first.") : nothing}
             </p>
           </div>
         </div>
@@ -155,12 +167,14 @@ export class UsageStatistics extends LitElement {
     const { available, enabled } = this.status;
     if (this.surface === "details")
       return html`<button type="button" class="link-button" @click=${this.showDetails}>
-          ${t("Details")}</button
+          ${this.whole ? t("Usage details") : t("Details")}</button
         >${this.dialog()}`;
     if (this.surface === "home")
       return this.invites(this.status) && promptTurn.free("usage")
         ? html`<meowcal-usage-invite></meowcal-usage-invite>`
-        : nothing;
+        : this.updates(this.status)
+          ? html`<meowcal-usage-update></meowcal-usage-update>`
+          : nothing;
     return html`<div class="usage-panel">
       <div class="usage-heading">
         <label for="usage-switch"

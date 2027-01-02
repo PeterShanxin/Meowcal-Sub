@@ -83,7 +83,7 @@ export class UsageConsent implements ReactiveController {
         <h2 id="usage-consent-title">${t("Help improve features and performance?")}</h2>
         <p>
           ${t(
-            "When on, Meowcal Sub sends performance, error, language and theme data to get faster and fix issues. No subtitles, translations or screenshots. You can turn it off anytime.",
+            "When on, it sends performance, error, language and theme data to get faster and fix issues. No subtitles, translations or screenshots. We’ll announce changes. Turn it off anytime.",
           )}
           <meowcal-usage surface="details"></meowcal-usage>
         </p>

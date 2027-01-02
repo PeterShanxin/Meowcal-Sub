@@ -1,5 +1,5 @@
 /** What Home shows by itself, the most pressing first. */
-export type Prompt = "usage" | "areas" | "find" | "themes";
+export type Prompt = "usage" | "areas" | "find" | "themes" | "update";
 
 let settled = false;
 let shown: Prompt | null = null;
@@ -13,6 +13,9 @@ export const promptTurn = {
   },
   free(prompt: Prompt): boolean {
     return settled && (shown === null || shown === prompt);
+  },
+  holds(prompt: Prompt): boolean {
+    return shown === prompt;
   },
   take(prompt: Prompt): void {
     shown ??= prompt;

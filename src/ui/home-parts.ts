@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
 import "./choice-menu";
 import type { HomePresentation, UiSnapshot } from "./contracts";
+import { dueTour } from "./feature-tour-state";
 import { icon } from "./icons";
 import { languageLabel } from "./languages";
 import type { LanguageSide } from "./language-search";
@@ -10,7 +11,7 @@ import { forSettings, packLabel, upgradeHint } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import type { ThemeNotice } from "./theme";
-import { showsThemeNotice } from "./theme-notice";
+import { showsThemeNotice, themeNoticeDue } from "./theme-notice";
 import "./usage-statistics";
 
 /** The parts of Home that every theme shows, whatever it does with the page around them. */
@@ -199,7 +200,10 @@ export function notices(
     localStorage.getItem(SETUP_DONE_KEY) === "true";
   if (!clear) return nothing;
   return html`
-    <meowcal-usage surface="home"></meowcal-usage>
+    <meowcal-usage
+      surface="home"
+      .othersDue=${!!dueTour(snapshot) || themeNoticeDue(snapshot)}
+    ></meowcal-usage>
     ${
       showsThemeNotice(snapshot)
         ? html`<meowcal-theme-notice

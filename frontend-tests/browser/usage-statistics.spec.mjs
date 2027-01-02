@@ -61,7 +61,7 @@ for (const language of ["en", "zh-CN"]) {
   });
 
   test(
-    language + " sharing from 0.20.1 covers lines and the theme only once turned on again",
+    language + " sharing from 0.20.1 covers lines and the theme once turned on again in Settings",
     async ({ page }) => {
       await open(page, { language, earlier: "counts", seen: true });
       await openPrivacy(page, zh);

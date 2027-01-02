@@ -514,7 +514,7 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
-In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Consent recorded by an earlier version keeps its scope, schema 2 or 4, until the user turns sharing off and on again. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
+In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. The ledger records the sharing terms of each answer in `agreedTerms` (`TERMS` in `usage/queue.rs`). Consent recorded by an earlier version has none and keeps its scope, schema 2 or 4, until the user chooses Agree on Home (`ui/usage-update.ts`) or turns sharing on again. Terms 1 let a later version announce a change to anonymous statistics on Home before it sends it. That version adds the announcement and its own terms number. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
 
 Schema 5 adds what became of each subtitle line. `SubtitleQueue` (`subtitle_queue/lines.rs`) keeps the last outcome of the lines on screen or waiting,
 and counts a line once it has left both. The presenter moves those counts into the
@@ -1118,7 +1118,7 @@ Shared contracts have one owner before parallel decomposition begins:
   `translation-update` whose `displayState` is `translated`, in WebView local
   storage under `meowcal.translatedOnce.v1`. An idle Home offers the areas tour and then the finding tour on separate app
   starts. `prompt-turn.ts` arbitrates unsolicited prompts in this order: usage
-  statistics, areas tour, finding tour, theme notice. It waits for the usage
+  statistics, areas tour, finding tour, theme notice, news about the shared statistics. It waits for the usage
   question status and permits at most one kind per run. Choosing More features
   on the last step opens Settings → Help and records
   `meowcal.featureGuidesOpened.v1`; later tours and theme notices do not open

@@ -593,11 +593,25 @@
         "zh": "统计再问最后一次"
       },
       "note": {
-        "en": "For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on. Who already shares goes on in the earlier scope and sees nothing.",
-        "zh": "旧版选过不分享，或者从没选过的人会看到，只出现一次，不点开启就一直是关的。原本开着的人按原来的范围继续，不会看到它。"
+        "en": "For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on.",
+        "zh": "旧版选过不分享，或者从没选过的人会看到，只出现一次，不点开启就一直是关的。"
       },
       "shot": "app",
       "code": ["src/ui/usage-invite.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
+    },
+    {
+      "id": "usage-update",
+      "stage": "after",
+      "title": {
+        "en": "What the shared statistics gain",
+        "zh": "统计内容有优化"
+      },
+      "note": {
+        "en": "For who shares since an earlier version, once no tour or theme notice is due. The line stays until they answer; sharing goes on in the earlier scope. Details gives the purpose of each addition and can turn sharing off.",
+        "zh": "旧版就在分享的人会看到，排在功能介绍和主题提示之后。没点「同意」就一直留着，按原来的范围继续。「详情」写明每一项用来做什么，也能当场关闭分享。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-update.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
     },
     {
       "id": "npu-offer",
@@ -1426,6 +1440,15 @@
     },
     {
       "from": "new-home",
+      "to": "usage-update",
+      "kind": "option",
+      "when": {
+        "en": "Shares since an earlier version",
+        "zh": "旧版就开着统计"
+      }
+    },
+    {
+      "from": "new-home",
       "to": "npu-offer",
       "kind": "option",
       "when": {
@@ -1485,6 +1508,15 @@
       "when": {
         "en": "Turns it on or dismisses it",
         "zh": "点「开启」或关掉"
+      }
+    },
+    {
+      "from": "usage-update",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Agrees or turns sharing off",
+        "zh": "点「同意」或关闭分享"
       }
     },
     {

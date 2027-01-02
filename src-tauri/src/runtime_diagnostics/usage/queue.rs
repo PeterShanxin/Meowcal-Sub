@@ -45,6 +45,11 @@ struct Pending {
     details: Option<Details>,
 }
 
+/// The sharing terms that an answer in this version accepts. Terms 1 add missed lines
+/// and the theme (schema 5), and let later changes to the anonymous counts take effect
+/// once Home has announced them. Before, each added field needed a new answer: 0.
+pub(super) const TERMS: u8 = 1;
+
 /// Where the app can ask whether to share.
 #[derive(Clone, Copy)]
 pub(super) enum Surface {
@@ -60,9 +65,9 @@ pub(super) struct Ledger {
     // Legacy consent covers v2 only. The newer scope uses identifier-free v4.
     #[serde(default)]
     pub installation_consent: bool,
-    // Agreed to in a version that describes missed lines and the theme (schema 5).
+    // The `TERMS` of the version that recorded the answer.
     #[serde(default)]
-    pub lines_consent: bool,
+    pub agreed_terms: u8,
     // Home asked for the last time, or the user answered in this version.
     #[serde(default)]
     pub installation_notice_seen: bool,
@@ -166,7 +171,7 @@ impl Files {
 
     pub fn choose(&self, enabled: bool) -> io::Result<()> {
         self.update(|ledger| {
-            let scope_changed = enabled && !ledger.lines_consent;
+            let scope_changed = enabled && ledger.agreed_terms < TERMS;
             ledger.choose(enabled);
             if !enabled || scope_changed {
                 *lock_or_recover(&self.unsaved) = Unsaved::default();

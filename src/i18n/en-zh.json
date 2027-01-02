@@ -1,5 +1,5 @@
 {
-  "When on, Meowcal Sub sends performance, error, language and theme data to get faster and fix issues. No subtitles, translations or screenshots. You can turn it off anytime.": "开启后发送性能、出错、语言和主题数据，用来提速和修问题。不含字幕、译文或截图，可随时关闭。",
+  "When on, it sends performance, error, language and theme data to get faster and fix issues. No subtitles, translations or screenshots. We’ll announce changes. Turn it off anytime.": "开启后发送性能、出错、语言和主题数据，用来提速和修问题。不含字幕、译文或截图。以后有调整会通知你，可随时关闭。",
   "Pretty please?": "开发者球球",
   "No thanks": "不用了",
   "Sure": "愿意",
@@ -946,5 +946,14 @@
   "A format version and a random number in each report, so that none counts twice": "每份带格式版本和随机编号，重试时不会重复计数",
   "Session records for 7 days, for feedback; in memory only while logging is off": "会话记录保留 7 天，用于反馈；关闭日志时只留在内存",
   "Totals long term, report numbers for 8 days": "汇总数字长期保留，编号保留 8 天",
-  "Daily totals for 13 months, report numbers for 8 days": "每日汇总保留 13 个月，编号保留 8 天"
+  "Daily totals for 13 months, report numbers for 8 days": "每日汇总保留 13 个月，编号保留 8 天",
+  "We refined the statistics you share.": "你参加的「帮助改进妙影」优化了统计内容。",
+  "What’s new in the statistics": "统计内容的变化",
+  "Missed subtitle lines": "漏了几句字幕",
+  "To miss fewer lines and make translation faster and more accurate": "用来减少漏句，让翻译更快更准",
+  "Theme in use": "用的是哪个主题",
+  "To refine the current themes and make better new ones": "用来打磨现有主题，做出更好的新主题",
+  "As before, it’s all anonymous, with no subtitle text.\nWe’ll announce later changes like this. Turn sharing off anytime.": "和之前一样，都是匿名统计，不含字幕内容。\n以后有调整，会像这样通知你，随时能关。",
+  "Turn off sharing": "关闭分享",
+  "We’ll announce later changes on Home first.": "以后有调整，会先在首页通知。"
 }

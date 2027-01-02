@@ -172,7 +172,7 @@ fn status(files: &Files, available: bool, surface: Option<Surface>) -> io::Resul
             enabled: ledger.choice == Some(true),
             ask: surface.is_some_and(|surface| ledger.asks(surface)),
             installation_consent: ledger.installation_consent,
-            lines_consent: ledger.lines_consent,
+            lines_consent: ledger.agreed_terms >= 1,
         })
     })
 }

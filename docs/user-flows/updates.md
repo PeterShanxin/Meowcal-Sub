@@ -54,6 +54,7 @@ flowchart TB
     new_about["The new version number"]
     new_themes["The notice about new themes"]
     usage_question["One last question about statistics"]
+    usage_update["What the shared statistics gain"]
     npu_offer["Snapdragon: the accelerator again"]
     speed_test["A new speed test"]
     tour_after_update["The tour of a new feature"]
@@ -141,6 +142,7 @@ flowchart TB
   new_home -->|"Opens Settings, then About"| new_about
   new_home -->|"Earlier Classic or unseen new-user theme notice, with no higher-priority prompt this start"| new_themes
   new_home -->|"Not sharing, and not asked by this version or a later one"| usage_question
+  new_home -->|"Shares since an earlier version"| usage_update
   new_home -->|"Starts on a Snapdragon PC without the accelerator"| npu_offer
   npu_offer -->|"Clicks Download and translate"| speed_test
   npu_offer -->|"Clicks Skip and translate"| new_preparing
@@ -148,6 +150,7 @@ flowchart TB
   speed_test -->|"The test ends"| new_preparing
   new_home -.->|"The engine is missing or damaged"| needs_repair
   usage_question -->|"Turns it on or dismisses it"| new_home
+  usage_update -->|"Agrees or turns sharing off"| new_home
   new_about -->|"Clicks Home"| new_home
   new_translation -->|"Ends the translation and has not seen the tour"| tour_after_update
   tour_after_update -->|"Closes the tour"| new_home
@@ -215,7 +218,8 @@ flowchart TB
 | `new-translation` | Translating as before | 照常翻译 | app | The new version runs, with the areas and settings of the old one. |
 | `new-about` | The new version number | 新的版本号 | app | This is where the user can see that the update worked. The notes of the installed version are no longer in the app. |
 | `new-themes` | The notice about new themes | 新主题提示 | app | Once for earlier users who kept Classic or new users who have not chosen a theme after both tours. Only on a different start from the statistics question or a tour. Take a look opens the theme cards in Settings; closed or not, it does not come back after a restart. |
-| `usage-question` | One last question about statistics | 统计再问最后一次 | app | For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on. Who already shares goes on in the earlier scope and sees nothing. |
+| `usage-question` | One last question about statistics | 统计再问最后一次 | app | For who answered off in an earlier version or never answered. It is shown once and sharing stays off unless the user turns it on. |
+| `usage-update` | What the shared statistics gain | 统计内容有优化 | app | For who shares since an earlier version, once no tour or theme notice is due. The line stays until they answer; sharing goes on in the earlier scope. Details gives the purpose of each addition and can turn sharing off. |
 | `npu-offer` | Snapdragon: the accelerator again | 骁龙电脑：再问一次加速 | app | Asked once more for each new engine version, only if the accelerator is not installed. |
 | `speed-test` | A new speed test | 重新测速 | app | Only when the new version changed the engine or the test itself. Otherwise the old result stays. |
 | `tour-after-update` | The tour of a new feature | 新功能介绍 | app | Opens on Home after the first translation, for users who have not seen it. The other pages are in the flow First run. |
