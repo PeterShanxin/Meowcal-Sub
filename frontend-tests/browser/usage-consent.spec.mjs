@@ -16,7 +16,7 @@ for (const family of ["sketch", "minimal", "classic"]) {
       await open(page, { setup: true, language, family });
       const card = page.locator(".usage-consent");
       await expect(card).toBeInViewport({ ratio: 1 });
-      await expect(card).toContainText(zh ? "可随时关闭" : "Turn it off anytime");
+      await expect(card).toContainText(zh ? "随时能关" : "Turn it off anytime");
       await expect(card.locator(".usage-faces span")).toHaveCount(6);
       await expect(card.locator(".usage-faces")).toBeInViewport({ ratio: 1 });
       await expect(button(page, zh ? "打开应用" : "Open app")).toHaveCount(0);
