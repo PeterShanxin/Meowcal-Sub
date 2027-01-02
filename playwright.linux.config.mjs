@@ -33,6 +33,7 @@ export default defineConfig({
   testMatch: [
     "browser-linux/*.spec.mjs",
     "browser/control-contrast.spec.mjs",
+    "browser/dialog-motion.spec.mjs",
     "browser/brand-logo.spec.mjs",
     "browser/overlay-toolbar.spec.mjs",
     "browser/island-farewell.spec.mjs",

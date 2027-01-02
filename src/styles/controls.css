@@ -46,6 +46,38 @@
    BUTTONS
    ============================================================================= */
 
+/* The same brief press cue across the shared main and setup actions.
+   Deliberate tab, switch and menu motion keeps its own visual grammar. */
+:is(.primary-button, .secondary-button, .quiet-button, .link-button) {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out),
+    scale var(--motion-fast) var(--ease-out);
+}
+
+:is(.primary-button, .secondary-button, .quiet-button, .link-button, .titlebar-button):active:not(
+    :disabled
+  ):not([aria-disabled="true"]) {
+  opacity: 0.86;
+}
+
+:is(.primary-button, .secondary-button, .quiet-button):active:not(:disabled):not(
+    [aria-disabled="true"]
+  ) {
+  scale: 0.985;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.primary-button, .secondary-button, .quiet-button):active {
+    scale: 1 !important;
+  }
+}
+
+[data-reduce-motion="true"] :is(.primary-button, .secondary-button, .quiet-button):active {
+  scale: 1 !important;
+}
+
 .primary-button {
   display: inline-flex;
   align-items: center;

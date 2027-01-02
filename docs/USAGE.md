@@ -156,9 +156,10 @@ introduction, and the theme notice on separate starts. The line about a change t
 statistics you share comes after all of them. If you close the app
 before returning to Home, the introductions remain available for later starts.
 Each opens automatically only once. Choose **More features** on the last step
-to open **Settings** → **Help**, where you can watch either introduction again
-and explore themes. After doing this, introductions and theme notices do not
-open automatically; the optional statistics question is unaffected.
+to open **Settings** → **Help**, where you can watch either introduction again.
+After doing this, introductions and theme notices do not open automatically;
+the optional statistics question is unaffected. In the next update, choose
+themes in **Settings** → **General** instead of Help.
 
 When areas from your previous session exist for this display, a quieter button,
 **Use last areas**, appears beside the main button. It brings back those areas,

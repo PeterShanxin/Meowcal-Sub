@@ -1,6 +1,6 @@
 import { islandTiming, prefersReducedMotion } from "../scripts/island-motion";
 
-/** Opens a modal so it grows out of the control that asked for it. */
+/** Keeps a modal's small entrance oriented toward the control that opened it. */
 export function showModalFrom(dialog: HTMLDialogElement, origin: Element | null): void {
   dialog.showModal();
   if (!origin?.isConnected) {
@@ -9,8 +9,8 @@ export function showModalFrom(dialog: HTMLDialogElement, origin: Element | null)
   }
   const from = origin.getBoundingClientRect();
   const box = dialog.getBoundingClientRect();
-  const x = from.left + from.width / 2 - box.left;
-  const y = from.top + from.height / 2 - box.top;
+  const x = Math.max(0, Math.min(box.width, from.left + from.width / 2 - box.left));
+  const y = Math.max(0, Math.min(box.height, from.top + from.height / 2 - box.top));
   dialog.style.transformOrigin = `${x}px ${y}px`;
 }
 

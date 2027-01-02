@@ -1,0 +1,42 @@
+/* Modal windows share a small, quick entrance, regardless of theme or
+   content. Keep the spring for navigation and changing control sizes, not
+   a window that interrupts reading. Native dialog focus stays immediate. */
+dialog,
+dialog::backdrop {
+  transition:
+    opacity 160ms var(--ease-collapse),
+    scale 160ms var(--ease-collapse),
+    display 160ms allow-discrete,
+    overlay 160ms allow-discrete;
+}
+
+dialog:not([open]) {
+  opacity: 0;
+  scale: 0.98;
+  pointer-events: none;
+}
+
+dialog:not([open])::backdrop {
+  opacity: 0;
+  pointer-events: none;
+}
+
+dialog[open],
+dialog[open]::backdrop {
+  transition:
+    opacity 240ms var(--ease-out),
+    scale 240ms var(--ease-out),
+    display 240ms allow-discrete,
+    overlay 240ms allow-discrete;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    scale: 0.96;
+  }
+
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
