@@ -28,7 +28,7 @@ mod transport_errors;
 mod transport_http;
 
 pub(crate) use core_translation::runs_on_cpu;
-pub(crate) use display_state::retryable_cue;
+pub(crate) use display_state::{line_outcome, retryable_cue};
 pub use local_engine::*;
 pub use manager::*;
 pub use mock::*;

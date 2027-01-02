@@ -49,7 +49,7 @@ fn a_new_user_shares_only_after_answering_on() {
     assert!(status.enabled && status.installation_consent);
     // The session before the answer stays out.
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
-    assert_eq!(sends(&files, 2).unwrap()["schema"], 4);
+    assert_eq!(sends(&files, 2).unwrap()["schema"], 5);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn sharing_from_an_earlier_version_keeps_its_scope_until_a_new_answer() {
     answer(&files, true);
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     let second = sends(&files, 2).unwrap();
-    assert_eq!(second["schema"], 4);
+    assert_eq!(second["schema"], 5);
     assert_eq!(second["contribution"]["firstDay"], true);
     assert_ne!(second["summary"], first["summary"]);
 }

@@ -1,11 +1,13 @@
-//! The receiver owns schemas 2 and 4 in services/feedback/usage-schema.mjs.
+//! The receiver owns schemas 2, 4 and 5 in services/feedback/usage-schema.mjs.
 //! Only fields defined here can cross the network.
 use super::super::record::{
     Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
+    MAX_LINES,
 };
 use super::installation::Contribution;
+use super::theme::Theme;
 use meowcal_core::language_catalog::{LanguageCatalog, Reader};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
@@ -46,6 +48,51 @@ enum Reason {
     None(&'static str),
 }
 
+/// What schema 5 adds to a summary beside the lines of each row.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Details {
+    /// None until the main window has said which theme it shows.
+    pub theme: Option<Theme>,
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MissedLines {
+    timeout: u32,
+    failed: u32,
+    behind: u32,
+    not_ready: u32,
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RowLines {
+    total: u32,
+    recovered: u32,
+    missed_sessions: u16,
+    missed: MissedLines,
+}
+
+impl RowLines {
+    /// Adds one session, or nothing when the row would pass the receiver's limit.
+    fn add(&mut self, record: &Record) -> Option<()> {
+        let lines = record.lines.unwrap_or_default();
+        let total = self.total.checked_add(lines.total)?;
+        if total > MAX_LINES {
+            return None;
+        }
+        self.total = total;
+        self.recovered += lines.recovered;
+        self.missed_sessions += u16::from(lines.missed() > 0);
+        self.missed.timeout += lines.timeout;
+        self.missed.failed += lines.failed;
+        self.missed.behind += lines.behind;
+        self.missed.not_ready += lines.not_ready;
+        Some(())
+    }
+}
+
 #[derive(Serialize)]
 struct Row {
     #[serde(flatten)]
@@ -53,6 +100,8 @@ struct Row {
     latency: [u16; 7],
     #[serde(rename = "errorCounts")]
     errors: BTreeMap<&'static str, u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lines: Option<RowLines>,
 }
 
 #[derive(Serialize)]
@@ -61,6 +110,8 @@ struct Summary<'a> {
     summary: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
     contribution: Option<&'a Contribution>,
+    #[serde(flatten)]
+    details: Option<&'a Details>,
     sessions: Vec<Row>,
 }
 
@@ -133,13 +184,15 @@ impl Batch {
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
     ) -> Option<Self> {
-        Self::build_with_contribution(id, records, None)
+        Self::build_for(id, records, None, None)
     }
 
-    pub fn build_with_contribution<'a>(
+    /// `contribution` makes a schema 4 summary, and `details` with it a schema 5 one.
+    pub fn build_for<'a>(
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
         contribution: Option<&Contribution>,
+        details: Option<&Details>,
     ) -> Option<Self> {
         if id.get_version() != Some(uuid::Version::Random)
             || id.get_variant() != uuid::Variant::RFC4122
@@ -147,9 +200,14 @@ impl Batch {
             return None;
         }
         let mut summary = Summary {
-            schema: if contribution.is_some() { 4 } else { 2 },
+            schema: match (contribution, details) {
+                (None, _) => 2,
+                (Some(_), None) => 4,
+                (Some(_), Some(_)) => 5,
+            },
             summary: id,
             contribution,
+            details,
             sessions: Vec::new(),
         };
         let mut keys = Vec::new();
@@ -173,11 +231,20 @@ impl Batch {
                 dimensions,
                 latency: [0; 7],
                 errors: CODES.into_iter().map(|code| (code, 0)).collect(),
+                lines: details.map(|_| RowLines::default()),
             };
             let mut delta = 0;
             if let Some(index) = existing {
                 row.latency = summary.sessions[index].latency;
                 row.errors = summary.sessions[index].errors.clone();
+                row.lines = summary.sessions[index].lines;
+            }
+            if let Some(lines) = &mut row.lines {
+                let before = serde_json::to_string(lines).ok()?.len();
+                if lines.add(record).is_none() {
+                    break;
+                }
+                delta += serde_json::to_string(lines).ok()?.len() - before;
             }
             let mut increment = |count: &mut u16| {
                 if matches!(*count, 9 | 99 | 999 | 9999) {

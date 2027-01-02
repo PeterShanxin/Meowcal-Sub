@@ -94,8 +94,8 @@
   }
 
   & .usage-details {
-    gap: 18px;
-    padding: 0 28px 18px;
+    gap: 14px;
+    padding: 0 28px 14px;
     background: var(--band);
   }
 

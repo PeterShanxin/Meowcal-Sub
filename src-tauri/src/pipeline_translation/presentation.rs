@@ -1,8 +1,22 @@
 use super::*;
-use crate::subtitle_queue::{Display, QueueStats};
+use crate::subtitle_queue::{Display, LineOutcome, Missed, QueueStats};
 use tauri::Emitter;
 
 impl Translator {
+    /// Adds what became of the settled lines to the session's record, in memory.
+    fn report_lines(&self, queue: &mut SubtitleQueue<TranslationPayload>) {
+        if let Some(counts) = queue.take_lines() {
+            crate::runtime_diagnostics::lines(self.session_id, counts);
+        }
+    }
+
+    /// The workers have stopped, so a line still waiting was cancelled.
+    pub(crate) fn finish_lines(&self) {
+        let mut queue = lock_or_recover(&self.queue);
+        queue.reset();
+        self.report_lines(&mut queue);
+    }
+
     /// Notices cannot race a newly displayed line or spend a queued cue's
     /// ordering position. All display events receive their own sequence.
     pub(crate) fn emit_if_idle(&self, mut payload: TranslationPayload) {
@@ -50,6 +64,7 @@ impl Translator {
                 }
                 let action = queue.next_display(now);
                 let stats = queue.stats(now);
+                self.report_lines(&mut queue);
                 if reported.elapsed() >= Duration::from_secs(5) {
                     let elapsed = reported.elapsed().as_secs_f64();
                     info!(
@@ -140,10 +155,19 @@ impl Translator {
                                 None,
                             );
                         }
+                        let line = crate::llm::line_outcome(result.display_state, &result.warnings);
                         let outcome = self.clock.send_update(|update| {
                             result.update_id = update;
                             self.app.emit("translation-update", result)
                         });
+                        queue.line_ended(
+                            job.cue_id,
+                            if outcome.is_ok() {
+                                line
+                            } else {
+                                LineOutcome::Missed(Missed::Failed)
+                            },
+                        );
                         if translated {
                             let (status, code) = if outcome.is_ok() {
                                 ("sent", None)

@@ -1,6 +1,7 @@
 use super::super::installation::utc_day;
 use super::{
-    digest, Batch, Contribution, CountingPeriods, Ledger, Pending, Records, Surface, Unsaved, DAY,
+    digest, Batch, Contribution, CountingPeriods, Details, Ledger, Pending, Records, Surface,
+    Theme, Unsaved, DAY, TERMS,
 };
 use std::time::{Duration, SystemTime};
 use uuid::Uuid;
@@ -35,15 +36,17 @@ impl Ledger {
         // An answer given in this version is final: nothing asks again.
         self.installation_notice_seen = true;
         if enabled {
-            if !self.installation_consent {
+            if self.agreed_terms < TERMS {
                 self.pending = None;
                 self.eligible.clear();
                 self.enabled_since = Some(SystemTime::now());
             }
             self.installation_consent = true;
+            self.agreed_terms = TERMS;
             self.enabled_since.get_or_insert_with(SystemTime::now);
         } else {
             self.installation_consent = false;
+            self.agreed_terms = 0;
             self.installation = None;
             // Turning off clears local counting state; a later re-enable may
             // contribute again, which is why published counts are estimates.
@@ -72,6 +75,7 @@ impl Ledger {
         records: &Records,
         unsaved: &mut Unsaved,
         now: Duration,
+        theme: Option<Theme>,
     ) -> Option<Batch> {
         self.eligible.retain(|_, until| *until > now);
         let day = utc_day(now)?;
@@ -107,9 +111,12 @@ impl Ledger {
                 .filter(|key| self.eligible.contains_key(*key))
                 .filter_map(|key| records.get_key_value(key))
                 .chain(own.iter().filter_map(|key| extra.get_key_value(key)));
-            if let Some(batch) =
-                Batch::build_with_contribution(saved.id, candidates, saved.contribution.as_ref())
-            {
+            if let Some(batch) = Batch::build_for(
+                saved.id,
+                candidates,
+                saved.contribution.as_ref(),
+                saved.details.as_ref(),
+            ) {
                 if batch.keys.iter().eq(saved.keys.iter().chain(own))
                     && digest(&batch.body) == expected
                 {
@@ -132,8 +139,13 @@ impl Ledger {
         let placeholder = self
             .installation_consent
             .then(|| Contribution::placeholder(day.clone()));
-        let mut batch =
-            Batch::build_with_contribution(Uuid::new_v4(), candidates, placeholder.as_ref())?;
+        let details = (self.agreed_terms >= 1).then_some(Details { theme });
+        let mut batch = Batch::build_for(
+            Uuid::new_v4(),
+            candidates,
+            placeholder.as_ref(),
+            details.as_ref(),
+        )?;
         let contribution = if self.installation_consent {
             let value = self.periods.propose(day, &batch.observed_errors)?;
             batch.set_contribution(&value)?;
@@ -158,6 +170,7 @@ impl Ledger {
             attempted: false,
             installation: None,
             contribution,
+            details,
         });
         Some(batch)
     }
@@ -167,11 +180,12 @@ impl Ledger {
         records: &Records,
         unsaved: &mut Unsaved,
         now: Duration,
+        theme: Option<Theme>,
     ) -> Option<Batch> {
         if !self.due(now) {
             return None;
         }
-        let batch = self.prepare(records, unsaved, now)?;
+        let batch = self.prepare(records, unsaved, now, theme)?;
         self.last_attempt = Some(now);
         let pending = self.pending.as_mut()?;
         if let Some(contribution) = &pending.contribution {

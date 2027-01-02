@@ -1,0 +1,99 @@
+/* One quiet line in the corner of Home. It stays until it is answered, so it holds no art. */
+.usage-update {
+  width: fit-content;
+  max-width: calc(100% - 48px);
+
+  & .invite-card {
+    gap: 14px;
+    min-height: 46px;
+  }
+
+  /* Lighter than the button that starts a session: this can wait. */
+  & .secondary-button {
+    flex: none;
+    min-width: 64px;
+  }
+
+  & .invite-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    color: var(--text-1);
+  }
+
+  & .invite-card .link-button {
+    min-height: 0;
+    padding: 0;
+    margin-inline-start: 4px;
+    font-size: inherit;
+    font-weight: 500;
+    line-height: inherit;
+  }
+
+  & .invite-card [role="alert"] {
+    display: block;
+  }
+}
+
+dialog.usage-dialog.usage-update-dialog {
+  width: min(460px, calc(100vw - 32px));
+
+  & > .usage-details {
+    gap: 14px;
+    padding-top: 14px;
+  }
+
+  & > .usage-details > .usage-category-list {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  & > .usage-details > p > span {
+    white-space: pre-line;
+  }
+}
+
+.usage-update-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  & meowcal-usage {
+    width: auto;
+  }
+
+  & .link-button {
+    padding: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-2);
+
+    &:hover:not(:disabled) {
+      color: var(--text-1);
+    }
+  }
+}
+
+@media (max-width: 619px), (max-height: 480px) {
+  meowcal-usage-update {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .usage-update {
+    width: auto;
+    max-width: none;
+
+    & .invite-card {
+      justify-content: space-between;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  meowcal-usage-update :is(*, *::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

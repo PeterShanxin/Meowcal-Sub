@@ -1,5 +1,6 @@
 //! Builds one session's record from the events the pipeline already reports.
 use super::record::*;
+use crate::subtitle_queue::LineCounts;
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,8 @@ pub(crate) struct SessionFacts<'a> {
     pub source_tag: &'a str,
     pub target_tag: &'a str,
     pub cpu_only: bool,
+    /// Whether the session translates subtitles only, so that lines count.
+    pub counts_lines: bool,
     pub registry_version: Option<u32>,
     pub reader: ReaderObservation,
     pub core: Option<CoreFacts>,
@@ -80,6 +83,7 @@ impl Tracker {
             source_tag,
             target_tag,
             cpu_only,
+            counts_lines,
             registry_version,
             reader,
             core,
@@ -108,6 +112,7 @@ impl Tracker {
                 error_counts: BTreeMap::new(),
                 latency: Latency::default(),
                 duration_seconds: 0,
+                lines: counts_lines.then(Lines::default),
             },
             started: Instant::now(),
             ended: None,
@@ -179,6 +184,12 @@ impl Tracker {
         if counts.len() < 32 || counts.contains_key(code) {
             let count = counts.entry(code.to_owned()).or_default();
             *count = count.saturating_add(1);
+        }
+    }
+
+    pub(crate) fn lines(&mut self, counts: LineCounts) {
+        if let Some(lines) = &mut self.record.lines {
+            lines.add(counts);
         }
     }
 

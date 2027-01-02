@@ -12,7 +12,8 @@ export async function capture(page, name) {
 
 /**
  * Opens Home, or Setup at its last step, for one kind of user. `earlier` is what a
- * previous version recorded, "on" or "off"; `seen` is whether this one already asked.
+ * previous version recorded: "off", "on" before 0.20.1, "counts" in it, or "lines" since; `seen` is
+ * whether this one already asked.
  */
 export async function open(
   page,
@@ -86,8 +87,10 @@ export async function open(
         invitations: 0,
         wizardClose: null,
         fail: false,
-        choice: earlier && earlier === "on",
-        installation_consent: false,
+        choice: earlier && earlier !== "off",
+        installation_consent: earlier === "counts" || earlier === "lines",
+        lines_consent: earlier === "lines",
+        themes: [],
         seen,
       });
       // As `Ledger::asks` in usage/queue/ledger.rs.
@@ -106,6 +109,7 @@ export async function open(
             ask: args.prompt && asks(),
             enabled: state.choice === true,
             installation_consent: state.installation_consent,
+            lines_consent: state.lines_consent,
           };
         }
         if (method === "usage_invitation_shown") {
@@ -114,10 +118,14 @@ export async function open(
           state.seen = true;
           return asked;
         }
+        if (method === "usage_theme") {
+          state.themes.push(args.theme);
+          return;
+        }
         if (method === "usage_choose") {
           if (state.fail) throw new Error("Save failed");
           state.decisions.push(args.enabled);
-          state.choice = state.installation_consent = args.enabled;
+          state.choice = state.installation_consent = state.lines_consent = args.enabled;
           state.seen = true;
           return;
         }

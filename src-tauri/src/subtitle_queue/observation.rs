@@ -93,6 +93,9 @@ impl<R> SubtitleQueue<R> {
                         && first.started.saturating_duration_since(active.started) <= GROWS_WITHIN
                 })
                 .map(|active| active.id);
+            if let Some(partial) = completes {
+                self.lines.forget(partial);
+            }
             self.end_active(first.started);
             if let Some(partial) = completes {
                 self.supersede(partial);
@@ -143,6 +146,7 @@ impl<R> SubtitleQueue<R> {
     }
 
     fn enqueue(&mut self, id: u64, frame: Frame, now: Instant, completes: Option<u64>) {
+        self.lines.open(id);
         self.entries.push_back(Entry {
             job: Job {
                 cue_id: id,
@@ -173,6 +177,7 @@ impl<R> SubtitleQueue<R> {
                     visible.end = Some(end);
                 }
             }
+            self.settle_lines();
         }
     }
 }

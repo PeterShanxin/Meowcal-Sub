@@ -31,7 +31,9 @@ for (const language of ["en", "zh-CN"]) {
     await expect(dialog.locator(".usage-retention")).toContainText(
       zh ? "汇总数字长期保留" : "Totals long term",
     );
-    await expect(dialog.locator(".usage-category dt")).toHaveCount(5);
+    await expect(dialog.locator(".usage-category dt")).toHaveCount(6);
+    for (const text of zh ? ["字幕句数", "主题和来源"] : ["Subtitle lines", "theme and how"])
+      await expect(dialog.locator(".usage-category")).toContainText(text);
     await expect(dialog.locator(".usage-retention dt")).toHaveCount(5);
     await expect(dialog.locator("details, pre")).toHaveCount(0);
     await capture(page, language + "-details");
@@ -57,7 +59,42 @@ for (const language of ["en", "zh-CN"]) {
     await expect(dialog).toContainText(zh ? "13 个月" : "13 months");
     expect(await recorded(page)).toEqual({ decisions: [], invitations: 0, choice: true });
   });
+
+  test(
+    language + " sharing from 0.20.1 covers lines and the theme once turned on again in Settings",
+    async ({ page }) => {
+      await open(page, { language, earlier: "counts", seen: true });
+      await openPrivacy(page, zh);
+      const toggle = page.getByRole("switch", { name });
+      const disclosure = page.locator("#usage-disclosure");
+      const rows = page.locator(".usage-category dt");
+      await expect(toggle).toBeChecked();
+      await expect(disclosure).not.toContainText(zh ? "主题" : "theme");
+      await expect(rows).toHaveCount(5);
+      await toggle.uncheck();
+      await expect(rows).toHaveCount(6);
+      await toggle.check();
+      await expect(disclosure).toContainText(zh ? "主题" : "theme");
+      await expect(rows).toHaveCount(6);
+    },
+  );
 }
+
+test("Home names its theme once, and again after a change", async ({ page }) => {
+  await open(page, { seen: true });
+  const themes = () => page.evaluate(() => window.usageTest.themes);
+  await expect.poll(themes).toEqual([{ family: "sketch", origin: "default" }]);
+  await page.evaluate(() => {
+    const { controller } = document.querySelector("meowcal-app");
+    const { settings } = controller.current();
+    const appearance = { ...settings.appearance, family: "minimal", origin: "chosen" };
+    controller.publish({ settings: { ...settings, appearance } });
+  });
+  await expect.poll(themes).toEqual([
+    { family: "sketch", origin: "default" },
+    { family: "minimal", origin: "chosen" },
+  ]);
+});
 
 test("a gated build does not ask and keeps usage details available", async ({ page }) => {
   await open(page, { available: false });

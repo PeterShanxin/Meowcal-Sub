@@ -167,7 +167,8 @@ records are migrated or deleted by this protocol change.
 
 `POST /v5/usage` takes the schema 4 fields, one `lines` object in every row and one top-level
 `theme`. See the [synthetic example](usage-example.v5.json). Only an installation that turned sharing
-on in a version that describes these fields sends schema 5. Others keep sending the schema they agreed to.
+on, or agreed on Home, in a version that describes these fields sends schema 5. Others keep sending the
+schema they agreed to.
 
 | `lines` field | Value |
 | --- | --- |

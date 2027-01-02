@@ -30,5 +30,9 @@ it("lets nothing follow the first one", () => {
   turn.take("find");
   turn.settle(true);
   expect(turn.free("areas")).toBe(true);
-  for (const other of ["usage", "find", "themes"] as const) expect(turn.free(other)).toBe(false);
+  expect(turn.holds("areas")).toBe(true);
+  for (const other of ["usage", "find", "themes", "update"] as const) {
+    expect(turn.free(other)).toBe(false);
+    expect(turn.holds(other)).toBe(false);
+  }
 });

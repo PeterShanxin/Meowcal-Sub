@@ -334,10 +334,28 @@ export const screens = {
           enabled: false,
           ask: prompt,
           installation_consent: false,
+          lines_consent: false,
         }),
       },
     });
     await app.page.locator(".invite-card").waitFor();
+    return app.picture();
+  },
+  "usage-update": async (c) => {
+    const app = await home(c, {
+      settings: { appearance: { notice: "shown" } },
+      answers: {
+        ...used,
+        usage_status: () => ({
+          available: true,
+          enabled: true,
+          ask: false,
+          installation_consent: true,
+          lines_consent: false,
+        }),
+      },
+    });
+    await app.page.locator(".usage-update").waitFor();
     return app.picture();
   },
   "npu-offer": async (c) => {

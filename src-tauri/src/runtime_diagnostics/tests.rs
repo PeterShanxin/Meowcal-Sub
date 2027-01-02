@@ -20,6 +20,7 @@ fn tracker() -> Tracker {
         source_tag: "ko",
         target_tag: "en",
         cpu_only: false,
+        counts_lines: false,
         registry_version: Some(3),
         reader: observation(RecognitionProfile::Automatic, "pack:korean"),
         core: Some(CoreFacts {
@@ -205,6 +206,7 @@ fn facts() -> SessionFacts<'static> {
         source_tag: "en",
         target_tag: "zh-Hans",
         cpu_only: false,
+        counts_lines: false,
         registry_version: None,
         reader: observation(RecognitionProfile::Compatibility, "windows:en"),
         core: None,
@@ -248,6 +250,7 @@ fn the_session_reports_readers_fallbacks_errors_and_backend() {
 fn an_explicit_profile_routes_explicitly_and_cpu_reasons_are_distinguished() {
     let mut tracker = Tracker::new(SessionFacts {
         cpu_only: true,
+        counts_lines: false,
         ..facts()
     });
     tracker.backend("cpu");
@@ -324,4 +327,41 @@ fn recovery_updates_the_cpu_lock_after_the_core_version_is_known() {
     assert_eq!(saved.backend_reason, BackendReason::CpuLocked);
     assert_eq!(saved.core_version, "0.3.2");
     assert_eq!(saved.model_id, "fictional-model-1.8b");
+}
+
+#[test]
+fn lines_are_counted_for_subtitles_only_and_stay_out_of_the_published_record() {
+    use crate::subtitle_queue::LineCounts;
+    let counts = LineCounts {
+        total: 3,
+        recovered: 1,
+        behind: 1,
+        ..Default::default()
+    };
+    let mut all_text = tracker();
+    all_text.lines(counts);
+    assert_eq!(all_text.snapshot().lines, None);
+
+    let mut subtitles = Tracker::new(SessionFacts {
+        counts_lines: true,
+        session_id: 7,
+        source_tag: "ko",
+        target_tag: "en",
+        cpu_only: false,
+        registry_version: None,
+        reader: observation(RecognitionProfile::Automatic, "embedded"),
+        core: None,
+    });
+    assert_eq!(subtitles.snapshot().lines, Some(Lines::default()));
+    subtitles.lines(counts);
+    subtitles.lines(counts);
+    let record = subtitles.snapshot();
+    let lines = record.lines.unwrap();
+    assert_eq!((lines.total, lines.recovered, lines.missed()), (6, 2, 2));
+    assert!(record.validate().is_ok());
+    subtitles.lines(LineCounts {
+        total: MAX_LINES,
+        ..Default::default()
+    });
+    assert_eq!(subtitles.snapshot().lines, record.lines);
 }
