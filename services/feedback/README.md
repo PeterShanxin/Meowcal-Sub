@@ -119,15 +119,22 @@ No device digests are created for v4. Treat old and new periods as distinct
 measurement coverage; see the [wire contract](USAGE_SCHEMA.md#schema-4-identifier-free-estimated-installation-counts).
 The privacy and Store release gates still apply.
 
-**Limits.** `POST /v4/usage` (legacy `/v3/usage`) (schema 2 uses `/v2/usage`; legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
+**Schema 5.** Adds totals of subtitle lines translated, recovered by a retry and
+missed, by reason, to each row, and counts the theme in use by the schema 4 first-report
+markers. Two more tables hold these totals. The
+[wire contract](USAGE_SCHEMA.md#schema-5-missed-subtitle-lines-and-the-theme) says what a line is.
+Deploy the receiver before the first app release that sends schema 5: an older receiver
+answers 404, and the app then retries daily for up to seven days.
+
+**Limits.** `POST /v5/usage` (or `/v1` to `/v4` for the matching earlier schema) takes `application/json` with an exact `Content-Length` of 2 bytes to
 64 KiB. The edge limit (`USAGE_LIMIT`) is three summaries per network address per minute and is
 independent of `INTAKE_LIMIT`. A day accepts at most 5,000 summaries and 5,000 distinct counter keys; a
 summary beyond either bound returns 429 and changes nothing. Invalid payloads return
-`400 {"error":"USAGE_INVALID"}`. Schemas 1–3 use the day of acceptance; v4 uses the original UTC report day within a seven-day late window.
+`400 {"error":"USAGE_INVALID"}`. Schemas 1–3 use the day of acceptance; schemas 4 and 5 use the original UTC report day within a seven-day late window.
 
-**Retention.** The recent combined counter tables keep the 13-month rolling window. Schema 3 and 4 submissions contribute to separate long-term aggregate archives with no summary or installation identifiers. Existing schema 1/2 data is not copied into that archive. The scheduled trigger, accepted summaries and exports delete expired recent counters, expired summary IDs, and expired daily/monthly membership keys; they do not delete archived aggregates or installation totals. Exports use the combined view for recent days and the schema 3 archive for old exports and schema 3/4 archives for older v4 exports, without double-counting. Document the coverage change when charting history and monitor archive storage growth.
+**Retention.** The recent combined counter tables keep the 13-month rolling window. Schema 3 to 5 submissions contribute to separate long-term aggregate archives with no summary or installation identifiers. Existing schema 1/2 data is not copied into that archive. The scheduled trigger, accepted summaries and exports delete expired recent counters, expired summary IDs, and expired daily/monthly membership keys; they do not delete archived aggregates or installation totals. Exports use the combined view for recent days and the schema 3 archive for old exports and schema 3/4 archives for older v4 exports, without double-counting. Document the coverage change when charting history and monitor archive storage growth.
 
-**Export.** `GET /v4/usage/export/{YYYY-MM}` (legacy v1–3 remain supported) returns that UTC month's days, with each day's accepted
+**Export.** `GET /v5/usage/export/{YYYY-MM}` (v1–4 remain supported) returns that UTC month's days, with each day's accepted
 summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>`, separate from
 `ARCHIVE_READ_TOKEN`; any other request gets 404. The Adoption Dashboard reads it from the
 `feedback-access` Environment, so its secret `FEEDBACK_USAGE_EXPORT_TOKEN` carries the same access

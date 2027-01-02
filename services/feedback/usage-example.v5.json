@@ -1,0 +1,62 @@
+{
+  "schema": 5,
+  "summary": "5d0f0f3e-6f0c-4f0e-9a53-0a7c5f2f6b11",
+  "sessions": [
+    {
+      "version": "0.16.0",
+      "arch": "arm64",
+      "source": "ru",
+      "target": "en",
+      "profile": "automatic",
+      "reader": "pack-eslav",
+      "routing": "default",
+      "backend": "npu",
+      "fallback": "packMissing",
+      "latency": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "errorCounts": {
+        "CAPTURE_FAILED": 0,
+        "DISPLAY_CHANGED": 0,
+        "OCR_FAILED": 1,
+        "OVERLAY_SEND_FAILED": 0,
+        "TRANSLATION_FAILED": 0,
+        "TRANSLATION_TIMEOUT": 7
+      },
+      "lines": {
+        "total": 700,
+        "recovered": 14,
+        "missedSessions": 3,
+        "missed": {
+          "timeout": 7,
+          "failed": 1,
+          "behind": 5,
+          "notReady": 2
+        }
+      }
+    }
+  ],
+  "contribution": {
+    "day": "2027-01-01",
+    "firstDay": true,
+    "firstMonth": true,
+    "dayErrors": [
+      "OCR_FAILED",
+      "TRANSLATION_TIMEOUT"
+    ],
+    "monthErrors": [
+      "OCR_FAILED",
+      "TRANSLATION_TIMEOUT"
+    ]
+  },
+  "theme": {
+    "family": "sketch",
+    "origin": "default"
+  }
+}

@@ -29,6 +29,8 @@ function fixture(t) {
         "usage-schema.mjs",
         "usage-devices.mjs",
         "usage-estimates.mjs",
+        "usage-lines.mjs",
+        "usage-themes.mjs",
       ]
         .map((name) => ({ type: "ESModule", path: join(root, name) }))
         .concat({ type: "ESModule", path: join(root, "marked"), contents: marked }),
@@ -387,4 +389,32 @@ test("workerd accepts identifier-free v4 contributions once and retains the lega
   const legacy = await (await runtime.dispatchFetch("https://feedback.test/v3/usage/export/" + month, auth)).json();
   assert.equal(legacy.schema, 3);
   assert.equal(legacy.installations, null);
+});
+
+test("workerd accepts a v5 summary once and exports its lines and theme", async (t) => {
+  const { runtime, usageToken } = fixture(t);
+  const body = JSON.parse(readFileSync(new URL("./usage-example.v5.json", import.meta.url), "utf8"));
+  const day = new Date().toISOString().slice(0, 10);
+  body.contribution.day = day;
+  const data = JSON.stringify(body);
+  const url = "https://feedback.test/v5/usage";
+  for (let i = 0; i < 2; i++) {
+    const response = await runtime.dispatchFetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": String(Buffer.byteLength(data)),
+      },
+      body: data,
+    });
+    assert.equal(response.status, 200);
+  }
+  const exported = url + "/export/" + day.slice(0, 7);
+  assert.equal((await runtime.dispatchFetch(exported)).status, 404);
+  const result = await (
+    await runtime.dispatchFetch(exported, { headers: { Authorization: "Bearer " + usageToken } })
+  ).json();
+  const { lines } = body.sessions[0];
+  assert.deepEqual(result.days[0].sessions[0].lines, { sessions: 7, ...lines });
+  assert.deepEqual(result.themes, [{ ...body.theme, devices: 1 }]);
 });

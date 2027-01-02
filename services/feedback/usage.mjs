@@ -18,6 +18,8 @@ import {
   acceptEstimateCounters,
   exportEstimatedCounters,
 } from "./usage-estimates.mjs";
+import { initLineCounters, acceptLineCounters, exportLineCounters } from "./usage-lines.mjs";
+import { initThemeCounters, acceptThemeCounters, exportThemeCounters } from "./usage-themes.mjs";
 
 const DAY = 86400000;
 const RETENTION_MONTHS = 13;
@@ -25,7 +27,7 @@ const RETENTION_MONTHS = 13;
 const DEDUPE_DAYS = 8;
 export const DAILY_SUMMARIES = 5000;
 export const DAILY_KEYS = 5000;
-const MONTH = /^\/v([1234])\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
+const MONTH = /^\/v([12345])\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
 const ERROR_COLUMNS = ERROR_CODES.map((_, i) => "e" + i);
 const LATENCY = Array.from({ length: LATENCY_BUCKETS }, (_, i) => "l" + i);
 
@@ -61,7 +63,7 @@ async function hasDigestedBearer(request, digest) {
 // Handles the usage routes in the stateless Worker; null means "not a usage route".
 export async function routeUsage(request, env, pathname) {
   const counters = () => env.USAGE.get(env.USAGE.idFromName("counters"));
-  if (["/v1/usage", "/v2/usage", "/v3/usage", "/v4/usage"].includes(pathname) && request.method === "POST") {
+  if (/^\/v[12345]\/usage$/.test(pathname) && request.method === "POST") {
     const length = request.headers.get("Content-Length");
     if (request.headers.get("Content-Type") !== "application/json") return reply(415);
     if (!/^\d+$/.test(length) || Number(length) < 2 || Number(length) > MAX_BODY_BYTES)
@@ -128,6 +130,8 @@ export class UsageCounters {
     this.sql.exec("CREATE INDEX IF NOT EXISTS usage_seen_day ON usage_seen(day)");
     initDeviceCounters(this.sql);
     initEstimateCounters(this.sql);
+    initLineCounters(this.sql);
+    initThemeCounters(this.sql);
   }
 
   prune(now) {
@@ -163,11 +167,11 @@ export class UsageCounters {
     if (usage.rows.some((row) => !versions.has(row.version))) {
       return reply(503, { error: "USAGE_UNAVAILABLE" });
     }
-    // A v4 contribution is tied to its original UTC day, not the arrival date.
+    // A contribution is tied to its original UTC day, not the arrival date.
     // The maximum age is shorter than the dedupe lifetime, so an expired retry
     // cannot be accepted under the same contribution a second time.
     if (
-      usage.schema === 4 &&
+      usage.contribution &&
       (usage.contribution.day > dayOf(now) ||
         usage.contribution.day < dayOf(now - (DEDUPE_DAYS - 1) * DAY))
     ) {
@@ -183,7 +187,7 @@ export class UsageCounters {
     return reply(200, { accepted: true });
   }
 
-  accept({ schema, summary, rows, contribution }, now, observations = []) {
+  accept({ schema, summary, rows, contribution, theme }, now, observations = []) {
     const received = dayOf(now);
     const day = contribution?.day ?? received;
     this.prune(now);
@@ -208,11 +212,16 @@ export class UsageCounters {
       this.recordRows(rows, day, "_archive");
       this.sql.exec("UPDATE usage_days_archive SET summaries=summaries+1 WHERE day=?", day);
     }
-    if (schema === 4) {
+    // Schema 5 agreed to the same long-term totals, so both share one archive.
+    if (schema >= 4) {
       this.sql.exec("INSERT OR IGNORE INTO usage_days_v4_archive (day, summaries) VALUES (?, 0)", day);
       this.recordRows(rows, day, "_v4_archive");
       this.sql.exec("UPDATE usage_days_v4_archive SET summaries=summaries+1 WHERE day=?", day);
       acceptEstimateCounters(this.sql, contribution);
+    }
+    if (schema >= 5) {
+      acceptLineCounters(this.sql, rows, day);
+      acceptThemeCounters(this.sql, theme, contribution);
     }
     this.sql.exec("INSERT INTO usage_seen (id, day) VALUES (?, ?)", summary, received);
     acceptDeviceCounters(this.sql, observations);
@@ -247,9 +256,9 @@ export class UsageCounters {
     this.storage.transactionSync(() => this.prune(now));
     const cutoff = retentionCutoff(now);
     // The recent view includes all schemas; expired days use separate
-    // schema 3 and 4 aggregates. Never add the archive to the recent view.
+    // schema 3 and later aggregates. Never add the archive to the recent view.
     const extraDays =
-      schema === 4
+      schema >= 4
         ? "UNION ALL SELECT day, summaries FROM usage_days_v4_archive WHERE day LIKE ? AND day<?"
         : "";
     const days = this.sql
@@ -264,41 +273,45 @@ export class UsageCounters {
         cutoff,
         month + "-%",
         cutoff,
-        ...(schema === 4 ? [month + "-%", cutoff] : []),
+        ...(schema >= 4 ? [month + "-%", cutoff] : []),
       )
       .toArray();
     const counts = (period) =>
-      schema === 4 ? exportEstimatedCounters(this.sql, period) : exportDeviceCounters(this.sql, period);
+      schema >= 4 ? exportEstimatedCounters(this.sql, period) : exportDeviceCounters(this.sql, period);
+    const themes = (period) =>
+      schema >= 5 ? { themes: exportThemeCounters(this.sql, period) } : {};
+    const archived = { 3: "schema3-only", 4: "schema3-and-4", 5: "schema3-and-later" }[schema];
     return reply(200, {
       schema,
       ...(schema >= 3 ? { month, installations: counts(month) } : {}),
-      days: days.map(({ day, summaries }) => ({
-        day,
-        summaries,
-        ...(schema >= 3
-          ? {
-              installations: counts(day),
-              coverage:
-                day < cutoff
-                  ? schema === 4
-                    ? "schema3-and-4"
-                    : "schema3-only"
-                  : "all-reporting-schemas",
-            }
-          : {}),
-        sessions: this.exportRows(day, cutoff, schema).map((row) => ({
-          ...Object.fromEntries(DIMENSIONS.map((d) => [d, row[d]])),
-          latency: LATENCY.map((l) => row[l]),
-          ...(schema >= 2
+      ...themes(month),
+      days: days.map(({ day, summaries }) => {
+        const lines = schema >= 5 ? exportLineCounters(this.sql, day) : null;
+        return {
+          day,
+          summaries,
+          ...(schema >= 3
             ? {
-                measuredSessions: row.measured ?? 0,
-                errorCounts: Object.fromEntries(
-                  ERROR_CODES.map((c, i) => [c, row[ERROR_COLUMNS[i]] ?? 0]),
-                ),
+                installations: counts(day),
+                coverage: day < cutoff ? archived : "all-reporting-schemas",
               }
             : {}),
-        })),
-      })),
+          ...themes(day),
+          sessions: this.exportRows(day, cutoff, schema).map((row) => ({
+            ...Object.fromEntries(DIMENSIONS.map((d) => [d, row[d]])),
+            latency: LATENCY.map((l) => row[l]),
+            ...(schema >= 2
+              ? {
+                  measuredSessions: row.measured ?? 0,
+                  errorCounts: Object.fromEntries(
+                    ERROR_CODES.map((c, i) => [c, row[ERROR_COLUMNS[i]] ?? 0]),
+                  ),
+                }
+              : {}),
+            ...(lines ? { lines: lines(row) } : {}),
+          })),
+        };
+      }),
     });
   }
 
@@ -314,7 +327,7 @@ export class UsageCounters {
         .toArray();
     if (day >= cutoff) return read("");
     const legacy = read("_archive");
-    if (schema !== 4) return legacy;
+    if (schema < 4) return legacy;
     const rows = new Map();
     for (const row of [...legacy, ...read("_v4_archive")]) {
       const key = JSON.stringify(DIMENSIONS.map((dimension) => row[dimension]));
