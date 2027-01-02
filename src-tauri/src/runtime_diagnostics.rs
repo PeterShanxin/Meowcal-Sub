@@ -152,6 +152,7 @@ pub(crate) fn begin(session_id: u64, config: &AppConfig, reader: ReaderObservati
         source_tag: crate::language_catalog::canonical_tag(&config.source_language),
         target_tag: crate::language_catalog::canonical_tag(&config.target_language),
         cpu_only: config.translation.local_engine.cpu_only,
+        counts_lines: config.translation.eligibility().requires_subtitle_shape(),
         registry_version: crate::language_catalog::registry_version(),
         reader,
         core: core_facts(),
@@ -193,6 +194,11 @@ pub(crate) fn failure(session_id: u64, code: &str) {
     with_session(session_id, |tracker| tracker.failure(code));
 }
 
+/// What became of subtitle lines that settled since the last call.
+pub(crate) fn lines(session_id: u64, counts: crate::subtitle_queue::LineCounts) {
+    with_session(session_id, |tracker| tracker.lines(counts));
+}
+
 pub(crate) fn end(session_id: u64) {
     with_session(session_id, |tracker| {
         if tracker.ended.is_some() {
@@ -208,7 +214,8 @@ pub(crate) fn logging_off() {
     queue(Write::Clear);
 }
 
-/// The latest session's record: this run's, else the newest unexpired file.
+/// The latest session's record for a feedback report, without the line counts
+/// that only usage statistics use: this run's, else the newest unexpired file.
 /// Reads the disk, so call it from a blocking context.
 pub(crate) fn latest() -> Option<Record> {
     let live = lock_or_recover(&CURRENT).as_ref().map(Tracker::snapshot);
@@ -219,4 +226,8 @@ pub(crate) fn latest() -> Option<Record> {
         store::latest(&log_dir()?, SystemTime::now())
     })
     .filter(|record| record.validate().is_ok())
+    .map(|record| Record {
+        lines: None,
+        ..record
+    })
 }

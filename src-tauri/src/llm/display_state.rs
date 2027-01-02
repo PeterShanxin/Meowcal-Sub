@@ -1,6 +1,7 @@
 //! What the overlay shows when the engine's answer could not be used.
 
 use super::TranslationDisplayState;
+use crate::subtitle_queue::{LineOutcome, Missed};
 
 pub(crate) fn retryable_cue(state: TranslationDisplayState, warnings: &[String]) -> bool {
     match state {
@@ -19,6 +20,28 @@ pub(crate) fn retryable_cue(state: TranslationDisplayState, warnings: &[String])
                 })
         }),
         _ => false,
+    }
+}
+
+/// What an answer means for the line's count in usage statistics.
+pub(crate) fn line_outcome(state: TranslationDisplayState, warnings: &[String]) -> LineOutcome {
+    match state {
+        TranslationDisplayState::Translated => LineOutcome::Shown {
+            retried: warnings.iter().any(|warning| {
+                matches!(
+                    warning.strip_prefix("local_engine: "),
+                    Some("recovered_after_retry" | "context_degraded")
+                )
+            }),
+        },
+        TranslationDisplayState::EngineSlow => LineOutcome::Missed(Missed::Timeout),
+        TranslationDisplayState::Warming | TranslationDisplayState::SourceOnly => {
+            LineOutcome::Missed(Missed::NotReady)
+        }
+        TranslationDisplayState::TemporarilyUnavailable
+        | TranslationDisplayState::NoSubtitleText
+        | TranslationDisplayState::SourceUnreadable
+        | TranslationDisplayState::Stopped => LineOutcome::Missed(Missed::Failed),
     }
 }
 
@@ -104,6 +127,37 @@ mod tests {
             state(&["mock: disabled"]),
             TranslationDisplayState::SourceOnly
         );
+    }
+
+    #[test]
+    fn each_answer_has_one_place_in_the_line_counts() {
+        use TranslationDisplayState::*;
+        let missed = LineOutcome::Missed;
+        for (state, warnings, expected) in [
+            (Translated, vec![], LineOutcome::Shown { retried: false }),
+            (
+                Translated,
+                vec!["local_engine: context_degraded_slow"],
+                LineOutcome::Shown { retried: false },
+            ),
+            (
+                Translated,
+                vec!["local_engine: recovered_after_retry"],
+                LineOutcome::Shown { retried: true },
+            ),
+            (
+                Translated,
+                vec!["local_engine: context_degraded"],
+                LineOutcome::Shown { retried: true },
+            ),
+            (EngineSlow, vec![], missed(Missed::Timeout)),
+            (Warming, vec![], missed(Missed::NotReady)),
+            (SourceOnly, vec![], missed(Missed::NotReady)),
+            (TemporarilyUnavailable, vec![], missed(Missed::Failed)),
+        ] {
+            let warnings: Vec<String> = warnings.into_iter().map(String::from).collect();
+            assert_eq!(line_outcome(state, &warnings), expected, "{state:?}");
+        }
     }
 
     #[test]

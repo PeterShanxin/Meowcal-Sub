@@ -6,7 +6,7 @@ import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
 import { promptTurn } from "./prompt-turn";
-import { keptRows, sentRows, type DetailRow } from "./usage-detail-rows";
+import { keptRows, sentRows, type DetailRow, type UsageScope } from "./usage-detail-rows";
 import { invitation, peekingCat } from "./usage-invite";
 import { shownFamily } from "./theme";
 import "../styles/usage-details-themes.css";
@@ -17,9 +17,15 @@ export interface UsageStatus {
   enabled: boolean;
   /** The window that reads the status still has the question for this profile. */
   ask: boolean;
-  /** Sharing covers the current scope, not only that of an earlier version. */
+  /** Sharing covers the activity estimates of 0.20.1. */
   installation_consent: boolean;
+  /** Sharing also covers missed lines and the theme. */
+  lines_consent: boolean;
 }
+
+/** While sharing is off, what turning it on would cover. */
+const scopeOf = ({ enabled, installation_consent, lines_consent }: UsageStatus): UsageScope =>
+  !enabled || lines_consent ? "lines" : installation_consent ? "counts" : "sessions";
 
 const list = (rows: DetailRow[]) =>
   html`<dl class="usage-category-list">
@@ -55,7 +61,13 @@ export class UsageStatistics extends LitElement {
     this.failed = false;
     try {
       this.status = window.TauriBridge.isBrowserMode()
-        ? { available: false, enabled: false, ask: false, installation_consent: false }
+        ? {
+            available: false,
+            enabled: false,
+            ask: false,
+            installation_consent: false,
+            lines_consent: false,
+          }
         : await window.TauriBridge.invoke<UsageStatus>("usage_status", {
             prompt: this.surface === "home",
           });
@@ -82,6 +94,7 @@ export class UsageStatistics extends LitElement {
         ...this.status,
         enabled,
         installation_consent: enabled,
+        lines_consent: enabled,
       };
       invitation.open = false;
     } catch {
@@ -99,7 +112,7 @@ export class UsageStatistics extends LitElement {
   }
 
   private dialog() {
-    const deviceCounts = this.status?.installation_consent || !this.status?.enabled;
+    const scope = scopeOf(this.status!);
     return html`<dialog class="usage-dialog" aria-labelledby="usage-heading">
       <header>
         <h2 id="usage-heading">${t("Help improve Meowcal Sub’s features and performance")}</h2>
@@ -120,11 +133,11 @@ export class UsageStatistics extends LitElement {
         </div>
         <section class="usage-category" aria-labelledby="usage-category-heading">
           <h3 id="usage-category-heading">${t("What we send")}</h3>
-          ${list(sentRows(deviceCounts))}
+          ${list(sentRows(scope))}
         </section>
         <section class="usage-retention" aria-labelledby="usage-retention-heading">
           <h3 id="usage-retention-heading">${t("Sending and storage")}</h3>
-          ${list(keptRows(deviceCounts))}
+          ${list(keptRows(scope))}
         </section>
       </div>
     </dialog>`;
@@ -139,7 +152,7 @@ export class UsageStatistics extends LitElement {
           </p>`
         : nothing;
     }
-    const { available, enabled, installation_consent } = this.status;
+    const { available, enabled } = this.status;
     if (this.surface === "details")
       return html`<button type="button" class="link-button" @click=${this.showDetails}>
           ${t("Details")}</button
@@ -168,9 +181,13 @@ export class UsageStatistics extends LitElement {
         <p id="usage-disclosure">
           ${
             available
-              ? enabled && !installation_consent
-                ? t("Share language and timing stats.")
-                : t("Share language, performance and error stats, and activity estimates.")
+              ? {
+                  sessions: t("Share language and timing stats."),
+                  counts: t("Share language, performance and error stats, and activity estimates."),
+                  lines: t(
+                    "Share language, theme, performance and error stats, and activity estimates.",
+                  ),
+                }[scopeOf(this.status)]
               : t("Sharing is unavailable in this build. No usage statistics are sent.")
           }
         </p>

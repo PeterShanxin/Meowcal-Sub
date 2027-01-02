@@ -2,6 +2,7 @@
 //! a throwaway directory and every send goes through an injected fake.
 mod choices;
 mod installations;
+mod lines;
 mod privacy;
 mod unsaved;
 
@@ -36,6 +37,7 @@ fn sandbox() -> impl std::ops::Deref<Target = Files> {
         state,
         channel: Channel::Direct,
         unsaved: Arc::default(),
+        theme: Arc::default(),
     };
     scopeguard::guard(files, |files| fs::remove_dir_all(files.state).unwrap())
 }
@@ -92,10 +94,11 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
     .unwrap();
     let contribution: installation::Contribution =
         serde_json::from_value(v4["contribution"].clone()).unwrap();
-    let batch = summary::Batch::build_with_contribution(
+    let batch = summary::Batch::build_for(
         Uuid::parse_str(v4["summary"].as_str().unwrap()).unwrap(),
         sessions.iter().map(|(k, v)| (k, v)),
         Some(&contribution),
+        None,
     )
     .unwrap();
     assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), v4);
@@ -276,7 +279,7 @@ async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
     let url = Url::parse("https://example.test/v2/usage").unwrap();
     let pending = request(&client, url, body).unwrap();
     assert_eq!(pending.method(), reqwest::Method::POST);
-    assert_eq!(pending.url().path(), "/v4/usage");
+    assert_eq!(pending.url().path(), "/v5/usage");
     assert_eq!(pending.headers().len(), 2);
     assert_eq!(pending.headers()["Content-Type"], "application/json");
     assert_eq!(

@@ -26,7 +26,7 @@ not update Partner Center.
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
   performance and fixed session error counts, purpose, the explicit choice in Setup and on Home, and withdrawal, seven-day local records, memory-only counts while logging is Off,
-  eight-day summary deduplication, the existing 13-month policy for older summaries, and the identifier-free schema 4 reporting, UTC first-report/error markers, estimated installation totals, long-term aggregate retention, and legacy schema 3 counting-key expiry. Document that the
+  eight-day summary deduplication, the existing 13-month policy for older summaries, and the identifier-free reporting of schemas 4 and 5, UTC first-report/error markers, estimated installation totals, schema 5 subtitle line counts and theme, long-term aggregate retention, and legacy schema 3 counting-key expiry. Document that the
   receiver discards the payload and stores no IP address in its statistics database. Verify the disclosure
   is live and record the confirmation with the release evidence.
 - [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that nothing is sent before an answer, that closing Setup or dismissing the Home card leaves sharing off, that earlier participants stay in their earlier scope, that the disclosed categories match the actual

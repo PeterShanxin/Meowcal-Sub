@@ -180,6 +180,24 @@ every region and distribution channel: sharing is off until the user turns it on
 This gives up the larger sample of a default-on release. Whoever reads the counts
 treats them as direction, as before.
 
+### Amendment, 2027-01-02 (#568): missed lines and the theme (schema 5)
+
+An error code says that a session had a problem, not how many lines the viewer
+lost. It marks sessions whose retry succeeded, and misses lines that were skipped
+because translation fell behind. Two decisions need more: which cause of missed
+lines to fix first, and whether the default theme suits users.
+
+- **Lines.** Each session row adds the lines to translate, those recovered by a retry, those
+  missed by four fixed reasons, and the sessions with a missed line. A line counts
+  once, by its last outcome. Lines cancelled by stopping, and sessions that translate
+  all text, are left out. Text that recognition never read stays unknown, so the
+  result is a share of recognized lines.
+- **Theme.** The summary names one of three families and how it came to be used.
+- **Scope.** Only turning sharing on in a version that describes these fields
+  covers them. Earlier participants keep the scope they agreed to, and nobody is asked again.
+- **Limits.** Both are counts or fixed codes. They hold no text, time of a line or
+  identifier, and stay out of feedback reports. Counting never delays a translation.
+
 ### Adoption Dashboard
 
 A maintainer tool builds a private dashboard from the receiver's daily

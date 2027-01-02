@@ -1,13 +1,15 @@
 //! Optional daily counts (ADR-0013). Only the native worker owns the network
-//! path. The webview can change consent or read its status.
+//! path. The webview can change consent, read its status and name its theme.
 mod installation;
 mod queue;
 mod summary;
 #[cfg(test)]
 mod tests;
+mod theme;
 mod unsaved;
 
 use crate::app_profile::AppProfile;
+use crate::sync_utils::lock_or_recover;
 use queue::{Files, Surface};
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
@@ -16,6 +18,7 @@ use std::io;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager, WebviewWindow};
+use theme::Theme;
 use tokio::sync::watch;
 
 const ERROR: &str = "USAGE_UNAVAILABLE";
@@ -76,6 +79,7 @@ pub struct UsageStatus {
     enabled: bool,
     ask: bool,
     installation_consent: bool,
+    lines_consent: bool,
 }
 
 fn destination(
@@ -124,11 +128,13 @@ fn endpoint(app: &AppHandle) -> Option<Url> {
 
 fn files(app: &AppHandle) -> Result<Files, String> {
     static UNSAVED: LazyLock<Arc<Mutex<unsaved::Unsaved>>> = LazyLock::new(Arc::default);
+    static THEME: LazyLock<Arc<Mutex<Option<Theme>>>> = LazyLock::new(Arc::default);
     Ok(Files {
         state: app.path().app_data_dir().map_err(|_| ERROR)?,
         logs: crate::app_logging::resolve_log_dir(),
         channel: super::tracker::channel(),
         unsaved: Arc::clone(&UNSAVED),
+        theme: Arc::clone(&THEME),
     })
 }
 
@@ -157,6 +163,7 @@ fn status(files: &Files, available: bool, surface: Option<Surface>) -> io::Resul
             enabled: false,
             ask: false,
             installation_consent: false,
+            lines_consent: false,
         });
     }
     files.update(|ledger| {
@@ -165,6 +172,7 @@ fn status(files: &Files, available: bool, surface: Option<Surface>) -> io::Resul
             enabled: ledger.choice == Some(true),
             ask: surface.is_some_and(|surface| ledger.asks(surface)),
             installation_consent: ledger.installation_consent,
+            lines_consent: ledger.lines_consent,
         })
     })
 }
@@ -223,14 +231,30 @@ pub async fn usage_choose(window: WebviewWindow, enabled: bool) -> Result<(), St
     blocking(move || choose(&files, &CANCEL, enabled)).await
 }
 
+/// Home tells which theme it shows. Kept in memory and sent only while sharing is on.
+#[tauri::command]
+pub async fn usage_theme(window: WebviewWindow, theme: Theme) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err(ERROR.into());
+    }
+    let files = files(window.app_handle())?;
+    *lock_or_recover(&files.theme) = Some(theme);
+    Ok(())
+}
+
 enum Outcome {
     Settled,
     Retry,
 }
 
 fn request(client: &Client, mut endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
-    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 4) {
-        endpoint.set_path("/v4/usage");
+    let schema = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|value| value["schema"].as_u64());
+    match schema {
+        Some(4) => endpoint.set_path("/v4/usage"),
+        Some(5) => endpoint.set_path("/v5/usage"),
+        _ => (),
     }
     client
         .post(endpoint)

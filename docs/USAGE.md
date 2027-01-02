@@ -788,6 +788,17 @@ and whether the report, and each kind of problem, is the first that day or month
 The totals only estimate active devices. A missed report lowers them.
 Reinstalling, clearing the app's data or turning sharing back on raises them.
 
+**Unreleased · subtitle lines and theme.** If you turn sharing on in the next
+release, the summary also counts subtitle lines and names the theme in use.
+If you already share, it leaves both out until you turn sharing off and on again.
+
+- **Lines.** How many lines were translated, how many a retry recovered and how
+  many were missed: the translation timed out, failed, fell too far behind or was
+  not ready. A line counts once, by how it ended. The summary also says how many
+  sessions missed a line. Sessions with **Translate any text** on count no lines.
+- **Theme.** Which of the three themes is in use, and whether it is the default,
+  your choice or the look you had before an update.
+
 Turning sharing off cancels pending sends. It leaves local records available
 for feedback until they expire after seven days. The service discards the
 request body, stores no IP address in the statistics database, keeps the retry number for eight days and

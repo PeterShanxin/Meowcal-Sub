@@ -8,7 +8,8 @@ mod ledger;
 
 use super::super::{record::Channel, store, Record};
 use super::installation::{Contribution, CountingPeriods, Installation};
-use super::summary::Batch;
+use super::summary::{Batch, Details};
+use super::theme::Theme;
 use super::unsaved::Unsaved;
 use crate::sync_utils::lock_or_recover;
 use disk::read_limited;
@@ -40,6 +41,8 @@ struct Pending {
     installation: Option<Installation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     contribution: Option<Contribution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    details: Option<Details>,
 }
 
 /// Where the app can ask whether to share.
@@ -57,6 +60,9 @@ pub(super) struct Ledger {
     // Legacy consent covers v2 only. The newer scope uses identifier-free v4.
     #[serde(default)]
     pub installation_consent: bool,
+    // Agreed to in a version that describes missed lines and the theme (schema 5).
+    #[serde(default)]
+    pub lines_consent: bool,
     // Home asked for the last time, or the user answered in this version.
     #[serde(default)]
     pub installation_notice_seen: bool,
@@ -92,6 +98,7 @@ pub(super) struct Files {
     pub logs: PathBuf,
     pub channel: Channel,
     pub unsaved: Arc<Mutex<Unsaved>>,
+    pub theme: Arc<Mutex<Option<Theme>>>,
 }
 
 fn since_epoch(time: SystemTime) -> io::Result<Duration> {
@@ -159,7 +166,7 @@ impl Files {
 
     pub fn choose(&self, enabled: bool) -> io::Result<()> {
         self.update(|ledger| {
-            let scope_changed = enabled && !ledger.installation_consent;
+            let scope_changed = enabled && !ledger.lines_consent;
             ledger.choose(enabled);
             if !enabled || scope_changed {
                 *lock_or_recover(&self.unsaved) = Unsaved::default();
@@ -230,7 +237,9 @@ impl Files {
                 return Ok(None);
             }
             Ok(self
-                .with_records(ledger, now, Ledger::prepare)?
+                .with_records(ledger, now, |ledger, records, unsaved, now| {
+                    ledger.prepare(records, unsaved, now, *lock_or_recover(&self.theme))
+                })?
                 .map(|batch| batch.body))
         })
     }
@@ -241,7 +250,9 @@ impl Files {
             if !ledger.due(elapsed) {
                 return Ok(None);
             }
-            self.with_records(ledger, now, Ledger::reserve)
+            self.with_records(ledger, now, |ledger, records, unsaved, now| {
+                ledger.reserve(records, unsaved, now, *lock_or_recover(&self.theme))
+            })
         })
     }
 

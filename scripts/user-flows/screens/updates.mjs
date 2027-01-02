@@ -334,6 +334,7 @@ export const screens = {
           enabled: false,
           ask: prompt,
           installation_consent: false,
+          lines_consent: false,
         }),
       },
     });

@@ -208,6 +208,7 @@ export class NativeSide {
       enabled: this.usage === true,
       ask,
       installation_consent: this.usage === true,
+      lines_consent: this.usage === true,
     };
   }
   on_usage_invitation_shown() {
@@ -219,6 +220,7 @@ export class NativeSide {
     this.usage = enabled;
     this.asked = true;
   }
+  on_usage_theme() {}
   status() {
     if (!this.installed) return { phase: "notInstalled" };
     return { phase: this.warm ? "ready" : "notRunning", serviceRunning: this.warm };

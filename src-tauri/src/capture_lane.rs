@@ -154,6 +154,7 @@ impl Lane {
         if let Some(workers) = self.workers.take() {
             workers.stop().await;
         }
+        self.translator.finish_lines();
     }
 
     /// Take one recognised frame of this area. Returns whether the frame held

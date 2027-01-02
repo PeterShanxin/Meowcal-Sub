@@ -14,6 +14,7 @@ type Host = ReactiveControllerHost & HTMLElement;
 /** Keeps the window's theme and motion preference in step with settings. */
 export class AppearanceController implements ReactiveController {
   private stopFollowing?: () => void;
+  private reported = "";
 
   constructor(
     private readonly host: Host,
@@ -45,6 +46,15 @@ export class AppearanceController implements ReactiveController {
     if (!preferences) return;
     applyAppearance(document.documentElement, preferences);
     rememberAppearance(preferences);
+    this.report(preferences);
+  }
+
+  /** Usage statistics count the theme while sharing is on. Settings may hold none yet. */
+  private report({ family, origin }: AppearancePreferences): void {
+    const theme = `${family} ${origin}`;
+    if (theme === this.reported || window.TauriBridge.isBrowserMode()) return;
+    this.reported = theme;
+    void window.TauriBridge.invoke("usage_theme", { theme: { family, origin } }).catch(() => {});
   }
 }
 

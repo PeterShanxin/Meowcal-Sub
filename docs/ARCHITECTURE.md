@@ -471,7 +471,7 @@ The composer and receiver use [the same Markdown contract](../services/feedback/
 
 After a valid GitHub issue receipt, Rust records the issue number, submitted public title, type and receipt time. **My feedback** reads the latest 100 records from the app data directory for the current identifier. The main webview can list or remove records over IPC. Rust serializes changes with a local file lock and replaces the JSON atomically on a blocking worker. A missing file starts an empty history. An unreadable or corrupt file stays in place and the app logs the failure. A save failure leaves the GitHub receipt available.
 
-Deploy the schema 4 receiver before distributing a schema 4 client. Released clients keep their existing endpoints.
+Deploy the schema 5 receiver before distributing a schema 5 client. Released clients keep their existing endpoints.
 
 The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
 own consent file and no browser send endpoint. `Ledger::asks` decides who still
@@ -514,14 +514,20 @@ it next sees the changed consent period. A session that ends with logging Off, o
 waits for the writer when logging turns Off, is marked for memory only. It is never
 written, even if logging is on again when the worker runs.
 
-In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Consent recorded by an earlier version keeps sending schema 2 until the user turns sharing off and on again. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
+In schema 4, the ledger keeps local UTC day/month first-report and error flags rather than an installation identifier. Consent recorded by an earlier version keeps its scope, schema 2 or 4, until the user turns sharing off and on again. The receiver keeps aggregate totals and short-lived per-summary deduplication receipts. Legacy schema 3 membership keys expire under the original retention policy. The user-facing details describe the actual categories and retention without exposing raw summary text.
+
+Schema 5 adds what became of each subtitle line. `SubtitleQueue` (`subtitle_queue/lines.rs`) keeps the last outcome of the lines on screen or waiting,
+and counts a line once it has left both. The presenter moves those counts into the
+session's record in memory. No translation step waits for them. Feedback reports leave them out. The main window names its theme
+with `usage_theme`, because the settings file holds none until the user changes one.
+The worker keeps the theme in memory and sends `null` while it has none.
 
 The receiver owns the versioned usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). It validates
 summaries, updates daily counters transactionally with the receipt, and discards
-the body. Schemas 1–3 retain acceptance-day behavior; schema 4 uses the
+the body. Schemas 1–3 retain acceptance-day behavior; schemas 4 and 5 use the
 original UTC report day. The statistics database stores no IP address. Legacy
-schema 1/2 counters retain 13 months of data; schema 3/4 aggregate archives
+schema 1/2 counters retain 13 months of data; schema 3 to 5 aggregate archives
 retain long-term totals without archival identifiers. Existing schema 3
 counting keys expire as before. Exports require their own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and

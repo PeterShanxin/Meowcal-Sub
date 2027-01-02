@@ -3,7 +3,9 @@
 //! The record holds enum codes, registry tags, version strings and numbers. It
 //! has no free-text field, and `validate` rejects any string that is not a
 //! short token. The published schema is
-//! `docs/schemas/runtime-diagnostics.v1.schema.json`; keep both in step.
+//! `docs/schemas/runtime-diagnostics.v1.schema.json`; keep both in step. `lines`
+//! is not part of it: only usage statistics read it, and feedback leaves it out.
+use crate::subtitle_queue::LineCounts;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -11,6 +13,7 @@ pub(crate) const SCHEMA_VERSION: u32 = 1;
 const MAX_FALLBACKS: usize = 8;
 const MAX_ERROR_CODES: usize = 32;
 const MAX_LATENCY_MS: u32 = 3_600_000;
+pub(crate) const MAX_LINES: u32 = 10_000_000;
 const MAX_DURATION_SECONDS: u64 = 366 * 24 * 60 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +154,43 @@ pub(crate) struct Latency {
     pub end_to_end_ms: Option<u32>,
 }
 
+/// What became of the session's subtitle lines. Each line counts once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Lines {
+    pub total: u32,
+    pub recovered: u32,
+    pub timeout: u32,
+    pub failed: u32,
+    pub behind: u32,
+    pub not_ready: u32,
+}
+
+impl Lines {
+    pub(crate) fn missed(&self) -> u32 {
+        [self.timeout, self.failed, self.behind, self.not_ready]
+            .into_iter()
+            .fold(0, u32::saturating_add)
+    }
+
+    pub(super) fn add(&mut self, counts: LineCounts) {
+        // A full counter stops, so that its parts still add up.
+        if self.total.saturating_add(counts.total) > MAX_LINES {
+            return;
+        }
+        self.total += counts.total;
+        self.recovered += counts.recovered;
+        self.timeout += counts.timeout;
+        self.failed += counts.failed;
+        self.behind += counts.behind;
+        self.not_ready += counts.not_ready;
+    }
+
+    fn valid(&self) -> bool {
+        self.total <= MAX_LINES && self.recovered.saturating_add(self.missed()) <= self.total
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Record {
@@ -175,6 +215,9 @@ pub(crate) struct Record {
     pub error_counts: BTreeMap<String, u32>,
     pub latency: Latency,
     pub duration_seconds: u64,
+    /// None for a session that translates all text, where a line is no subtitle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Lines>,
 }
 
 fn token(value: &str, max: usize, extra: &[char]) -> bool {
@@ -225,7 +268,8 @@ impl Record {
             && bounded(self.latency.recognition_ms)
             && bounded(self.latency.translation_ms)
             && bounded(self.latency.end_to_end_ms)
-            && self.duration_seconds <= MAX_DURATION_SECONDS;
+            && self.duration_seconds <= MAX_DURATION_SECONDS
+            && self.lines.is_none_or(|lines| lines.valid());
         if valid {
             Ok(())
         } else {

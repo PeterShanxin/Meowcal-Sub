@@ -3,8 +3,11 @@ import { t } from "../i18n";
 /** A name and what it holds: one fact to a row, and every field that is sent or kept. */
 export type DetailRow = [name: string, text: string];
 
-/** `counts` is false for who still shares in the scope of an earlier version. */
-export function sentRows(counts: boolean): DetailRow[] {
+/** What sharing covers: each version that asked described one scope, and a later one adds to it. */
+export type UsageScope = "sessions" | "counts" | "lines";
+
+export function sentRows(scope: UsageScope): DetailRow[] {
+  const counts = scope !== "sessions";
   const errors: DetailRow = [
     t("Errors"),
     counts
@@ -25,6 +28,17 @@ export function sentRows(counts: boolean): DetailRow[] {
     [t("Translation"), t("Time ranges and the processor used (CPU, GPU, NPU or unknown)")],
     errors,
   ];
+  if (scope === "lines") {
+    rows.push(
+      [
+        t("Subtitle lines"),
+        t(
+          "Lines translated, recovered by a retry or missed, why they were missed, and sessions with missed lines",
+        ),
+      ],
+      [t("Theme"), t("Theme in use: the default, your choice or the earlier look")],
+    );
+  }
   if (counts) {
     rows.push([
       t("Active devices"),
@@ -36,7 +50,8 @@ export function sentRows(counts: boolean): DetailRow[] {
   return rows;
 }
 
-export function keptRows(counts: boolean): DetailRow[] {
+export function keptRows(scope: UsageScope): DetailRow[] {
+  const counts = scope !== "sessions";
   return [
     [t("How often"), t("At most once every 24 hours, for sessions started while sharing is on")],
     [

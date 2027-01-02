@@ -6,6 +6,9 @@ use std::time::{Duration, Instant};
 
 const MAX_DEPTH: usize = 32;
 const MAX_AGE: Duration = Duration::from_secs(15);
+#[path = "subtitle_queue/lines.rs"]
+mod lines;
+pub use lines::{LineCounts, LineOutcome, Missed};
 #[path = "subtitle_queue/observation.rs"]
 mod observation;
 #[path = "subtitle_queue/reread.rs"]
@@ -136,6 +139,7 @@ pub struct SubtitleQueue<R> {
     next_id: u64,
     generation: u64,
     stats: QueueStats,
+    lines: lines::Lines,
 }
 
 impl<R> SubtitleQueue<R> {
@@ -153,6 +157,7 @@ impl<R> SubtitleQueue<R> {
             next_id: 0,
             generation: 0,
             stats: QueueStats::default(),
+            lines: lines::Lines::default(),
         }
     }
 
@@ -168,6 +173,7 @@ impl<R> SubtitleQueue<R> {
         self.visible = None;
         self.clear_pending = true;
         self.generation += 1;
+        self.settle_lines();
     }
 
     /// Recovery is exceptional and counted. Ordinary overload remains visible
@@ -190,6 +196,12 @@ impl<R> SubtitleQueue<R> {
             return;
         }
         let before = self.entries.len();
+        for entry in &self.entries {
+            if Some(entry.job.cue_id) != current {
+                self.lines
+                    .ended(entry.job.cue_id, LineOutcome::Missed(Missed::Behind));
+            }
+        }
         self.entries
             .retain(|entry| Some(entry.job.cue_id) == current);
         self.stats.skipped += (before - self.entries.len()) as u64;
@@ -200,6 +212,7 @@ impl<R> SubtitleQueue<R> {
         }
         self.visible = None;
         self.clear_pending = true;
+        self.settle_lines();
     }
 
     pub fn next_job(&mut self, now: Instant) -> Option<Job> {
@@ -343,6 +356,10 @@ mod tests;
 #[cfg(test)]
 #[path = "subtitle_queue_recovery_tests.rs"]
 mod recovery_tests;
+
+#[cfg(test)]
+#[path = "subtitle_queue_lines_tests.rs"]
+mod lines_tests;
 
 #[cfg(test)]
 #[path = "subtitle_queue_growth_tests.rs"]
