@@ -1,4 +1,4 @@
-# Usage summary schema, versions 1–4
+# Usage summary schema, versions 1–5
 
 The receiver owns this schema. A new field needs a named product decision and a new `schema`
 number. Update the schema 2 allowlists before adding readers, fallback reasons or language tags.
@@ -162,3 +162,45 @@ older v4 exports use the combined schema 3/4 aggregates with
 `coverage: "schema3-and-4"`. Recent coverage remains
 `all-reporting-schemas`. Archive rows contain only counters. No old identifier
 records are migrated or deleted by this protocol change.
+
+## Schema 5: missed subtitle lines and the theme
+
+`POST /v5/usage` takes the schema 4 fields, one `lines` object in every row and one top-level
+`theme`. See the [synthetic example](usage-example.v5.json). Only an installation that turned sharing
+on in a version that describes these fields sends schema 5. Others keep sending the schema they agreed to.
+
+| `lines` field | Value |
+| --- | --- |
+| `total` | Lines that the app decided to translate. A line counts once, however often it is retried. |
+| `recovered` | Lines shown after a failed attempt. |
+| `missed` | Lines that ended without a translation, by the reason of the last attempt: `timeout`, `failed`, `behind`, `notReady`. |
+| `missedSessions` | Sessions of the row with at least one missed line. |
+
+Each is an integer from 0 to 10,000,000. `recovered` and `missed` together stay within `total`, and
+`missedSessions` is above zero exactly when a line was missed.
+
+- `timeout`: the engine did not answer in time.
+- `failed`: the engine or the overlay reported an error, or the answer was unusable.
+- `behind`: translation fell so far behind that the app skipped ahead.
+- `notReady`: the engine was starting, recovering or absent, including lines shown in the original only.
+
+Not counted: a line still waiting when the session stopped or its area moved, a partial line that a
+longer one replaced, and every session that translates all text instead of subtitles.
+Text that was never recognized, that the subtitle rules held back, or that was read only once is unknown
+to the app. Call the result the missed share of recognized lines, never of all subtitles.
+
+`theme` is `null` when the app does not know it yet, or an object with exactly two keys:
+
+| `theme` field | Value |
+| --- | --- |
+| `family` | `sketch`, `minimal` or `classic`. |
+| `origin` | `default`, `chosen`, `kept`, `switched` or `returned`. |
+
+The receiver counts a theme once per UTC day when `firstDay` is set and once per month when
+`firstMonth` is set, so the totals are estimates with the same limits as the installation counts.
+
+`GET /v5/usage/export/{YYYY-MM}` extends the schema 4 export. Every session row has `lines` with the
+four fields above and `sessions`, the schema 5 sessions behind them, or `null` when none reported.
+The month and each day have `themes`, a list of `family`, `origin` and `devices`. The totals are kept
+long term. Older days use `coverage: "schema3-and-later"`. Exports of earlier schemas include the sessions of
+schema 5 reports in their own shape; the archive behind older schema 4 exports does too.
