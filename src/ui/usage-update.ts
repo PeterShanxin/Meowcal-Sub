@@ -124,7 +124,7 @@ export class UsageUpdate extends LitElement {
         </p>
         <button
           type="button"
-          class="primary-button compact"
+          class="secondary-button compact"
           ?disabled=${this.saving}
           @click=${() => this.answer(true)}
         >

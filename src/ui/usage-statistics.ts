@@ -167,7 +167,7 @@ export class UsageStatistics extends LitElement {
     const { available, enabled } = this.status;
     if (this.surface === "details")
       return html`<button type="button" class="link-button" @click=${this.showDetails}>
-          ${this.whole ? t("Usage details") : t("Details")}</button
+          ${this.whole ? t("View all statistics") : t("Details")}</button
         >${this.dialog()}`;
     if (this.surface === "home")
       return this.invites(this.status) && promptTurn.free("usage")

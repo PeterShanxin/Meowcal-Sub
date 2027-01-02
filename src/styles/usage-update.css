@@ -8,6 +8,12 @@
     min-height: 46px;
   }
 
+  /* Lighter than the button that starts a session: this can wait. */
+  & .secondary-button {
+    flex: none;
+    min-width: 64px;
+  }
+
   & .invite-card p {
     margin: 0;
     font-size: 13px;

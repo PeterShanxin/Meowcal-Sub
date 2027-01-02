@@ -14,6 +14,29 @@ const appearance = { notice: "shown" };
 const line = (page) => page.locator(".usage-update");
 const agree = (page, zh = false) =>
   line(page).getByRole("button", { name: zh ? "同意" : "Agree", exact: true });
+/** How much the outline stands out from the card it is on. */
+function outlineContrast(element) {
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const layers = [];
+  for (let el = element.parentElement; el; el = el.parentElement)
+    layers.unshift(getComputedStyle(el).backgroundColor);
+  const luminance = (colors) => {
+    for (const color of ["#000", ...colors]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((byte) => {
+      const n = byte / 255;
+      return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+    });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  };
+  const [low, high] = [
+    luminance(layers),
+    luminance([...layers, getComputedStyle(element).borderTopColor]),
+  ].sort((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+}
 const details = (page) => page.locator(".usage-update-dialog");
 
 for (const family of ["sketch", "minimal", "classic"]) {
@@ -42,6 +65,14 @@ for (const family of ["sketch", "minimal", "classic"]) {
               (p) => p.clientHeight / parseFloat(getComputedStyle(p).lineHeight),
             );
             expect(lines).toBeLessThan(1.5);
+            // The outline tells where the button is, so it needs 3:1 (WCAG 1.4.11).
+            expect(await agree(page, zh).evaluate(outlineContrast)).toBeGreaterThanOrEqual(3);
+            await agree(page, zh).focus();
+            await page.keyboard.press("Shift+Tab");
+            await page.keyboard.press("Tab");
+            await expect(agree(page, zh)).toBeFocused();
+            await expect(agree(page, zh)).not.toHaveCSS("outline-style", "none");
+            await agree(page, zh).blur();
             await capture(page, label + "-update");
             await text.getByRole("button").click();
             for (const words of zh
@@ -102,7 +133,7 @@ test("without an answer the line stays and nothing changes, in later runs too", 
 test("the details list everything that is sent and turn sharing off", async ({ page }) => {
   await open(page, { earlier: "counts", seen: true, appearance });
   await line(page).getByRole("button", { name: "Details" }).click();
-  await button(page, "Usage details").click();
+  await button(page, "View all statistics").click();
   const list = page.locator(".usage-update-dialog .usage-category");
   await expect(list).toContainText("recovered by a retry or missed, why they were missed");
   await expect(list).toContainText("theme and how it was set");
