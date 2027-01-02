@@ -19,7 +19,11 @@ export function sentRows(scope: UsageScope): DetailRow[] {
   const rows: DetailRow[] = [
     [
       t("App usage"),
-      t("Session count, language pair, app version and processor type (x64 or ARM64)"),
+      scope === "lines"
+        ? t(
+            "Session count, language pair, app version, theme and how it was set, and processor type (x64 or ARM64)",
+          )
+        : t("Session count, language pair, app version and processor type (x64 or ARM64)"),
     ],
     [
       t("Recognition"),
@@ -29,15 +33,12 @@ export function sentRows(scope: UsageScope): DetailRow[] {
     errors,
   ];
   if (scope === "lines") {
-    rows.push(
-      [
-        t("Subtitle lines"),
-        t(
-          "Lines translated, recovered by a retry or missed, why they were missed, and sessions with missed lines",
-        ),
-      ],
-      [t("Theme"), t("Theme in use: the default, your choice or the earlier look")],
-    );
+    rows.push([
+      t("Subtitle lines"),
+      t(
+        "Lines translated, recovered by a retry or missed, why they were missed, and sessions with missed lines",
+      ),
+    ]);
   }
   if (counts) {
     rows.push([

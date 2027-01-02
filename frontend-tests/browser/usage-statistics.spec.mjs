@@ -31,9 +31,9 @@ for (const language of ["en", "zh-CN"]) {
     await expect(dialog.locator(".usage-retention")).toContainText(
       zh ? "汇总数字长期保留" : "Totals long term",
     );
-    await expect(dialog.locator(".usage-category dt")).toHaveCount(7);
-    for (const row of zh ? ["字幕句数", "主题"] : ["Subtitle lines", "Theme"])
-      await expect(dialog.locator(".usage-category dt", { hasText: row })).toBeVisible();
+    await expect(dialog.locator(".usage-category dt")).toHaveCount(6);
+    for (const text of zh ? ["字幕句数", "主题和来源"] : ["Subtitle lines", "theme and how"])
+      await expect(dialog.locator(".usage-category")).toContainText(text);
     await expect(dialog.locator(".usage-retention dt")).toHaveCount(5);
     await expect(dialog.locator("details, pre")).toHaveCount(0);
     await capture(page, language + "-details");
@@ -72,10 +72,10 @@ for (const language of ["en", "zh-CN"]) {
       await expect(disclosure).not.toContainText(zh ? "主题" : "theme");
       await expect(rows).toHaveCount(5);
       await toggle.uncheck();
-      await expect(rows).toHaveCount(7);
+      await expect(rows).toHaveCount(6);
       await toggle.check();
       await expect(disclosure).toContainText(zh ? "主题" : "theme");
-      await expect(rows).toHaveCount(7);
+      await expect(rows).toHaveCount(6);
     },
   );
 }
