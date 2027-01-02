@@ -48,11 +48,13 @@ pub(crate) fn line_outcome(state: TranslationDisplayState, warnings: &[String]) 
 /// The display state after every engine attempt failed and a fallback backend
 /// produced the text. Timeouts alone mean the engine is answering too slowly,
 /// usually because the machine is busy, so the viewer is told to free the
-/// CPU rather than that the engine is down.
+/// CPU rather than that the engine is down. Trying the line again without names
+/// after a timeout is no other fault.
 pub(super) fn after_fallback(warnings: &[String]) -> TranslationDisplayState {
     let engine_warnings: Vec<String> = warnings
         .iter()
         .filter(|warning| warning.starts_with("local_engine:"))
+        .filter(|warning| *warning != "local_engine: context_degraded")
         .map(|warning| warning.to_ascii_lowercase())
         .collect();
 
@@ -99,6 +101,15 @@ mod tests {
         assert_eq!(
             state(&[
                 "local_engine: timeout",
+                "local_engine: timeout",
+                "mock: disabled"
+            ]),
+            TranslationDisplayState::EngineSlow
+        );
+        assert_eq!(
+            state(&[
+                "local_engine: timeout",
+                "local_engine: context_degraded",
                 "local_engine: timeout",
                 "mock: disabled"
             ]),

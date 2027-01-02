@@ -38,10 +38,7 @@ async fn all_context_tiers_time_out_and_the_chain_falls_back_to_mock() {
 
     assert_eq!(outcome.backend_used, BackendId::Mock);
     assert_eq!(outcome.translated, "你好");
-    assert_eq!(
-        outcome.display_state,
-        TranslationDisplayState::TemporarilyUnavailable
-    );
+    assert_eq!(outcome.display_state, TranslationDisplayState::EngineSlow);
     let degraded = outcome
         .warnings
         .iter()
