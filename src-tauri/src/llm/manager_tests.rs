@@ -293,10 +293,7 @@ async fn context_tier_degrades_on_timeout_and_still_falls_back() {
         .await;
 
     assert_eq!(outcome.backend_used, BackendId::Mock);
-    assert_eq!(
-        outcome.display_state,
-        TranslationDisplayState::TemporarilyUnavailable
-    );
+    assert_eq!(outcome.display_state, TranslationDisplayState::EngineSlow);
     assert!(
         outcome
             .warnings
